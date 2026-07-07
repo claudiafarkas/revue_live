@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import os
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 from typing import Any
 
 import jwt
@@ -13,6 +14,33 @@ from fastapi import HTTPException, status
 from api.services.settings import get_settings
 
 logger = logging.getLogger(__name__)
+
+
+@lru_cache(maxsize=1)
+def _get_supabase_jwk_client() -> jwt.PyJWKClient:
+    """Build a cached JWKS client for Supabase token verification."""
+    supabase_url = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+    if not supabase_url:
+        raise RuntimeError("SUPABASE_URL is not configured")
+    return jwt.PyJWKClient(f"{supabase_url}/auth/v1/.well-known/jwks.json")
+
+
+def _verify_supabase_token(token: str) -> dict[str, Any]:
+    """Verify a Supabase access token using the project's JWKS endpoint."""
+    supabase_url = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+    issuer = f"{supabase_url}/auth/v1"
+    audience = os.getenv("SUPABASE_JWT_AUDIENCE", "authenticated").strip()
+
+    signing_key = _get_supabase_jwk_client().get_signing_key_from_jwt(token)
+    payload = jwt.decode(
+        token,
+        signing_key.key,
+        algorithms=["RS256"],
+        audience=audience,
+        issuer=issuer,
+        options={"require": ["exp", "sub"]},
+    )
+    return payload
 
 
 def _get_jwt_secret() -> str:
@@ -86,11 +114,14 @@ def verify_token(token: str) -> dict[str, Any]:
         HTTPException: If token is invalid, expired, or malformed
     """
     try:
-        payload = jwt.decode(
-            token,
-            _get_jwt_secret(),
-            algorithms=[_get_jwt_algorithm()],
-        )
+        if os.getenv("SUPABASE_URL", "").strip():
+            payload = _verify_supabase_token(token)
+        else:
+            payload = jwt.decode(
+                token,
+                _get_jwt_secret(),
+                algorithms=[_get_jwt_algorithm()],
+            )
         return payload
     except jwt.ExpiredSignatureError as exc:
         logger.warning("Token verification failed: token expired")

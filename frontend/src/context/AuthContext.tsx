@@ -8,7 +8,7 @@ import {
   type PropsWithChildren,
 } from 'react';
 import { getStoredToken, getStoredUser, setAuth, clearAuth, type AuthUser } from '../lib/auth';
-import { getApiBaseUrl } from '../utils/api';
+import { getSupabaseClient } from '../lib/supabase';
 
 type AuthContextValue = {
   user: AuthUser | null;
@@ -37,48 +37,58 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, []);
 
   const signUpWithEmail = useCallback(async (email: string, password: string) => {
-    const response = await fetch(`${getApiBaseUrl()}/auth/signup`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
+    const supabase = getSupabaseClient();
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
     });
 
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.detail || 'Signup failed');
+    if (error) {
+      throw new Error(error.message || 'Signup failed');
     }
 
-    const data = await response.json();
+    const session = data.session;
+    const user = data.user;
+    if (!session?.access_token || !user?.id || !user.email) {
+      throw new Error('Signup succeeded but no active session was returned.');
+    }
+
     const authUser: AuthUser = {
-      user_id: data.user_id,
-      email: data.email,
+      user_id: user.id,
+      email: user.email,
     };
-    setAuth(data.access_token, authUser);
+    setAuth(session.access_token, authUser);
     setUser(authUser);
   }, []);
 
   const signInWithEmail = useCallback(async (email: string, password: string) => {
-    const response = await fetch(`${getApiBaseUrl()}/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
+    const supabase = getSupabaseClient();
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
     });
 
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.detail || 'Login failed');
+    if (error) {
+      throw new Error(error.message || 'Login failed');
     }
 
-    const data = await response.json();
+    const session = data.session;
+    const user = data.user;
+    if (!session?.access_token || !user?.id || !user.email) {
+      throw new Error('Login succeeded but no active session was returned.');
+    }
+
     const authUser: AuthUser = {
-      user_id: data.user_id,
-      email: data.email,
+      user_id: user.id,
+      email: user.email,
     };
-    setAuth(data.access_token, authUser);
+    setAuth(session.access_token, authUser);
     setUser(authUser);
   }, []);
 
   const signOutUser = useCallback(async () => {
+    const supabase = getSupabaseClient();
+    await supabase.auth.signOut();
     clearAuth();
     setUser(null);
   }, []);
