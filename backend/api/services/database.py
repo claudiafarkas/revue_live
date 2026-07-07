@@ -25,6 +25,19 @@ logger = logging.getLogger(__name__)
 _WHITESPACE_RE = re.compile(r"\s+")
 
 
+def check_database_ready() -> bool:
+    """Return True if PostgreSQL is reachable for a lightweight readiness probe."""
+    try:
+        with psycopg.connect(connection_string()) as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT 1")
+                row = cur.fetchone()
+        return bool(row and row[0] == 1)
+    except Exception:
+        logger.exception("Database readiness check failed")
+        return False
+
+
 def connection_string(mask_password: bool = False) -> str:
     """Build a PostgreSQL connection string from environment variables."""
     required = ["DB_HOST", "DB_PORT", "DB_NAME", "DB_USER", "DB_PASSWORD"]

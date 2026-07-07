@@ -5,6 +5,9 @@ from __future__ import annotations
 import logging
 import os
 import uuid
+import base64
+import hashlib
+import hmac
 from dataclasses import dataclass
 
 import psycopg
@@ -49,18 +52,41 @@ class LocalUser:
 
 
 def _hash_password(password: str) -> str:
-    """
-    Hash a password using a simple method (for local dev only!).
-    In production, use bcrypt or similar.
-    """
-    import hashlib
-
-    return hashlib.sha256(password.encode()).hexdigest()
+    """Hash a password using salted scrypt and return a serialized hash string."""
+    salt = os.urandom(16)
+    derived_key = hashlib.scrypt(
+        password.encode("utf-8"),
+        salt=salt,
+        n=2**14,
+        r=8,
+        p=1,
+        dklen=32,
+    )
+    salt_b64 = base64.b64encode(salt).decode("ascii")
+    key_b64 = base64.b64encode(derived_key).decode("ascii")
+    return f"scrypt$16384$8$1${salt_b64}${key_b64}"
 
 
 def _verify_password(password: str, hashed: str) -> bool:
-    """Verify a password against its hash."""
-    return _hash_password(password) == hashed
+    """Verify a password against a stored salted scrypt hash."""
+    try:
+        algorithm, n_str, r_str, p_str, salt_b64, key_b64 = hashed.split("$", maxsplit=5)
+        if algorithm != "scrypt":
+            return False
+
+        salt = base64.b64decode(salt_b64.encode("ascii"))
+        expected_key = base64.b64decode(key_b64.encode("ascii"))
+        actual_key = hashlib.scrypt(
+            password.encode("utf-8"),
+            salt=salt,
+            n=int(n_str),
+            r=int(r_str),
+            p=int(p_str),
+            dklen=len(expected_key),
+        )
+        return hmac.compare_digest(actual_key, expected_key)
+    except Exception:
+        return False
 
 
 def _create_users_table_if_not_exists() -> None:
@@ -95,6 +121,12 @@ async def signup(request: SignupRequest) -> AuthResponse:
         AuthResponse with JWT token and user info
     """
     _create_users_table_if_not_exists()
+
+    if len(request.password) < 8:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password must be at least 8 characters.",
+        )
 
     email_lower = request.email.lower().strip()
     password_hash = _hash_password(request.password)

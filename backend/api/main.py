@@ -1,54 +1,78 @@
 """FastAPI application entry point for the Revue.ai backend."""
 
 import logging
+import time
+import uuid
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from api.routes.auth import router as auth_router
 from api.routes.job_postings import router as job_postings_router
 from api.routes.report import router as report_router
 from api.routes.resume import router as resume_router
-from api.services.database import initialize_database
+from api.services.database import check_database_ready, initialize_database
+from api.services.logging_utils import configure_logging
+from api.services.monitoring import setup_sentry
+from api.services.request_context import get_request_id, set_request_id
+from api.services.settings import get_settings
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
-)
+
+class RequestIdLogFilter(logging.Filter):
+    """Inject request_id from request context into log records."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        record.request_id = get_request_id() or "-"
+        return True
+
+
+configure_logging(level="INFO")
+logging.getLogger().addFilter(RequestIdLogFilter())
 logger = logging.getLogger(__name__)
 
 
 def create_app() -> FastAPI:
     """Create the backend application with route registration and local CORS."""
+    settings = get_settings()
+
     app = FastAPI(
         title="Revue.ai API",
         version="0.1.0",
         description=(
-            "Minimal FastAPI backend shell for the Revue.ai prototype. "
-            "Pipeline and infrastructure integrations are intentionally deferred."
+            "Production API for Revue.ai resume analysis workflows."
         ),
     )
 
+    setup_sentry(settings.app_env)
+
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[
-            "http://localhost:3100",
-            "http://127.0.0.1:3100",
-            "http://localhost:3101",
-            "http://127.0.0.1:3101",
-            "http://localhost:3000",
-            "http://127.0.0.1:3000",
-            "http://localhost:5173",
-            "http://127.0.0.1:5173",
-            "http://localhost:4173",
-            "http://127.0.0.1:4173",
-        ],
-        # Allow local-network frontend origins for device testing on the same LAN.
-        allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1|192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3})(:\d+)?$",
+        allow_origins=settings.cors_allow_origins,
+        allow_origin_regex=settings.cors_allow_origin_regex,
         allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
     )
+
+    @app.middleware("http")
+    async def correlation_id_middleware(request: Request, call_next):
+        request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+        set_request_id(request_id)
+        start = time.perf_counter()
+
+        response = await call_next(request)
+        response.headers["X-Request-ID"] = request_id
+
+        duration_ms = round((time.perf_counter() - start) * 1000, 2)
+        logger.info(
+            "request_complete method=%s path=%s status=%s duration_ms=%s",
+            request.method,
+            request.url.path,
+            response.status_code,
+            duration_ms,
+        )
+        return response
 
     @app.get("/health", tags=["system"])
     def healthcheck() -> dict[str, str]:
@@ -56,6 +80,19 @@ def create_app() -> FastAPI:
             "status": "ok",
             "service": "revue-backend",
         }
+
+    @app.get("/ready", tags=["system"])
+    def readiness() -> JSONResponse:
+        db_ready = check_database_ready()
+        status_code = 200 if db_ready else 503
+        payload = {
+            "status": "ready" if db_ready else "not_ready",
+            "service": "revue-backend",
+            "checks": {
+                "database": "ok" if db_ready else "error",
+            },
+        }
+        return JSONResponse(status_code=status_code, content=payload)
 
     @app.get("/", tags=["system"])
     def root() -> dict[str, str]:
