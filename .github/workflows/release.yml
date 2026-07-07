@@ -1,0 +1,98 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Deployment target
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+  push:
+    tags:
+      - v*
+
+env:
+  PYTHON_VERSION: '3.12'
+  NODE_VERSION: '20'
+
+jobs:
+  verify:
+    name: Verify Release Candidate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Compile backend modules
+        working-directory: backend
+        run: python -m compileall api
+
+      - name: Backend app smoke test
+        working-directory: backend
+        env:
+          APP_ENV: local
+          DB_HOST: localhost
+          DB_PORT: '5432'
+          DB_NAME: revue
+          DB_USER: revue
+          DB_PASSWORD: revue
+          CORS_ALLOW_ORIGINS: http://localhost:3101
+          JWT_SECRET: local-ci-secret-not-for-production
+        run: python -c "from api.main import create_app; create_app(); print('backend_app_ok')"
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Type check frontend
+        working-directory: frontend
+        run: npx tsc --noEmit
+
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+
+  deploy-staging:
+    name: Deploy Staging
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.target == 'staging'
+    needs: verify
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+    steps:
+      - name: Staging approval gate
+        run: echo "Staging deployment gate passed. Add provider-specific deploy steps here."
+
+  deploy-production:
+    name: Deploy Production
+    if: |
+      (github.event_name == 'workflow_dispatch' && github.event.inputs.target == 'production') ||
+      startsWith(github.ref, 'refs/tags/v')
+    needs: verify
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+    steps:
+      - name: Production approval gate
+        run: echo "Production deployment gate passed. Add provider-specific deploy steps here."

@@ -10,14 +10,23 @@ from typing import Any
 import jwt
 from fastapi import HTTPException, status
 
+from api.services.settings import get_settings
+
 logger = logging.getLogger(__name__)
 
 
 def _get_jwt_secret() -> str:
-    """Get JWT secret key from environment or use default for local development."""
-    secret = os.getenv("JWT_SECRET", "local-dev-secret-change-in-production").strip()
-    if secret == "local-dev-secret-change-in-production":
-        logger.warning("Using default JWT secret key — change JWT_SECRET in production!")
+    """Get JWT secret key with production safety checks."""
+    settings = get_settings()
+    secret = os.getenv("JWT_SECRET", "").strip()
+
+    if settings.is_production and (not secret or len(secret) < 32):
+        raise RuntimeError("JWT_SECRET must be set to at least 32 characters in production")
+
+    if not secret:
+        secret = "local-dev-secret-change-in-production"
+        logger.warning("Using fallback JWT secret for local development only")
+
     return secret
 
 
@@ -26,7 +35,7 @@ def _get_jwt_algorithm() -> str:
     return os.getenv("JWT_ALGORITHM", "HS256").strip()
 
 
-def generate_token(user_id: str, email: str | None = None, expires_in_hours: int = 24) -> str:
+def generate_token(user_id: str, email: str | None = None, expires_in_hours: int | None = None) -> str:
     """
     Generate a JWT token for a user.
     
@@ -38,8 +47,11 @@ def generate_token(user_id: str, email: str | None = None, expires_in_hours: int
     Returns:
         Encoded JWT token string
     """
+    settings = get_settings()
+    ttl_hours = expires_in_hours if expires_in_hours is not None else settings.auth_token_ttl_hours
+
     now = datetime.now(timezone.utc)
-    expires_at = now + timedelta(hours=expires_in_hours)
+    expires_at = now + timedelta(hours=ttl_hours)
     
     payload: dict[str, Any] = {
         "sub": user_id,

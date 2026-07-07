@@ -8,6 +8,7 @@ from api.schemas.resume import ResumeUploadResponse
 from api.services.auth import AuthenticatedUser, get_current_user
 from api.services.database import save_resume
 from api.services.airflow_trigger import trigger_airflow_dag
+from api.services.settings import get_settings
 
 router = APIRouter(prefix="/resume", tags=["resume"])
 logger = logging.getLogger(__name__)
@@ -22,6 +23,8 @@ async def upload_resume(
     current_user: AuthenticatedUser = Depends(get_current_user),
 ) -> ResumeUploadResponse:
     """Accept resume file and persist to PostgreSQL for the provided job id."""
+    settings = get_settings()
+
     logger.info(
         "Resume upload requested: job_id=%s filename=%s uid=%s",
         job_id,
@@ -29,8 +32,15 @@ async def upload_resume(
         current_user.uid,
     )
 
+    if not job_id.startswith("revue-"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid job_id format.")
+
     if not filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Resume must be uploaded as a PDF.")
+
+    normalized_content_type = (content_type or file.content_type or "").strip().lower()
+    if normalized_content_type not in {"application/pdf", "application/x-pdf"}:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Resume content type must be application/pdf.")
 
     try:
         file_data = await file.read()
@@ -42,12 +52,18 @@ async def upload_resume(
             detail="Unable to read uploaded file.",
         ) from exc
 
+    if len(file_data) > settings.max_resume_upload_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"Resume exceeds the maximum size of {settings.max_resume_upload_bytes} bytes.",
+        )
+
     try:
         saved = save_resume(
             job_id=job_id,
             user_uid=current_user.uid,
             filename=filename,
-            content_type=content_type,
+            content_type=normalized_content_type,
             file_data=file_data,
         )
     except Exception as exc:
