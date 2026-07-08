@@ -8,3 +8,4 @@ pypdf
 PyJWT
 python-dotenv
 sentry-sdk[fastapi]
+google-genai

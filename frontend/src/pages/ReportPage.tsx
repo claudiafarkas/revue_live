@@ -224,6 +224,7 @@ export type ReportContent = {
       match_score?: number;
       embedding_similarity?: number;
       fit_label?: string;
+      llm_enhanced?: boolean;
     };
     highlights?: {
       common_tools?: string[];
@@ -251,6 +252,7 @@ type ReportSummary = {
   matchScore: string;
   embeddingSimilarity: string;
   fitLabel: string;
+  analysisMode: string;
 };
 
 type RoleGuidance = {
@@ -602,6 +604,7 @@ function buildSummary(content: ReportContent | null): ReportSummary {
     matchScore: toPercent(summary.match_score),
     embeddingSimilarity: toPercent(summary.embedding_similarity),
     fitLabel: summary.fit_label ? summary.fit_label.toUpperCase() : 'N/A',
+    analysisMode: summary.llm_enhanced ? 'Gemini-enhanced' : 'Local heuristic',
   };
 }
 
@@ -710,6 +713,7 @@ export function buildPreviewHtml(content: ReportContent | null, resumePdfObjectU
   const matchScore = toPercent(summary.match_score);
   const fitLabel = summary.fit_label ? summary.fit_label.toUpperCase() : 'N/A';
   const embeddingSimilarity = toPercent(summary.embedding_similarity);
+  const analysisMode = summary.llm_enhanced ? 'Gemini-enhanced' : 'Local heuristic';
 
   const metricsMarkup = `
     <div style="display:flex;gap:16px;margin:16px 0 0;">
@@ -768,6 +772,7 @@ export function buildPreviewHtml(content: ReportContent | null, resumePdfObjectU
   <div style="border-bottom:2px solid #202625;padding-bottom:16px;margin-bottom:8px;">
     <h1 style="margin:0 0 4px;font-size:32px;letter-spacing:-0.01em;">Revue Report</h1>
     <p style="margin:0;color:#5b6662;font-size:13px;">Report ID: ${content.job_id} &nbsp;·&nbsp; ${humanStatus}</p>
+    <p style="margin:6px 0 0;color:#5b6662;font-size:12px;">Analysis mode: ${analysisMode}</p>
   </div>
   ${metricsMarkup}
   ${sectionMarkup}
@@ -872,6 +877,7 @@ export function ReportPage() {
                   ? 'Loading generated report...'
                   : 'No report available.'}
             </p>
+            <p className="report-meta__status">Analysis mode: {reportSummary.analysisMode}</p>
           </div>
           <button
             type="button"
