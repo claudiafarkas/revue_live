@@ -33,7 +33,7 @@ def create_job_postings(
 		logger.exception("Failed to store job postings: job_id=%s", job_id)
 		raise HTTPException(
 			status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-			detail="Unable to store job postings in PostgreSQL.",
+			detail=f"Unable to store job postings in PostgreSQL ({exc.__class__.__name__}).",
 		) from exc
 
 	logger.info("Stored job postings successfully: job_id=%s", job_id)
