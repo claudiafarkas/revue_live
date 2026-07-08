@@ -431,6 +431,34 @@ def get_resume_file(job_id: str, user_uid: str) -> dict[str, Any] | None:
     }
 
 
+def _pick_job_family_name(report_json: dict[str, Any]) -> str | None:
+    """Extract a best-effort job family label from stored report content."""
+    if not isinstance(report_json, dict):
+        return None
+
+    narrative = report_json.get("narrative") if isinstance(report_json.get("narrative"), dict) else {}
+    role_positioning = narrative.get("role_positioning") if isinstance(narrative.get("role_positioning"), dict) else {}
+
+    better_fit_roles = role_positioning.get("better_fit_roles") if isinstance(role_positioning.get("better_fit_roles"), list) else []
+    for role in better_fit_roles:
+        if isinstance(role, str) and role.strip():
+            return role.strip()
+
+    current_resume_read = role_positioning.get("current_resume_read")
+    if isinstance(current_resume_read, str) and current_resume_read.strip():
+        return current_resume_read.strip()
+
+    highlights = report_json.get("highlights") if isinstance(report_json.get("highlights"), dict) else {}
+    domain_matches = highlights.get("domain_matches") if isinstance(highlights.get("domain_matches"), list) else []
+    for match in domain_matches:
+        if isinstance(match, dict):
+            domain = match.get("domain")
+            if isinstance(domain, str) and domain.strip():
+                return domain.strip()
+
+    return None
+
+
 def list_workflow_history(user_uid: str, *, limit: int = 50) -> list[dict[str, Any]]:
     """Return report history rows for a user, newest first."""
     logger.info("Loading workflow history: user_uid=%s limit=%d", user_uid, limit)
@@ -459,11 +487,7 @@ def list_workflow_history(user_uid: str, *, limit: int = 50) -> list[dict[str, A
         report_json = row[3] if isinstance(row[3], dict) else {}
         summary = report_json.get("summary") if isinstance(report_json.get("summary"), dict) else {}
         narrative = report_json.get("narrative") if isinstance(report_json.get("narrative"), dict) else {}
-        role_positioning = narrative.get("role_positioning") if isinstance(narrative.get("role_positioning"), dict) else {}
-
-        better_fit_roles = role_positioning.get("better_fit_roles") if isinstance(role_positioning.get("better_fit_roles"), list) else []
-        better_fit_roles = [role for role in better_fit_roles if isinstance(role, str) and role.strip()]
-        job_family_name = better_fit_roles[0] if better_fit_roles else None
+        job_family_name = _pick_job_family_name(report_json)
 
         recommendations = report_json.get("recommendations") if isinstance(report_json.get("recommendations"), list) else []
         recommendations = [item for item in recommendations if isinstance(item, str)]

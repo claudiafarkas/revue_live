@@ -48,7 +48,7 @@ function formatDate(value: string | null | undefined): string {
 export function AccountPage() {
   const router = useRouter();
   const { user, loading } = useAuth();
-  const [activeTab, setActiveTab] = useState<'profile' | 'history'>('profile');
+  const [activeTab, setActiveTab] = useState<'profile' | 'history' | 'plans'>('profile');
   const [historyItems, setHistoryItems] = useState<HistoryItem[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState('');
@@ -200,6 +200,15 @@ export function AccountPage() {
           >
             Workflow History
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'plans'}
+            className={`account-tab${activeTab === 'plans' ? ' account-tab--active' : ''}`}
+            onClick={() => setActiveTab('plans')}
+          >
+            Plans
+          </button>
         </div>
 
         {activeTab === 'profile' ? (
@@ -216,7 +225,7 @@ export function AccountPage() {
 
             <div className="account-kv">
               <span className="account-kv__label">Plan</span>
-              <p>Starter (placeholder)</p>
+              <p>Free</p>
             </div>
 
             <div className="account-kv">
@@ -229,7 +238,7 @@ export function AccountPage() {
               <p>Signed in</p>
             </div>
           </section>
-        ) : (
+        ) : activeTab === 'history' ? (
           <section className="account-view account-history" aria-label="Workflow history">
             <p className="account-history__intro">Use Preview in the Report Summary column to quickly inspect a stored workflow report.</p>
             {historyError ? <p className="field-group__message field-group__message--error">{historyError}</p> : null}
@@ -282,6 +291,47 @@ export function AccountPage() {
                 </table>
               </div>
             ) : null}
+          </section>
+        ) : (
+          <section className="account-view" aria-label="Available plans">
+            <p className="account-history__intro">Pick a plan that matches how often you generate reports and whether you need exports.</p>
+            <div className="account-plan-grid">
+              <article className="account-plan-card account-plan-card--free" aria-label="Free plan">
+                <p className="account-plan-card__badge">Free tier</p>
+                <h3>Starter</h3>
+                <p className="account-plan-card__price">$0<span>/month</span></p>
+                <ul className="account-plan-card__features">
+                  <li>X report generations per month</li>
+                  <li>Full workflow history in account</li>
+                  <li>No report download/export</li>
+                </ul>
+                <p className="account-plan-card__note">Best for first-time users testing role fit.</p>
+              </article>
+
+              <article className="account-plan-card account-plan-card--pro" aria-label="Pro plan">
+                <p className="account-plan-card__badge">Most popular</p>
+                <h3>Pro</h3>
+                <p className="account-plan-card__price">$19<span>/month</span></p>
+                <ul className="account-plan-card__features">
+                  <li>Unlimited report generations</li>
+                  <li>PDF download/export enabled</li>
+                  <li>Priority processing queue</li>
+                </ul>
+                <p className="account-plan-card__note">Ideal for active job seekers iterating weekly.</p>
+              </article>
+
+              <article className="account-plan-card account-plan-card--team" aria-label="Team plan">
+                <p className="account-plan-card__badge">For groups</p>
+                <h3>Team</h3>
+                <p className="account-plan-card__price">$79<span>/month</span></p>
+                <ul className="account-plan-card__features">
+                  <li>Up to 5 seats included</li>
+                  <li>Shared usage dashboard</li>
+                  <li>Admin billing + consolidated invoices</li>
+                </ul>
+                <p className="account-plan-card__note">Good for bootcamps, career services, and coaching teams.</p>
+              </article>
+            </div>
           </section>
         )}
       </section>

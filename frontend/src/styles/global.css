@@ -1000,6 +1000,99 @@ main {
   padding: 0 12px;
 }
 
+.account-plan-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.account-plan-card {
+  border-radius: 18px;
+  border: 1px solid rgba(29, 42, 38, 0.14);
+  background: rgba(255, 255, 255, 0.8);
+  padding: 18px;
+  display: grid;
+  gap: 10px;
+}
+
+.account-plan-card--free {
+  background: rgba(248, 244, 236, 0.88);
+}
+
+.account-plan-card--pro {
+  background: rgba(223, 233, 227, 0.72);
+  border-color: rgba(93, 119, 103, 0.36);
+}
+
+.account-plan-card--team {
+  background: rgba(197, 214, 236, 0.4);
+}
+
+.account-plan-card__badge {
+  width: fit-content;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(29, 42, 38, 0.14);
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #51615b;
+  background: rgba(255, 255, 255, 0.65);
+}
+
+.account-plan-card h3 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.account-plan-card__price {
+  margin: 0;
+  font-size: 1.8rem;
+  line-height: 1;
+  font-weight: 700;
+  color: #1c2925;
+}
+
+.account-plan-card__price span {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: #5f6f69;
+  margin-left: 4px;
+}
+
+.account-plan-card__features {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 7px;
+}
+
+.account-plan-card__features li {
+  color: #293632;
+  line-height: 1.45;
+}
+
+.account-plan-card__note {
+  margin: 0;
+  font-size: 0.86rem;
+  color: #52635d;
+}
+
+@media (max-width: 1080px) {
+  .account-plan-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .account-plan-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .account-history-modal {
   position: fixed;
   inset: 0;
