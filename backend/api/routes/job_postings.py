@@ -2,6 +2,7 @@
 
 import logging
 from uuid import uuid4
+import psycopg
 from fastapi import APIRouter, Depends, HTTPException, status
 from api.schemas.job_postings import JobPostingsSubmissionRequest, JobPostingsSubmissionResponse
 from api.services.auth import AuthenticatedUser, get_current_user
@@ -22,6 +23,12 @@ def create_job_postings(
 
 	try:
 		save_job_postings(job_id=job_id, user_uid=current_user.uid, postings=payload.postings)
+	except psycopg.Error as exc:
+		logger.exception("Database error while storing job postings: job_id=%s", job_id)
+		raise HTTPException(
+			status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+			detail=f"Unable to store job postings in PostgreSQL ({exc.__class__.__name__}).",
+		) from exc
 	except Exception as exc:
 		logger.exception("Failed to store job postings: job_id=%s", job_id)
 		raise HTTPException(
