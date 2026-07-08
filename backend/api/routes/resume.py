@@ -1,12 +1,14 @@
 """Routes for resume upload and ingestion."""
 
 import logging
+import os
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile, status
 from api.schemas.resume import ResumeUploadResponse
 from api.services.auth import AuthenticatedUser, get_current_user
 from api.services.database import save_resume
 from api.services.airflow_trigger import trigger_airflow_dag
+from api.services.local_pipeline import run_local_pipeline
 from api.services.settings import get_settings
 
 router = APIRouter(prefix="/resume", tags=["resume"])
@@ -15,6 +17,7 @@ logger = logging.getLogger(__name__)
 
 @router.post("", response_model=ResumeUploadResponse, status_code=status.HTTP_202_ACCEPTED)
 async def upload_resume(
+    background_tasks: BackgroundTasks,
     job_id: str = Form(...),
     filename: str = Form(...),
     content_type: str | None = Form(None),
@@ -79,16 +82,21 @@ async def upload_resume(
             detail=f"Unknown job_id '{job_id}' for current user. Submit job postings first.",
         )
 
-    try:
-        dag_run_id = trigger_airflow_dag(job_id=job_id)  # call the Airflow DAG trigger service here to start the processing pipeline for the uploaded resume, passing the job_id as a parameter to trigger the correct DAG run for this job_id
-        logger.info("Triggered Airflow DAG successfully: job_id=%s dag_run_id=%s", job_id, dag_run_id)
-    except Exception as exc:
-        logger.exception("Failed to trigger Airflow DAG: job_id=%s", job_id)
-        detail = str(exc).strip() or "processing pipeline trigger failed"
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Resume stored, but failed to trigger processing pipeline: {detail}",
-        ) from exc
+    pipeline_mode = os.getenv("PIPELINE_MODE", "local").strip().lower()
+    if pipeline_mode == "airflow":
+        try:
+            dag_run_id = trigger_airflow_dag(job_id=job_id)
+            logger.info("Triggered Airflow DAG successfully: job_id=%s dag_run_id=%s", job_id, dag_run_id)
+        except Exception as exc:
+            logger.exception("Failed to trigger Airflow DAG: job_id=%s", job_id)
+            detail = str(exc).strip() or "processing pipeline trigger failed"
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=f"Resume stored, but failed to trigger processing pipeline: {detail}",
+            ) from exc
+    else:
+        background_tasks.add_task(run_local_pipeline, job_id)
+        logger.info("Queued local background pipeline run: job_id=%s mode=%s", job_id, pipeline_mode)
 
     return ResumeUploadResponse(
         job_id=job_id,

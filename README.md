@@ -127,6 +127,15 @@ To enable Gemini-enhanced analysis:
 export GEMINI_API_KEY=your_key_here
 ```
 
+## Pipeline Mode Toggle
+
+Backend supports two processing modes:
+
+- Default local mode (no Airflow required): set nothing, or set `PIPELINE_MODE=local`.
+- Airflow mode (requires reachable Airflow API): set `PIPELINE_MODE=airflow` and configure `AIRFLOW_URL`, `AIRFLOW_USERNAME`, `AIRFLOW_PASSWORD`.
+
+For low-cost hosting (single backend service), keep `PIPELINE_MODE=local`.
+
 ## Project Structure
 
 ```text
