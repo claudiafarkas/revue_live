@@ -303,10 +303,6 @@ export function AccountPage() {
                 <ul className="account-plan-card__features">
                   <li>3 generations per month</li>
                   <li>Basic match score only</li>
-                  <li>No scoring breakdown</li>
-                  <li>No recommendations</li>
-                  <li>No report download/export</li>
-                  <li>No sharing links</li>
                 </ul>
                 <p className="account-plan-card__note">Best for first-time users testing role fit.</p>
               </article>
@@ -317,6 +313,8 @@ export function AccountPage() {
                 <p className="account-plan-card__price">$15<span>/month</span></p>
                 <ul className="account-plan-card__features">
                   <li>10 to 12 generations per month</li>
+                  <li>Everything in Explorer</li>
+                  <li>+</li>
                   <li>Full scoring breakdown</li>
                   <li>Recommendations section</li>
                   <li>PDF export/download</li>
@@ -327,15 +325,14 @@ export function AccountPage() {
               <article className="account-plan-card account-plan-card--team" aria-label="Team plan">
                 <p className="account-plan-card__badge">Advanced</p>
                 <h3>Trailblazer</h3>
-                <p className="account-plan-card__price">$25<span>/month</span></p>
+                <p className="account-plan-card__price">$30<span>/month</span></p>
                 <ul className="account-plan-card__features">
                   <li>15 to 25 generations per month</li>
                   <li>Everything in Pathfinder</li>
+                  <li>+</li>
                   <li>Shareable report links</li>
                   <li>Version comparison (compare resume v1 vs v2)</li>
-                  <li>Role targeting presets (save multiple target job profiles)</li>
-                  <li>Extended history (6 to 12 months)</li>
-                  <li>Industry specific interview prep (based on the JD)</li>
+                  <li>Industry specific interview prep</li>
                 </ul>
                 <p className="account-plan-card__note">Built for power users who tailor resumes across multiple roles.</p>
               </article>

@@ -15,11 +15,7 @@ const plans = [
     cardClass: 'account-plan-card account-plan-card--free',
     features: [
       '3 generations per month',
-      'Basic match score only',
-      'No scoring breakdown',
-      'No recommendations',
-      'No report download/export',
-      'No sharing links',
+      'Basic scoring breakdown',
     ],
   },
   {
@@ -30,6 +26,8 @@ const plans = [
     cardClass: 'account-plan-card account-plan-card--pro',
     features: [
       '10 to 12 generations per month',
+      'Everything in Explorer',
+      '+',
       'Full scoring breakdown',
       'Recommendations section',
       'PDF export/download',
@@ -37,18 +35,17 @@ const plans = [
   },
   {
     name: 'Trailblazer',
-    price: '$25',
+    price: '$30',
     cadence: '/month',
     badge: 'Advanced',
     cardClass: 'account-plan-card account-plan-card--team',
     features: [
       '15 to 25 generations per month',
       'Everything in Pathfinder',
+      '+',
       'Shareable report links',
       'Version comparison (compare resume v1 vs v2)',
-      'Role targeting presets (save multiple target job profiles)',
-      'Extended history (6 to 12 months)',
-      'Industry specific interview prep (based on the JD)',
+      'Industry specific interview prep',
     ],
   },
 ];
