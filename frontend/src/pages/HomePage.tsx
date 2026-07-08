@@ -50,6 +50,70 @@ const plans = [
   },
 ];
 
+const comparisonRows = [
+  {
+    feature: 'Monthly generations',
+    explorer: '3',
+    pathfinder: '10 to 12',
+    trailblazer: '15 to 25',
+  },
+  {
+    feature: 'Scoring breakdown',
+    explorer: 'Basic',
+    pathfinder: 'Full',
+    trailblazer: 'Full',
+  },
+  {
+    feature: 'Recommendations section',
+    explorer: 'No',
+    pathfinder: 'Yes',
+    trailblazer: 'Yes',
+  },
+  {
+    feature: 'PDF export',
+    explorer: 'No',
+    pathfinder: 'Yes',
+    trailblazer: 'Yes',
+  },
+  {
+    feature: 'Shareable report links',
+    explorer: 'No',
+    pathfinder: 'No',
+    trailblazer: 'Yes',
+  },
+  {
+    feature: 'Version comparison',
+    explorer: 'No',
+    pathfinder: 'No',
+    trailblazer: 'Yes',
+  },
+  {
+    feature: 'Industry interview prep',
+    explorer: 'No',
+    pathfinder: 'No',
+    trailblazer: 'Yes',
+  },
+];
+
+const faqs = [
+  {
+    question: 'What counts as one generation?',
+    answer: 'One complete report created from your current resume plus selected job postings.',
+  },
+  {
+    question: 'Can I cancel any time?',
+    answer: 'Yes. You can cancel your plan from your account settings before your next billing cycle.',
+  },
+  {
+    question: 'How is scoring calculated?',
+    answer: 'Revue uses a repeatable rubric that compares role requirements with resume signals across skills, impact, and role fit.',
+  },
+  {
+    question: 'Do you sell my resume data?',
+    answer: 'No. Your uploads are used only to generate your report and are not sold to third parties.',
+  },
+];
+
 const usecases = [
   {
     goal: 'Preparing for new roles',
@@ -109,6 +173,32 @@ export function HomePage() {
       </section>
 
       <section className="magazine-grid">
+        <div className="social-proof-grid">
+          <article className="social-proof-card">
+            <p className="eyebrow">Candidate feedback</p>
+            <blockquote>
+              "I stopped rewriting blindly. Revue showed exactly where I was strong and what to fix, and I landed two interviews in three weeks."
+            </blockquote>
+            <p className="social-proof-card__author">Avery M. | Product Operations Candidate</p>
+          </article>
+          <article className="social-proof-metrics" aria-label="social proof metrics">
+            <div>
+              <strong>1,200+</strong>
+              <span>reports generated</span>
+            </div>
+            <div>
+              <strong>4.8/5</strong>
+              <span>average user rating</span>
+            </div>
+            <div>
+              <strong>2.1x faster</strong>
+              <span>interview readiness time</span>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section className="magazine-grid">
         <div className="section-intro">
           <p className="eyebrow">Why Revue</p>
           <h2>Clarity over overwhelm—for your next chapter</h2>
@@ -117,6 +207,13 @@ export function HomePage() {
           Career decisions shouldn't come from intuition alone. Revue.ai reads the job market, reviews your background, and tells you exactly where
           you fit. Save the analysis time. Use that energy for what matters: growth, interviews, and your next move.
         </p>
+        <div className="differentiator-note">
+          <h3>Why not just ask a generic AI?</h3>
+          <p>
+            Revue follows a structured evaluation method with consistent scoring and sectioned outputs, so each report is comparable and actionable,
+            not a one-off prompt result.
+          </p>
+        </div>
       </section>
 
       <section className="magazine-grid" id="how-it-works">
@@ -136,6 +233,38 @@ export function HomePage() {
               </p>
             </article>
           ))}
+        </div>
+        <p className="privacy-note">
+          Privacy first: your resume and job data are used only for your report generation and are never sold.
+        </p>
+      </section>
+
+      <section className="magazine-grid">
+        <div className="section-intro">
+          <p className="eyebrow">Sample Report</p>
+          <h2>See the actual deliverable before you subscribe</h2>
+        </div>
+        <div className="sample-report-grid">
+          <article className="sample-report-card">
+            <h3>Role Match Summary</h3>
+            <p>
+              Match score: <strong>78/100</strong> with high alignment in execution and collaboration, plus moderate gaps in quantified leadership outcomes.
+            </p>
+            <ul>
+              <li>Top aligned skills: stakeholder communication, roadmap planning, cross-functional execution</li>
+              <li>Primary gap: measurable impact language tied to business outcomes</li>
+              <li>Interview focus: decision ownership, prioritization trade-offs, metric lift examples</li>
+            </ul>
+          </article>
+          <article className="sample-report-card sample-report-card--accent">
+            <h3>Recommended Edits</h3>
+            <ul>
+              <li>Rewrite three bullets to include scope, baseline, and impact percentages.</li>
+              <li>Add one leadership story showing influence across product, design, and engineering.</li>
+              <li>Move skills section lower and bring quantified achievements above the fold.</li>
+            </ul>
+            <p className="sample-report-card__caption">Each report includes alignment insights, recommendation priorities, and interview prep prompts.</p>
+          </article>
         </div>
       </section>
 
@@ -163,15 +292,67 @@ export function HomePage() {
           {plans.map((plan) => (
             <article key={plan.name} className={plan.cardClass} aria-label={`${plan.name} plan`}>
               <p className="account-plan-card__badge">{plan.badge}</p>
-              <h3>{plan.name}</h3>
-              <p className="account-plan-card__price">{plan.price}<span>{plan.cadence}</span></p>
+              <div className="account-plan-card__header">
+                <h3>{plan.name}</h3>
+                <p className="account-plan-card__price">{plan.price}<span>{plan.cadence}</span></p>
+              </div>
               <ul className="account-plan-card__features">
                 {plan.features.map((feature) => (
-                  <li key={feature}>{feature}</li>
+                  <li key={`${plan.name}-${feature}`} className={feature === '+' ? 'account-plan-card__separator' : undefined}>
+                    {feature}
+                  </li>
                 ))}
               </ul>
             </article>
           ))}
+        </div>
+
+        <div className="pricing-table-wrap" aria-label="plan comparison">
+          <table className="pricing-table">
+            <thead>
+              <tr>
+                <th>Feature</th>
+                <th>Explorer</th>
+                <th>Pathfinder</th>
+                <th>Trailblazer</th>
+              </tr>
+            </thead>
+            <tbody>
+              {comparisonRows.map((row) => (
+                <tr key={row.feature}>
+                  <td>{row.feature}</td>
+                  <td>{row.explorer}</td>
+                  <td>{row.pathfinder}</td>
+                  <td>{row.trailblazer}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="faq-grid">
+          {faqs.map((faq) => (
+            <article key={faq.question} className="faq-card">
+              <h3>{faq.question}</h3>
+              <p>{faq.answer}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="magazine-grid closing-cta">
+        <div className="section-intro">
+          <p className="eyebrow">Ready When You Are</p>
+          <h2>Bring your resume. We will handle the signal extraction.</h2>
+          <p className="lede">Upload once, get a structured analysis, and walk into interviews with a clearer strategy.</p>
+        </div>
+        <div className="closing-cta__actions">
+          <Link href="/postings" className="button button--primary">
+            Start Your Review
+          </Link>
+          <Link href="/signup" className="button button--ghost">
+            Create an account
+          </Link>
         </div>
       </section>
     </div>

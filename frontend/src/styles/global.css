@@ -1012,7 +1012,7 @@ main {
   background: rgba(255, 255, 255, 0.8);
   padding: 18px;
   display: grid;
-  gap: 10px;
+  gap: 12px;
 }
 
 .account-plan-card--free {
@@ -1029,7 +1029,7 @@ main {
 }
 
 .account-plan-card__badge {
-  width: fit-content;
+  width: 124px;
   min-height: 26px;
   padding: 0 10px;
   border-radius: 999px;
@@ -1041,6 +1041,14 @@ main {
   letter-spacing: 0.08em;
   color: #51615b;
   background: rgba(255, 255, 255, 0.65);
+  justify-content: center;
+}
+
+.account-plan-card__header {
+  display: grid;
+  gap: 8px;
+  min-height: 94px;
+  align-content: start;
 }
 
 .account-plan-card h3 {
@@ -1051,16 +1059,18 @@ main {
 .account-plan-card__price {
   margin: 0;
   font-size: 1.8rem;
-  line-height: 1;
+  line-height: 1.05;
   font-weight: 700;
   color: #1c2925;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
 }
 
 .account-plan-card__price span {
   font-size: 0.85rem;
   font-weight: 500;
   color: #5f6f69;
-  margin-left: 4px;
 }
 
 .account-plan-card__features {
@@ -1073,6 +1083,13 @@ main {
 .account-plan-card__features li {
   color: #293632;
   line-height: 1.45;
+}
+
+.account-plan-card__separator {
+  list-style: none;
+  margin-left: -18px;
+  color: #52635d;
+  font-weight: 600;
 }
 
 .account-plan-card__note {
@@ -1802,6 +1819,186 @@ main {
   color: var(--muted);
 }
 
+.social-proof-grid {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 16px;
+}
+
+.social-proof-card,
+.social-proof-metrics,
+.sample-report-card,
+.differentiator-note,
+.faq-card,
+.closing-cta {
+  border-radius: 28px;
+  border: 1px solid rgba(29, 42, 38, 0.12);
+  background: rgba(255, 255, 255, 0.76);
+  box-shadow: var(--shadow);
+}
+
+.social-proof-card,
+.social-proof-metrics {
+  padding: 28px;
+}
+
+.social-proof-card {
+  display: grid;
+  gap: 14px;
+}
+
+.social-proof-card blockquote {
+  margin: 0;
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1.8rem;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.social-proof-card__author {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.social-proof-metrics {
+  display: grid;
+  gap: 14px;
+}
+
+.social-proof-metrics div {
+  display: grid;
+  gap: 4px;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(29, 42, 38, 0.1);
+}
+
+.social-proof-metrics div:last-child {
+  border-bottom: none;
+}
+
+.social-proof-metrics strong {
+  font-size: 1.75rem;
+  line-height: 1;
+}
+
+.social-proof-metrics span,
+.privacy-note,
+.faq-card p,
+.differentiator-note p,
+.sample-report-card p,
+.sample-report-card li {
+  color: var(--muted);
+}
+
+.differentiator-note {
+  margin-top: 8px;
+  padding: 22px 24px;
+  display: grid;
+  gap: 8px;
+}
+
+.differentiator-note h3,
+.faq-card h3,
+.sample-report-card h3 {
+  font-size: 1.45rem;
+}
+
+.privacy-note {
+  margin: 0;
+  font-size: 0.94rem;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: rgba(223, 233, 227, 0.56);
+  border: 1px solid rgba(93, 119, 103, 0.2);
+}
+
+.sample-report-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.sample-report-card {
+  display: grid;
+  gap: 12px;
+  padding: 28px;
+}
+
+.sample-report-card ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 8px;
+}
+
+.sample-report-card--accent {
+  background: rgba(223, 233, 227, 0.62);
+  border-color: rgba(93, 119, 103, 0.25);
+}
+
+.sample-report-card__caption {
+  margin-top: 6px;
+  font-size: 0.9rem;
+}
+
+.pricing-table-wrap {
+  overflow-x: auto;
+  border: 1px solid rgba(29, 42, 38, 0.12);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.74);
+}
+
+.pricing-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 680px;
+}
+
+.pricing-table th,
+.pricing-table td {
+  text-align: left;
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(29, 42, 38, 0.08);
+  font-size: 0.92rem;
+}
+
+.pricing-table th {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.72rem;
+  color: #5f6f69;
+  background: rgba(248, 244, 236, 0.88);
+}
+
+.pricing-table tr:last-child td {
+  border-bottom: none;
+}
+
+.faq-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.faq-card {
+  display: grid;
+  gap: 10px;
+  padding: 24px;
+}
+
+.closing-cta {
+  padding: clamp(36px, 5vw, 52px);
+  display: grid;
+  gap: 20px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.8), rgba(223, 233, 227, 0.5));
+}
+
+.closing-cta__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
 @media (max-width: 1040px) {
   .hero-panel,
   .step-layout,
@@ -1810,7 +2007,10 @@ main {
   .card-grid--three,
   .value-list,
   .report-grid,
-  .usecases-grid {
+  .usecases-grid,
+  .faq-grid,
+  .sample-report-grid,
+  .social-proof-grid {
     grid-template-columns: 1fr;
   }
 
