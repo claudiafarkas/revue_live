@@ -97,6 +97,10 @@ const comparisonRows = [
 
 const faqs = [
   {
+    question: 'Why not just use a generic AI prompt?',
+    answer: 'Generic prompts can be useful, but Revue applies a consistent scoring framework and repeatable structure so your outputs stay comparable and decision-ready across roles.',
+  },
+  {
     question: 'What counts as one generation?',
     answer: 'One complete report created from your current resume plus selected job postings.',
   },
@@ -207,13 +211,6 @@ export function HomePage() {
           Career decisions shouldn't come from intuition alone. Revue.ai reads the job market, reviews your background, and tells you exactly where
           you fit. Save the analysis time. Use that energy for what matters: growth, interviews, and your next move.
         </p>
-        <div className="differentiator-note">
-          <h3>Why not just ask a generic AI?</h3>
-          <p>
-            Revue follows a structured evaluation method with consistent scoring and sectioned outputs, so each report is comparable and actionable,
-            not a one-off prompt result.
-          </p>
-        </div>
       </section>
 
       <section className="magazine-grid" id="how-it-works">
@@ -245,26 +242,27 @@ export function HomePage() {
           <h2>See the actual deliverable before you subscribe</h2>
         </div>
         <div className="sample-report-grid">
-          <article className="sample-report-card">
-            <h3>Role Match Summary</h3>
-            <p>
-              Match score: <strong>78/100</strong> with high alignment in execution and collaboration, plus moderate gaps in quantified leadership outcomes.
-            </p>
-            <ul>
-              <li>Top aligned skills: stakeholder communication, roadmap planning, cross-functional execution</li>
-              <li>Primary gap: measurable impact language tied to business outcomes</li>
-              <li>Interview focus: decision ownership, prioritization trade-offs, metric lift examples</li>
-            </ul>
-          </article>
-          <article className="sample-report-card sample-report-card--accent">
-            <h3>Recommended Edits</h3>
-            <ul>
-              <li>Rewrite three bullets to include scope, baseline, and impact percentages.</li>
-              <li>Add one leadership story showing influence across product, design, and engineering.</li>
-              <li>Move skills section lower and bring quantified achievements above the fold.</li>
-            </ul>
-            <p className="sample-report-card__caption">Each report includes alignment insights, recommendation priorities, and interview prep prompts.</p>
-          </article>
+          <figure className="sample-report-card sample-report-card--media">
+            <img
+              src="/revue_report_pic.png"
+              alt="Sample Revue pricing and plan comparison screenshot."
+              className="sample-report-card__image"
+            />
+            <figcaption className="sample-report-card__caption">
+              Plan and feature snapshot: clear tier boundaries for generations, scoring depth, and advanced reporting features.
+            </figcaption>
+          </figure>
+          <figure className="sample-report-card sample-report-card--accent sample-report-card--media">
+            <img
+              src="/revue_report_pic_2.png"
+              alt="Sample Revue fit overview showing match score, fit level, alignment similarity, and fit legend."
+              className="sample-report-card__image"
+            />
+            <figcaption className="sample-report-card__caption">
+              Real preview of the Fit Overview block from a generated report. It combines keyword overlap and alignment similarity so you can quickly see
+              both your current level and the next improvement threshold.
+            </figcaption>
+          </figure>
         </div>
       </section>
 
@@ -330,12 +328,19 @@ export function HomePage() {
           </table>
         </div>
 
-        <div className="faq-grid">
-          {faqs.map((faq) => (
-            <article key={faq.question} className="faq-card">
-              <h3>{faq.question}</h3>
+      </section>
+
+      <section className="magazine-grid" id="faq">
+        <div className="section-intro">
+          <p className="eyebrow">FAQ</p>
+          <h2>Questions before you start</h2>
+        </div>
+        <div className="faq-list">
+          {faqs.map((faq, index) => (
+            <details key={faq.question} className="faq-item" open={index === 0}>
+              <summary>{faq.question}</summary>
               <p>{faq.answer}</p>
-            </article>
+            </details>
           ))}
         </div>
       </section>

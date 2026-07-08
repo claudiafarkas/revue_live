@@ -1003,16 +1003,18 @@ main {
 .account-plan-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  gap: 18px;
+  align-items: stretch;
 }
 
 .account-plan-card {
   border-radius: 18px;
   border: 1px solid rgba(29, 42, 38, 0.14);
   background: rgba(255, 255, 255, 0.8);
-  padding: 18px;
+  padding: 14px 16px 16px;
   display: grid;
-  gap: 12px;
+  gap: 10px;
+  min-height: 266px;
 }
 
 .account-plan-card--free {
@@ -1030,65 +1032,69 @@ main {
 
 .account-plan-card__badge {
   width: 124px;
-  min-height: 26px;
-  padding: 0 10px;
+  min-height: 28px;
+  padding: 0 12px;
   border-radius: 999px;
   border: 1px solid rgba(29, 42, 38, 0.14);
   display: inline-flex;
   align-items: center;
-  font-size: 0.7rem;
+  font-size: 0.66rem;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.11em;
   color: #51615b;
   background: rgba(255, 255, 255, 0.65);
   justify-content: center;
+  margin-top: 1px;
 }
 
 .account-plan-card__header {
   display: grid;
-  gap: 8px;
-  min-height: 94px;
+  gap: 4px;
+  min-height: 88px;
   align-content: start;
 }
 
 .account-plan-card h3 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.95rem;
+  line-height: 1;
+  font-weight: 600;
 }
 
 .account-plan-card__price {
   margin: 0;
-  font-size: 1.8rem;
-  line-height: 1.05;
+  font-size: 2.35rem;
+  line-height: 0.94;
   font-weight: 700;
   color: #1c2925;
   display: inline-flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 5px;
 }
 
 .account-plan-card__price span {
-  font-size: 0.85rem;
+  font-size: 1.15rem;
   font-weight: 500;
   color: #5f6f69;
 }
 
 .account-plan-card__features {
-  margin: 0;
+  margin: 2px 0 0;
   padding-left: 18px;
   display: grid;
-  gap: 7px;
+  gap: 6px;
 }
 
 .account-plan-card__features li {
   color: #293632;
-  line-height: 1.45;
+  line-height: 1.35;
+  font-size: 0.92rem;
 }
 
 .account-plan-card__separator {
   list-style: none;
   margin-left: -18px;
-  color: #52635d;
+  color: #384640;
   font-weight: 600;
 }
 
@@ -1102,11 +1108,36 @@ main {
   .account-plan-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .account-plan-card {
+    min-height: 252px;
+  }
+
+  .account-plan-card h3 {
+    font-size: 1.75rem;
+  }
+
+  .account-plan-card__price {
+    font-size: 2.05rem;
+  }
+
+  .account-plan-card__price span {
+    font-size: 1.02rem;
+  }
 }
 
 @media (max-width: 720px) {
   .account-plan-grid {
     grid-template-columns: 1fr;
+  }
+
+  .account-plan-card {
+    min-height: 0;
+    padding: 16px;
+  }
+
+  .account-plan-card__header {
+    min-height: 0;
   }
 }
 
@@ -1828,8 +1859,7 @@ main {
 .social-proof-card,
 .social-proof-metrics,
 .sample-report-card,
-.differentiator-note,
-.faq-card,
+.faq-item,
 .closing-cta {
   border-radius: 28px;
   border: 1px solid rgba(29, 42, 38, 0.12);
@@ -1883,22 +1913,13 @@ main {
 
 .social-proof-metrics span,
 .privacy-note,
-.faq-card p,
-.differentiator-note p,
+.faq-item p,
 .sample-report-card p,
 .sample-report-card li {
   color: var(--muted);
 }
 
-.differentiator-note {
-  margin-top: 8px;
-  padding: 22px 24px;
-  display: grid;
-  gap: 8px;
-}
-
-.differentiator-note h3,
-.faq-card h3,
+.faq-item summary,
 .sample-report-card h3 {
   font-size: 1.45rem;
 }
@@ -1936,9 +1957,22 @@ main {
   border-color: rgba(93, 119, 103, 0.25);
 }
 
+.sample-report-card--media {
+  align-content: start;
+}
+
+.sample-report-card__image {
+  width: 100%;
+  border-radius: 16px;
+  border: 1px solid rgba(29, 42, 38, 0.12);
+  background: #f6f3ec;
+  object-fit: cover;
+}
+
 .sample-report-card__caption {
-  margin-top: 6px;
+  margin-top: 2px;
   font-size: 0.9rem;
+  line-height: 1.55;
 }
 
 .pricing-table-wrap {
@@ -1974,16 +2008,42 @@ main {
   border-bottom: none;
 }
 
-.faq-grid {
+.faq-list {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: 12px;
 }
 
-.faq-card {
-  display: grid;
-  gap: 10px;
-  padding: 24px;
+.faq-item {
+  padding: 18px 20px;
+}
+
+.faq-item summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-family: 'Cormorant Garamond', serif;
+  line-height: 1.2;
+}
+
+.faq-item summary::after {
+  content: '+';
+  font-family: 'Instrument Sans', sans-serif;
+  font-size: 1.1rem;
+  color: #44544e;
+  line-height: 1;
+}
+
+.faq-item[open] summary::after {
+  content: '\2212';
+}
+
+.faq-item p {
+  margin-top: 10px;
+  max-width: 72ch;
+  line-height: 1.65;
 }
 
 .closing-cta {
@@ -2008,10 +2068,13 @@ main {
   .value-list,
   .report-grid,
   .usecases-grid,
-  .faq-grid,
   .sample-report-grid,
   .social-proof-grid {
     grid-template-columns: 1fr;
+  }
+
+  .faq-item {
+    border-radius: 20px;
   }
 
   .topbar,
