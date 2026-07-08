@@ -135,6 +135,7 @@ Backend supports two processing modes:
 - Airflow mode (requires reachable Airflow API): set `PIPELINE_MODE=airflow` and configure `AIRFLOW_URL`, `AIRFLOW_USERNAME`, `AIRFLOW_PASSWORD`.
 
 For low-cost hosting (single backend service), keep `PIPELINE_MODE=local`.
+When `GEMINI_API_KEY` is set, local mode will attempt Gemini enhancement and report metadata will show `Analysis mode: Gemini-enhanced`.
 
 ## Project Structure
 

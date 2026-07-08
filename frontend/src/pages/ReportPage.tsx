@@ -870,6 +870,7 @@ export function ReportPage() {
           <div className="report-meta__identity">
             <p className="eyebrow">Report Metadata</p>
             <p className="report-meta__id">{reportContent ? `Report ID: ${reportContent.job_id}` : 'Report ID pending'}</p>
+            <p className="report-meta__status">Analysis mode: {reportSummary.analysisMode}</p>
             <p className="report-meta__status">
               {reportContent
                 ? formatPipelineStatus(reportContent.status, reportContent.stage)
@@ -877,7 +878,6 @@ export function ReportPage() {
                   ? 'Loading generated report...'
                   : 'No report available.'}
             </p>
-            <p className="report-meta__status">Analysis mode: {reportSummary.analysisMode}</p>
           </div>
           <button
             type="button"
@@ -1096,7 +1096,7 @@ export function ReportPage() {
           Back
         </Link>
         <Link href="/postings" className="button button--secondary">
-          Start another Revue
+          Save & Start a new Revue
         </Link>
       </div>
     </StepShell>
