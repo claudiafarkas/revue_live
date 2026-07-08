@@ -1,7 +1,6 @@
 """Routes for resume upload and ingestion."""
 
 import logging
-import os
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from api.schemas.resume import ResumeUploadResponse
@@ -85,9 +84,10 @@ async def upload_resume(
         logger.info("Triggered Airflow DAG successfully: job_id=%s dag_run_id=%s", job_id, dag_run_id)
     except Exception as exc:
         logger.exception("Failed to trigger Airflow DAG: job_id=%s", job_id)
+        detail = str(exc).strip() or "processing pipeline trigger failed"
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Resume stored, but failed to trigger processing pipeline.",
+            detail=f"Resume stored, but failed to trigger processing pipeline: {detail}",
         ) from exc
 
     return ResumeUploadResponse(
