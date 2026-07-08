@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import logging
 import os
+from json import loads
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from typing import Any
+from urllib import error, request
 
 import jwt
 from fastapi import HTTPException, status
@@ -40,6 +42,40 @@ def _verify_supabase_token(token: str) -> dict[str, Any]:
         issuer=issuer,
         options={"require": ["exp", "sub"]},
     )
+    return payload
+
+
+def _lookup_supabase_user(token: str) -> dict[str, Any]:
+    """Validate a Supabase access token by asking Supabase for the current user."""
+    supabase_url = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+    service_role_key = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+
+    if not supabase_url:
+        raise RuntimeError("SUPABASE_URL is not configured")
+
+    endpoint = f"{supabase_url}/auth/v1/user"
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "apikey": service_role_key or os.getenv("SUPABASE_ANON_KEY", "").strip(),
+        "Accept": "application/json",
+    }
+
+    req = request.Request(endpoint, headers=headers, method="GET")
+    try:
+        with request.urlopen(req, timeout=10) as resp:
+            body = resp.read().decode("utf-8")
+            payload = loads(body) if body else {}
+    except error.HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="replace")
+        logger.warning("Supabase user lookup failed: status=%s body=%s", exc.code, body)
+        raise jwt.InvalidTokenError("Supabase user lookup failed") from exc
+    except (error.URLError, TimeoutError) as exc:
+        logger.warning("Supabase user lookup unreachable: reason=%s", str(exc))
+        raise jwt.InvalidTokenError("Supabase user lookup unreachable") from exc
+
+    if not isinstance(payload, dict) or not payload.get("id"):
+        raise jwt.InvalidTokenError("Supabase user lookup returned no user")
+
     return payload
 
 
@@ -117,8 +153,14 @@ def verify_token(token: str) -> dict[str, Any]:
         header = jwt.get_unverified_header(token)
         algorithm = header.get("alg") if isinstance(header, dict) else None
 
-        if algorithm == "RS256" and os.getenv("SUPABASE_URL", "").strip():
-            payload = _verify_supabase_token(token)
+        if os.getenv("SUPABASE_URL", "").strip():
+            try:
+                if algorithm == "RS256":
+                    payload = _verify_supabase_token(token)
+                else:
+                    payload = _lookup_supabase_user(token)
+            except jwt.InvalidTokenError:
+                payload = _lookup_supabase_user(token)
         else:
             payload = jwt.decode(
                 token,
