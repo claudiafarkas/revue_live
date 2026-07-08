@@ -94,43 +94,100 @@ def _extract_resume_text_from_bytes(file_data: bytes) -> str:
     return "\n".join(page_texts).strip()
 
 
+def _reconcile_postings_schema(conn: psycopg.Connection[Any]) -> None:
+    """Repair essential posting/report schema pieces when drift is detected."""
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            CREATE TABLE IF NOT EXISTS reports (
+                id BIGSERIAL PRIMARY KEY,
+                job_id TEXT NOT NULL UNIQUE REFERENCES job_batches(job_id) ON DELETE CASCADE,
+                report_json JSONB,
+                generated_at TIMESTAMPTZ,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            );
+            """
+        )
+        cur.execute("ALTER TABLE job_batches ADD COLUMN IF NOT EXISTS user_uid TEXT;")
+        cur.execute("UPDATE job_batches SET user_uid = COALESCE(user_uid, 'legacy') WHERE user_uid IS NULL;")
+        cur.execute("ALTER TABLE job_batches ALTER COLUMN user_uid SET NOT NULL;")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_job_batches_user_uid ON job_batches (user_uid);")
+
+        cur.execute("ALTER TABLE reports ADD COLUMN IF NOT EXISTS user_uid TEXT;")
+        cur.execute("ALTER TABLE reports ADD COLUMN IF NOT EXISTS status TEXT;")
+        cur.execute("ALTER TABLE reports ADD COLUMN IF NOT EXISTS stage TEXT;")
+        cur.execute("UPDATE reports SET status = COALESCE(status, 'awaiting_resume') WHERE status IS NULL;")
+        cur.execute("UPDATE reports SET stage = COALESCE(stage, 'postings_stored') WHERE stage IS NULL;")
+        cur.execute(
+            """
+            UPDATE reports r
+            SET user_uid = COALESCE(r.user_uid, jb.user_uid, 'legacy')
+            FROM job_batches jb
+            WHERE r.job_id = jb.job_id
+              AND r.user_uid IS NULL;
+            """
+        )
+        cur.execute("UPDATE reports SET user_uid = 'legacy' WHERE user_uid IS NULL;")
+        cur.execute("ALTER TABLE reports ALTER COLUMN user_uid SET NOT NULL;")
+        cur.execute("ALTER TABLE reports ALTER COLUMN status SET DEFAULT 'awaiting_resume';")
+        cur.execute("ALTER TABLE reports ALTER COLUMN status SET NOT NULL;")
+        cur.execute("ALTER TABLE reports ALTER COLUMN stage SET DEFAULT 'postings_stored';")
+        cur.execute("ALTER TABLE reports ALTER COLUMN stage SET NOT NULL;")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_reports_user_uid ON reports (user_uid);")
+
+    conn.commit()
+
+
 def save_job_postings(job_id: str, user_uid: str, postings: list[str]) -> None:
     """Persist a batch of postings under a generated job identifier."""
     logger.info("Saving job postings: job_id=%s user_uid=%s posting_count=%d", job_id, user_uid, len(postings))
-    with psycopg.connect(connection_string()) as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                """
-                INSERT INTO job_batches (job_id, user_uid)
-                VALUES (%s, %s)
-                ON CONFLICT (job_id)
-                DO UPDATE SET user_uid = EXCLUDED.user_uid;
-                """,
-                (job_id, user_uid),
+    for attempt in (1, 2):
+        try:
+            with psycopg.connect(connection_string()) as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        INSERT INTO job_batches (job_id, user_uid)
+                        VALUES (%s, %s)
+                        ON CONFLICT (job_id)
+                        DO UPDATE SET user_uid = EXCLUDED.user_uid;
+                        """,
+                        (job_id, user_uid),
+                    )
+                    rows = [(job_id, idx, posting) for idx, posting in enumerate(postings)]
+                    cur.executemany(
+                        """
+                        INSERT INTO job_postings (job_id, posting_index, posting_text)
+                        VALUES (%s, %s, %s)
+                        ON CONFLICT (job_id, posting_index)
+                        DO UPDATE SET posting_text = EXCLUDED.posting_text;
+                        """,
+                        rows,
+                    )
+                    cur.execute(
+                        """
+                        INSERT INTO reports (job_id, user_uid, status, stage)
+                        VALUES (%s, %s, 'awaiting_resume', 'postings_stored')
+                        ON CONFLICT (job_id)
+                        DO UPDATE SET
+                            user_uid = EXCLUDED.user_uid,
+                            status = EXCLUDED.status,
+                            stage = EXCLUDED.stage,
+                            updated_at = NOW();
+                        """,
+                        (job_id, user_uid),
+                    )
+            break
+        except (psycopg.errors.UndefinedColumn, psycopg.errors.UndefinedTable) as exc:
+            if attempt == 2:
+                raise
+            logger.warning(
+                "Detected schema drift while saving postings; attempting reconciliation and retry: %s",
+                exc.__class__.__name__,
             )
-            rows = [(job_id, idx, posting) for idx, posting in enumerate(postings)]
-            cur.executemany(
-                """
-                INSERT INTO job_postings (job_id, posting_index, posting_text)
-                VALUES (%s, %s, %s)
-                ON CONFLICT (job_id, posting_index)
-                DO UPDATE SET posting_text = EXCLUDED.posting_text;
-                """,
-                rows,
-            )
-            cur.execute(
-                """
-                INSERT INTO reports (job_id, user_uid, status, stage)
-                VALUES (%s, %s, 'awaiting_resume', 'postings_stored')
-                ON CONFLICT (job_id)
-                DO UPDATE SET
-                    user_uid = EXCLUDED.user_uid,
-                    status = EXCLUDED.status,
-                    stage = EXCLUDED.stage,
-                    updated_at = NOW();
-                """,
-                (job_id, user_uid),
-            )
+            with psycopg.connect(connection_string()) as conn:
+                _reconcile_postings_schema(conn)
     logger.info("Saved job postings: job_id=%s user_uid=%s", job_id, user_uid)
 
 
