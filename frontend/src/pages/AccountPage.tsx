@@ -294,42 +294,50 @@ export function AccountPage() {
           </section>
         ) : (
           <section className="account-view" aria-label="Available plans">
-            <p className="account-history__intro">Pick a plan that matches how often you generate reports and whether you need exports.</p>
+            <p className="account-history__intro">Pick a plan based on how many report generations you need and which advanced insights you want unlocked.</p>
             <div className="account-plan-grid">
               <article className="account-plan-card account-plan-card--free" aria-label="Free plan">
                 <p className="account-plan-card__badge">Free tier</p>
-                <h3>Starter</h3>
+                <h3>Explorer</h3>
                 <p className="account-plan-card__price">$0<span>/month</span></p>
                 <ul className="account-plan-card__features">
-                  <li>X report generations per month</li>
-                  <li>Full workflow history in account</li>
+                  <li>3 generations per month</li>
+                  <li>Basic match score only</li>
+                  <li>No scoring breakdown</li>
+                  <li>No recommendations</li>
                   <li>No report download/export</li>
+                  <li>No sharing links</li>
                 </ul>
                 <p className="account-plan-card__note">Best for first-time users testing role fit.</p>
               </article>
 
               <article className="account-plan-card account-plan-card--pro" aria-label="Pro plan">
-                <p className="account-plan-card__badge">Most popular</p>
-                <h3>Pro</h3>
-                <p className="account-plan-card__price">$19<span>/month</span></p>
+                <p className="account-plan-card__badge">Most Popular</p>
+                <h3>Pathfinder</h3>
+                <p className="account-plan-card__price">$15<span>/month</span></p>
                 <ul className="account-plan-card__features">
-                  <li>Unlimited report generations</li>
-                  <li>PDF download/export enabled</li>
-                  <li>Priority processing queue</li>
+                  <li>10 to 12 generations per month</li>
+                  <li>Full scoring breakdown</li>
+                  <li>Recommendations section</li>
+                  <li>PDF export/download</li>
                 </ul>
                 <p className="account-plan-card__note">Ideal for active job seekers iterating weekly.</p>
               </article>
 
               <article className="account-plan-card account-plan-card--team" aria-label="Team plan">
-                <p className="account-plan-card__badge">For groups</p>
-                <h3>Team</h3>
-                <p className="account-plan-card__price">$79<span>/month</span></p>
+                <p className="account-plan-card__badge">Advanced</p>
+                <h3>Trailblazer</h3>
+                <p className="account-plan-card__price">$25<span>/month</span></p>
                 <ul className="account-plan-card__features">
-                  <li>Up to 5 seats included</li>
-                  <li>Shared usage dashboard</li>
-                  <li>Admin billing + consolidated invoices</li>
+                  <li>15 to 25 generations per month</li>
+                  <li>Everything in Pathfinder</li>
+                  <li>Shareable report links</li>
+                  <li>Version comparison (compare resume v1 vs v2)</li>
+                  <li>Role targeting presets (save multiple target job profiles)</li>
+                  <li>Extended history (6 to 12 months)</li>
+                  <li>Industry specific interview prep (based on the JD)</li>
                 </ul>
-                <p className="account-plan-card__note">Good for bootcamps, career services, and coaching teams.</p>
+                <p className="account-plan-card__note">Built for power users who tailor resumes across multiple roles.</p>
               </article>
             </div>
           </section>

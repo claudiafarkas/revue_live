@@ -23,6 +23,10 @@ if env_path.exists():
 logger = logging.getLogger(__name__)
 
 _WHITESPACE_RE = re.compile(r"\s+")
+_CURRENT_READ_ROLE_PATTERNS = (
+    re.compile(r"\bas\s+(?:an?|the)\s+([a-z][a-z0-9/\-\s]+?)(?:\s+profile\b|\s+role\b|\s+because\b|[.,;]|$)", re.IGNORECASE),
+    re.compile(r"\breads\s+(?:most\s+clearly\s+)?as\s+([a-z][a-z0-9/\-\s]+?)(?:\s+profile\b|\s+role\b|\s+because\b|[.,;]|$)", re.IGNORECASE),
+)
 
 
 def check_database_ready() -> bool:
@@ -92,6 +96,34 @@ def _extract_resume_text_from_bytes(file_data: bytes) -> str:
         if cleaned:
             page_texts.append(cleaned)
     return "\n".join(page_texts).strip()
+
+
+def _normalize_role_label(value: str) -> str:
+    """Convert a role phrase to a compact display label."""
+    collapsed = _WHITESPACE_RE.sub(" ", value).strip(" .,:;-")
+    if not collapsed:
+        return ""
+    words = collapsed.split(" ")
+    return " ".join(word if word.isupper() else word.capitalize() for word in words)
+
+
+def _extract_role_from_current_resume_read(value: str) -> str | None:
+    """Extract role title from narrative text like 'reads most clearly as a Data Engineer profile'."""
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    if not text:
+        return None
+
+    for pattern in _CURRENT_READ_ROLE_PATTERNS:
+        match = pattern.search(text)
+        if not match:
+            continue
+        normalized = _normalize_role_label(match.group(1))
+        if normalized:
+            return normalized
+
+    return None
 
 
 def _get_table_columns(cur: psycopg.Cursor[Any], table_name: str) -> set[str]:
@@ -439,22 +471,16 @@ def _pick_job_family_name(report_json: dict[str, Any]) -> str | None:
     narrative = report_json.get("narrative") if isinstance(report_json.get("narrative"), dict) else {}
     role_positioning = narrative.get("role_positioning") if isinstance(narrative.get("role_positioning"), dict) else {}
 
+    current_resume_read = role_positioning.get("current_resume_read")
+    if isinstance(current_resume_read, str) and current_resume_read.strip():
+        parsed_role = _extract_role_from_current_resume_read(current_resume_read)
+        if parsed_role:
+            return parsed_role
+
     better_fit_roles = role_positioning.get("better_fit_roles") if isinstance(role_positioning.get("better_fit_roles"), list) else []
     for role in better_fit_roles:
         if isinstance(role, str) and role.strip():
-            return role.strip()
-
-    current_resume_read = role_positioning.get("current_resume_read")
-    if isinstance(current_resume_read, str) and current_resume_read.strip():
-        return current_resume_read.strip()
-
-    highlights = report_json.get("highlights") if isinstance(report_json.get("highlights"), dict) else {}
-    domain_matches = highlights.get("domain_matches") if isinstance(highlights.get("domain_matches"), list) else []
-    for match in domain_matches:
-        if isinstance(match, dict):
-            domain = match.get("domain")
-            if isinstance(domain, str) and domain.strip():
-                return domain.strip()
+            return _normalize_role_label(role)
 
     return None
 

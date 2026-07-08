@@ -6,11 +6,51 @@ const workflow = [
   'Get your personalized Revue Report',
 ];
 
-const values = [
-  'Identify common requirements',
-  'See how your resume aligns',
-  'Discover gaps and learning priorities',
-  'Prepare for interviews with clarity',
+const plans = [
+  {
+    name: 'Explorer',
+    price: '$0',
+    cadence: '/month',
+    badge: 'Free tier',
+    cardClass: 'account-plan-card account-plan-card--free',
+    features: [
+      '3 generations per month',
+      'Basic match score only',
+      'No scoring breakdown',
+      'No recommendations',
+      'No report download/export',
+      'No sharing links',
+    ],
+  },
+  {
+    name: 'Pathfinder',
+    price: '$15',
+    cadence: '/month',
+    badge: 'Most Popular',
+    cardClass: 'account-plan-card account-plan-card--pro',
+    features: [
+      '10 to 12 generations per month',
+      'Full scoring breakdown',
+      'Recommendations section',
+      'PDF export/download',
+    ],
+  },
+  {
+    name: 'Trailblazer',
+    price: '$25',
+    cadence: '/month',
+    badge: 'Advanced',
+    cardClass: 'account-plan-card account-plan-card--team',
+    features: [
+      '15 to 25 generations per month',
+      'Everything in Pathfinder',
+      'Shareable report links',
+      'Version comparison (compare resume v1 vs v2)',
+      'Role targeting presets (save multiple target job profiles)',
+      'Extended history (6 to 12 months)',
+      'Industry specific interview prep (based on the JD)',
+    ],
+  },
 ];
 
 const usecases = [
@@ -119,15 +159,21 @@ export function HomePage() {
 
       <section className="magazine-grid">
         <div className="section-intro">
-          <p className="eyebrow">Value Proposition</p>
+          <p className="eyebrow">Pricing</p>
           <h2>Designed for clarity, not overwhelm</h2>
         </div>
-        <div className="value-list">
-          {values.map((item) => (
-            <div key={item} className="value-list__item">
-              <span className="value-list__marker" aria-hidden="true" />
-              <p>{item}</p>
-            </div>
+        <div className="account-plan-grid">
+          {plans.map((plan) => (
+            <article key={plan.name} className={plan.cardClass} aria-label={`${plan.name} plan`}>
+              <p className="account-plan-card__badge">{plan.badge}</p>
+              <h3>{plan.name}</h3>
+              <p className="account-plan-card__price">{plan.price}<span>{plan.cadence}</span></p>
+              <ul className="account-plan-card__features">
+                {plan.features.map((feature) => (
+                  <li key={feature}>{feature}</li>
+                ))}
+              </ul>
+            </article>
           ))}
         </div>
       </section>
