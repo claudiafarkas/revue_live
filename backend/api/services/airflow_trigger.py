@@ -8,10 +8,18 @@ from urllib import error, request
 
 logger = logging.getLogger(__name__)
 
+
+def _is_local_env() -> bool:
+    """Return True when running in local development mode."""
+    return os.getenv("APP_ENV", "local").strip().lower() == "local"
+
+
 def trigger_airflow_dag(job_id: str) -> str:
     """Trigger the Airflow DAG for the given job_id and return the dag run id."""
 
     airflow_url = os.getenv("AIRFLOW_URL", "http://localhost:8080")
+    if not _is_local_env() and (not airflow_url or airflow_url.strip() == "http://localhost:8080"):
+        raise RuntimeError("AIRFLOW_URL must be configured to a reachable Airflow API in non-local environments")
     airflow_username = os.getenv("AIRFLOW_USERNAME", "airflow")
     airflow_password = os.getenv("AIRFLOW_PASSWORD", "airflow")
     timeout_seconds = 8
@@ -41,8 +49,10 @@ def trigger_airflow_dag(job_id: str) -> str:
         raise RuntimeError(f"Failed to trigger Airflow DAG: {body}") from exc
     except (error.URLError, TimeoutError) as exc:
         logger.warning("Airflow unreachable or timed out: endpoint=%s job_id=%s reason=%s", endpoint, job_id, str(exc))
-        logger.info("Returning synthetic dag_run_id for job_id=%s to allow async tracking", job_id)
-        return f"synthetic-{job_id}"
+        if _is_local_env():
+            logger.info("Local mode: returning synthetic dag_run_id for job_id=%s", job_id)
+            return f"synthetic-{job_id}"
+        raise RuntimeError("Airflow is unreachable; pipeline was not started") from exc
 
     if status_code not in (200, 201):
         logger.error("Airflow trigger unexpected status: endpoint=%s job_id=%s status=%s body=%s", endpoint, job_id, status_code, body)
