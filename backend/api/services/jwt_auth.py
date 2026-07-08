@@ -114,7 +114,10 @@ def verify_token(token: str) -> dict[str, Any]:
         HTTPException: If token is invalid, expired, or malformed
     """
     try:
-        if os.getenv("SUPABASE_URL", "").strip():
+        header = jwt.get_unverified_header(token)
+        algorithm = header.get("alg") if isinstance(header, dict) else None
+
+        if algorithm == "RS256" and os.getenv("SUPABASE_URL", "").strip():
             payload = _verify_supabase_token(token)
         else:
             payload = jwt.decode(
@@ -138,6 +141,6 @@ def verify_token(token: str) -> dict[str, Any]:
     except Exception as exc:
         logger.exception("Unexpected error during token verification")
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Token verification failed.",
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired authentication token.",
         ) from exc
