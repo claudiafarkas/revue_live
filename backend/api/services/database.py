@@ -165,47 +165,55 @@ def _upsert_reports_tracking(
 def save_job_postings(job_id: str, user_uid: str, postings: list[str]) -> None:
     """Persist a batch of postings under a generated job identifier."""
     logger.info("Saving job postings: job_id=%s user_uid=%s posting_count=%d", job_id, user_uid, len(postings))
-    with psycopg.connect(connection_string()) as conn:
-        with conn.cursor() as cur:
-            batch_columns = _get_table_columns(cur, "job_batches")
-            if "user_uid" in batch_columns:
-                cur.execute(
-                    """
-                    INSERT INTO job_batches (job_id, user_uid)
-                    VALUES (%s, %s)
-                    ON CONFLICT (job_id)
-                    DO UPDATE SET user_uid = EXCLUDED.user_uid;
-                    """,
-                    (job_id, user_uid),
-                )
-            else:
-                cur.execute(
-                    """
-                    INSERT INTO job_batches (job_id)
-                    VALUES (%s)
-                    ON CONFLICT (job_id)
-                    DO NOTHING;
-                    """,
-                    (job_id,),
-                )
+    for attempt in (1, 2):
+        try:
+            with psycopg.connect(connection_string()) as conn:
+                with conn.cursor() as cur:
+                    batch_columns = _get_table_columns(cur, "job_batches")
+                    if "user_uid" in batch_columns:
+                        cur.execute(
+                            """
+                            INSERT INTO job_batches (job_id, user_uid)
+                            VALUES (%s, %s)
+                            ON CONFLICT (job_id)
+                            DO UPDATE SET user_uid = EXCLUDED.user_uid;
+                            """,
+                            (job_id, user_uid),
+                        )
+                    else:
+                        cur.execute(
+                            """
+                            INSERT INTO job_batches (job_id)
+                            VALUES (%s)
+                            ON CONFLICT (job_id)
+                            DO NOTHING;
+                            """,
+                            (job_id,),
+                        )
 
-            rows = [(job_id, idx, posting) for idx, posting in enumerate(postings)]
-            cur.executemany(
-                """
-                INSERT INTO job_postings (job_id, posting_index, posting_text)
-                VALUES (%s, %s, %s)
-                ON CONFLICT (job_id, posting_index)
-                DO UPDATE SET posting_text = EXCLUDED.posting_text;
-                """,
-                rows,
-            )
-            _upsert_reports_tracking(
-                cur,
-                job_id=job_id,
-                user_uid=user_uid,
-                status_value="awaiting_resume",
-                stage_value="postings_stored",
-            )
+                    rows = [(job_id, idx, posting) for idx, posting in enumerate(postings)]
+                    cur.executemany(
+                        """
+                        INSERT INTO job_postings (job_id, posting_index, posting_text)
+                        VALUES (%s, %s, %s)
+                        ON CONFLICT (job_id, posting_index)
+                        DO UPDATE SET posting_text = EXCLUDED.posting_text;
+                        """,
+                        rows,
+                    )
+                    _upsert_reports_tracking(
+                        cur,
+                        job_id=job_id,
+                        user_uid=user_uid,
+                        status_value="awaiting_resume",
+                        stage_value="postings_stored",
+                    )
+            break
+        except psycopg.errors.UndefinedTable:
+            if attempt == 2:
+                raise
+            logger.warning("Detected missing tables while saving postings; running migrations and retrying")
+            run_migrations(connection_string())
     logger.info("Saved job postings: job_id=%s user_uid=%s", job_id, user_uid)
 
 
