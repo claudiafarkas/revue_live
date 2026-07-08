@@ -79,6 +79,24 @@ def _lookup_supabase_user(token: str) -> dict[str, Any]:
     return payload
 
 
+def _normalize_user_claims(payload: dict[str, Any]) -> dict[str, Any]:
+    """Return claims with a stable user identifier under the sub claim."""
+    if not isinstance(payload, dict):
+        return payload
+
+    if isinstance(payload.get("sub"), str) and payload["sub"]:
+        return payload
+
+    for key in ("id", "user_id"):
+        candidate = payload.get(key)
+        if isinstance(candidate, str) and candidate:
+            normalized = dict(payload)
+            normalized["sub"] = candidate
+            return normalized
+
+    return payload
+
+
 def _get_jwt_secret() -> str:
     """Get JWT secret key with production safety checks."""
     settings = get_settings()
@@ -167,7 +185,7 @@ def verify_token(token: str) -> dict[str, Any]:
                 _get_jwt_secret(),
                 algorithms=[_get_jwt_algorithm()],
             )
-        return payload
+        return _normalize_user_claims(payload)
     except jwt.ExpiredSignatureError as exc:
         logger.warning("Token verification failed: token expired")
         raise HTTPException(
