@@ -122,13 +122,7 @@ export function ProcessingPage() {
       stepIndex={2}
       eyebrow="Step 3"
       title="We’re analyzing your resume and job postings..."
-      description="This page now polls the backend report status endpoint while Airflow runs the pipeline."
-      aside={
-        <div className="info-panel">
-          <p className="eyebrow">Behind the scenes</p>
-          <p>Airflow updates report stages in PostgreSQL and this page polls them live.</p>
-        </div>
-      }
+      description="This page polls live status updates while your report is being prepared."
     >
       <div className="processing-panel">
         <div className="progress-meter" aria-hidden="true">

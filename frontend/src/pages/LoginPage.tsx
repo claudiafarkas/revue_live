@@ -12,12 +12,8 @@ export function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const nextPath = useMemo(() => {
-    if (typeof router.query.next === 'string' && router.query.next.trim()) {
-      return `/${router.query.next.replace(/^\/+/, '')}`;
-    }
-
-    return '/postings';
-  }, [router.query.next]);
+    return '/';
+  }, []);
 
   useEffect(() => {
     if (loading || !user) {

@@ -179,12 +179,6 @@ export function AccountPage() {
       eyebrow="Account"
       title="Your account"
       description="Manage your profile details and review your past workflow reports."
-      aside={
-        <div className="info-panel">
-          <p className="eyebrow">Coming next</p>
-          <p>Plan management, usage credits, billing, and account settings.</p>
-        </div>
-      }
     >
       <section className="account-main">
         <div className="account-tabbar" role="tablist" aria-label="Account sections">

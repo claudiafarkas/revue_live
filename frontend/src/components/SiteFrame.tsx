@@ -1,9 +1,11 @@
 import Link from 'next/link';
 import type { PropsWithChildren } from 'react';
+import { useRouter } from 'next/router';
 import { useAuth } from '../context/AuthContext';
 
 export function SiteFrame({ children }: PropsWithChildren) {
   const { user, signOutUser } = useAuth();
+  const router = useRouter();
 
   return (
     <div className="site-shell">
@@ -28,6 +30,7 @@ export function SiteFrame({ children }: PropsWithChildren) {
                 className="button button--secondary topbar__button"
                 onClick={async () => {
                   await signOutUser();
+                  await router.push('/');
                 }}
               >
                 Sign out

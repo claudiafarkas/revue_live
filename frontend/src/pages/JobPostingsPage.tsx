@@ -7,17 +7,17 @@ import { authenticatedApiFetch, readJsonResponse } from '../utils/api';
 
 function getValidationMessage(value: string) {
   if (!value.trim()) {
-    return 'Please add a job posting URL or paste the posting text.';
+    return 'Please paste the full job posting text.';
   }
 
   const trimmed = value.trim();
 
   if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-    return '';
+    return 'Please paste the job posting text. URLs are not accepted here.';
   }
 
   if (trimmed.length < 80) {
-    return 'If you are pasting text, include more detail from the posting.';
+    return 'Please include more detail from the posting text.';
   }
 
   return '';
@@ -75,13 +75,7 @@ export function JobPostingsPage() {
       stepIndex={0}
       eyebrow="Step 1"
       title="Collect the job postings"
-      description="Paste three role descriptions or URLs. Revue will use them later to identify repeated requirements and themes."
-      aside={
-        <div className="info-panel">
-          <p className="eyebrow">Behind the scenes</p>
-          <p>FastAPI will store the raw postings here. No Airflow yet. This is still the user-input stage.</p>
-        </div>
-      }
+      description="Paste three full role descriptions. Revue will use them to identify repeated requirements and themes."
     >
       <div className="form-panel">
         {postings.map((posting, index) => {
@@ -94,11 +88,11 @@ export function JobPostingsPage() {
                 rows={index < 3 ? 6 : 4}
                 value={posting}
                 onChange={(event) => setPosting(index, event.target.value)}
-                placeholder="Paste a job posting or add a URL"
+                placeholder="Paste the full job posting text"
                 className={message ? 'field field--error' : 'field'}
               />
               <span className={message ? 'field-group__message field-group__message--error' : 'field-group__message'}>
-                {message || 'URLs and pasted text are both accepted.'}
+                {message || 'Pasted posting text is required for analysis.'}
               </span>
             </label>
           );

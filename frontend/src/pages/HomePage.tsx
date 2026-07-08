@@ -89,7 +89,7 @@ export function HomePage() {
         </div>
         <div className="card-grid card-grid--three">
           {workflow.map((item, index) => (
-            <article key={item} className="editorial-card">
+            <article key={item} className={`editorial-card editorial-card--section-${index + 1}`}>
               <p className="editorial-card__index">0{index + 1}</p>
               <h3>{item}</h3>
               <p>

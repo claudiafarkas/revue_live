@@ -112,13 +112,7 @@ export function ResumeUploadPage() {
       stepIndex={1}
       eyebrow="Step 2"
       title="Upload your resume"
-      description="Bring in the latest PDF version of your resume. Once uploaded, the backend will eventually store the file and trigger the analysis pipeline."
-      aside={
-        <div className="info-panel">
-          <p className="eyebrow">Behind the scenes</p>
-          <p>FastAPI will store the resume and trigger the Airflow DAG, then redirect the user to processing.</p>
-        </div>
-      }
+      description="Bring in the latest PDF version of your resume. Once uploaded, processing will begin automatically."
     >
       <div className="upload-grid">
         <section className="form-panel">
