@@ -301,7 +301,7 @@ export function AccountPage() {
                 <h3>Explorer</h3>
                 <p className="account-plan-card__price">$0<span>/month</span></p>
                 <ul className="account-plan-card__features">
-                  <li>3 generations per month</li>
+                  <li>Up to 3 generations per month</li>
                   <li>Basic match score only</li>
                 </ul>
                 <p className="account-plan-card__note">Best for first-time users testing role fit.</p>
@@ -312,7 +312,7 @@ export function AccountPage() {
                 <h3>Pathfinder</h3>
                 <p className="account-plan-card__price">$15<span>/month</span></p>
                 <ul className="account-plan-card__features">
-                  <li>10 to 12 generations per month</li>
+                  <li>Up to 12 generations per month</li>
                   <li>Everything in Explorer</li>
                   <li>+</li>
                   <li>Full scoring breakdown</li>
@@ -327,7 +327,7 @@ export function AccountPage() {
                 <h3>Trailblazer</h3>
                 <p className="account-plan-card__price">$30<span>/month</span></p>
                 <ul className="account-plan-card__features">
-                  <li>15 to 25 generations per month</li>
+                  <li>Up to 25 generations per month</li>
                   <li>Everything in Pathfinder</li>
                   <li>+</li>
                   <li>Shareable report links</li>

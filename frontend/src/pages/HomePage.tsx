@@ -14,7 +14,7 @@ const plans = [
     badge: 'Free tier',
     cardClass: 'account-plan-card account-plan-card--free',
     features: [
-      '3 generations per month',
+      'Up to 3 generations per month',
       'Basic scoring breakdown',
     ],
   },
@@ -25,9 +25,8 @@ const plans = [
     badge: 'Most Popular',
     cardClass: 'account-plan-card account-plan-card--pro',
     features: [
-      '10 to 12 generations per month',
+      'Up to 12 generations per month',
       'Everything in Explorer',
-      '+',
       'Full scoring breakdown',
       'Recommendations section',
       'PDF export/download',
@@ -40,9 +39,8 @@ const plans = [
     badge: 'Advanced',
     cardClass: 'account-plan-card account-plan-card--team',
     features: [
-      '15 to 25 generations per month',
+      'Up to 25 generations per month',
       'Everything in Pathfinder',
-      '+',
       'Shareable report links',
       'Version comparison (compare resume v1 vs v2)',
       'Industry specific interview prep',
@@ -53,9 +51,9 @@ const plans = [
 const comparisonRows = [
   {
     feature: 'Monthly generations',
-    explorer: '3',
-    pathfinder: '10 to 12',
-    trailblazer: '15 to 25',
+    explorer: 'Up to 3',
+    pathfinder: 'Up to 12',
+    trailblazer: 'Up to 25',
   },
   {
     feature: 'Scoring breakdown',
