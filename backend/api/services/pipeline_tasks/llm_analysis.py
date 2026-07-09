@@ -81,7 +81,9 @@ Field definitions:
 - recommendations: highly specific resume edits referencing real gaps from the analysis — NOT generic advice.
     - At least 3 recommendations must be explicit before/after rewrites in this exact style:
         Rewrite "<actual phrase from resume>" -> "<improved phrase>" | Why: <reason>
-    - Use phrases that actually appear in the resume when possible; avoid inventing technologies not present in resume or postings.
+    - The "<actual phrase from resume>" must be a verbatim substring from the resume text (copy exact words, do not paraphrase).
+    - If you cannot find a suitable verbatim phrase for a rewrite, use a non-rewrite recommendation instead.
+    - Never invent technologies, projects, outcomes, or certifications that are not present in resume/postings.
     - Keep each recommendation to 1-2 sentences max.
 
 RESUME:

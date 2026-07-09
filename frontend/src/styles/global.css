@@ -1638,6 +1638,22 @@ main {
   font-weight: 600;
 }
 
+.report-role-guidance__label {
+  margin: 0;
+  font-size: 0.74rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #5f6f69;
+  font-weight: 600;
+}
+
+.report-role-guidance__primary {
+  margin: 0;
+  font-size: 1.05rem;
+  color: #1f2a27;
+  line-height: 1.3;
+}
+
 .report-role-guidance__lead,
 .report-role-guidance__summary {
   margin: 0;

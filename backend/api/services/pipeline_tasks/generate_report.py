@@ -315,6 +315,44 @@ def _looks_like_rewrite_recommendation(item: str) -> bool:
 	return "rewrite" in text and "->" in text
 
 
+def _normalize_for_match(value: str) -> str:
+	"""Normalize free-form text for resilient substring matching."""
+	return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9\s]", " ", value.lower())).strip()
+
+
+def _extract_rewrite_before_phrase(item: str) -> str | None:
+	"""Extract the quoted current-phrase from a rewrite recommendation."""
+	match = re.match(r'^\s*rewrite\s+"([\s\S]+?)"\s*->\s*"([\s\S]+?)"\s*\|\s*why:\s*[\s\S]+$', item, re.IGNORECASE)
+	if not match:
+		return None
+	phrase = match.group(1).strip()
+	return phrase if phrase else None
+
+
+def _is_rewrite_grounded_in_resume(item: str, resume_text: str) -> bool:
+	"""Return True when rewrite 'current phrase' exists verbatim in normalized resume text."""
+	before_phrase = _extract_rewrite_before_phrase(item)
+	if before_phrase is None:
+		return True
+	normalized_before = _normalize_for_match(before_phrase)
+	if len(normalized_before) < 8:
+		return False
+	normalized_resume = _normalize_for_match(resume_text)
+	if not normalized_resume:
+		return False
+	return normalized_before in normalized_resume
+
+
+def _sanitize_llm_recommendations(recommendations: list[str], resume_text: str) -> list[str]:
+	"""Drop rewrite suggestions that reference non-existent resume phrases."""
+	cleaned: list[str] = []
+	for item in recommendations:
+		if _looks_like_rewrite_recommendation(item) and not _is_rewrite_grounded_in_resume(item, resume_text):
+			continue
+		cleaned.append(item)
+	return cleaned
+
+
 
 def _clean_string_list(values: Any) -> list[str]:
 	"""Return a sanitized, deduplicated list of meaningful strings."""
@@ -460,6 +498,7 @@ def build_report_json(payload: dict[str, Any]) -> dict[str, Any]:
 	# Use LLM-generated recommendations when available; fall back to heuristics.
 	if llm_available:
 		llm_recs = [r.strip() for r in llm_analysis.get("recommendations", []) if isinstance(r, str) and r.strip()]
+		llm_recs = _sanitize_llm_recommendations(llm_recs, resume_text)
 		recommendations = llm_recs if llm_recs else _build_recommendations(missing_keywords, resume_keywords)
 	else:
 		recommendations = _build_recommendations(missing_keywords, resume_keywords)

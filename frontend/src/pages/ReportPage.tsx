@@ -256,6 +256,7 @@ type ReportSummary = {
 };
 
 type RoleGuidance = {
+  primaryRole: string | null;
   currentResumeRead: string;
   betterFitRoles: string[];
   pivotSummary: string;
@@ -303,6 +304,57 @@ function toPercent(value: number | undefined): string {
   return `${Math.round(value * 100)}%`;
 }
 
+function normalizeForMatch(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function normalizeRoleLabel(value: string): string {
+  return value
+    .trim()
+    .split(/\s+/)
+    .map((word) => (word.length <= 3 ? word.toUpperCase() : word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()))
+    .join(' ');
+}
+
+function extractPrimaryRole(currentResumeRead: string | undefined, betterFitRoles: string[]): string | null {
+  if (typeof currentResumeRead === 'string' && currentResumeRead.trim()) {
+    const match = currentResumeRead.match(
+      /\b(?:reads(?:\s+most\s+clearly)?\s+as|as)\s+(?:an?|the)\s+([a-z][a-z0-9/\-\s]+?)(?:\s+profile\b|\s+role\b|\s+because\b|[.,;]|$)/i,
+    );
+    if (match?.[1]) {
+      return normalizeRoleLabel(match[1]);
+    }
+  }
+
+  const fallbackRole = betterFitRoles.find((role) => typeof role === 'string' && role.trim());
+  return fallbackRole ? normalizeRoleLabel(fallbackRole) : null;
+}
+
+function phraseAppearsInResume(phrase: string, resumeText: string): boolean {
+  const normalizedPhrase = normalizeForMatch(phrase);
+  const normalizedResume = normalizeForMatch(resumeText);
+  if (!normalizedPhrase || !normalizedResume) {
+    return false;
+  }
+  if (normalizedPhrase.length < 8) {
+    return false;
+  }
+  return normalizedResume.includes(normalizedPhrase);
+}
+
+function signalIsGrounded(signal: string, resumeKeywords: string[], resumeText: string): boolean {
+  const normalizedSignal = cleanReportKeyword(signal);
+  const resumeKeywordSet = new Set(resumeKeywords.map((keyword) => cleanReportKeyword(keyword)));
+  if (resumeKeywordSet.has(normalizedSignal)) {
+    return true;
+  }
+  return phraseAppearsInResume(signal, resumeText);
+}
+
 function parseRewriteRecommendation(item: string): { before: string; after: string; why: string } | null {
   const match = item.match(/^Rewrite\s+"([\s\S]+?)"\s*->\s*"([\s\S]+?)"\s*\|\s*Why:\s*([\s\S]+)$/i);
   if (!match) {
@@ -317,7 +369,7 @@ function parseRewriteRecommendation(item: string): { before: string; after: stri
   };
 }
 
-function splitRecommendations(items: string[]): {
+function splitRecommendations(items: string[], resumeText?: string): {
   rewrites: Array<{ key: string; before: string; after: string; why: string }>;
   others: string[];
 } {
@@ -327,6 +379,10 @@ function splitRecommendations(items: string[]): {
   for (const item of items) {
     const parsed = parseRewriteRecommendation(item);
     if (parsed) {
+      if (resumeText && !phraseAppearsInResume(parsed.before, resumeText)) {
+        // Ignore rewrite pairs that cite a "current" phrase not found in the uploaded resume text.
+        continue;
+      }
       rewrites.push({ key: item, ...parsed });
       continue;
     }
@@ -425,9 +481,11 @@ function inferRoleGuidance(content: ReportContent | null): RoleGuidance | null {
   const llmRoles = filterReportKeywords(rolePositioning?.better_fit_roles || []);
   const llmTips = (rolePositioning?.pivot_tips || []).filter((item) => typeof item === 'string' && item.trim());
   if (rolePositioning?.current_resume_read || llmRoles.length || rolePositioning?.pivot_summary || llmTips.length) {
+    const primaryRole = extractPrimaryRole(rolePositioning?.current_resume_read, llmRoles);
     return {
+      primaryRole,
       currentResumeRead: rolePositioning?.current_resume_read || 'Your resume currently signals an adjacent role family more clearly than the target postings.',
-      betterFitRoles: llmRoles,
+      betterFitRoles: llmRoles.slice(0, 3),
       pivotSummary: rolePositioning?.pivot_summary || 'Tighten the narrative around the role family you want, then add stronger evidence for the missing requirements.',
       pivotTips: llmTips,
     };
@@ -453,6 +511,7 @@ function inferRoleGuidance(content: ReportContent | null): RoleGuidance | null {
   const gapFocus = missingSignals.slice(0, 3).join(', ');
 
   return {
+    primaryRole: extractPrimaryRole(undefined, [primaryRole]),
     currentResumeRead: primarySignals.length
       ? `Your resume currently reads most clearly as a ${primaryRole} profile because it emphasizes ${primarySignals.join(', ')}.`
       : 'Your resume currently reads closer to an adjacent data role than to the full target role scope in these postings.',
@@ -468,7 +527,11 @@ function inferRoleGuidance(content: ReportContent | null): RoleGuidance | null {
   };
 }
 
-function buildRecommendationMarkup(recommendationSection: RenderSection | undefined, roleGuidance: RoleGuidance | null): string {
+function buildRecommendationMarkup(
+  recommendationSection: RenderSection | undefined,
+  roleGuidance: RoleGuidance | null,
+  resumeText: string,
+): string {
   if (!recommendationSection) {
     return '';
   }
@@ -476,14 +539,15 @@ function buildRecommendationMarkup(recommendationSection: RenderSection | undefi
   const roleMarkup = roleGuidance
     ? `<section style="margin-top:18px;padding:16px;border-radius:16px;border:1px solid rgba(122,109,86,0.22);background:rgba(255,255,255,0.58);">
         <p style="margin:0 0 10px;font-size:12px;letter-spacing:0.09em;text-transform:uppercase;color:#6a624d;font-weight:600;">Role Positioning</p>
+        ${roleGuidance.primaryRole ? `<p style="margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:0.08em;color:#5b6662;">Identified role family</p><p style="margin:0;font-size:16px;line-height:1.4;color:#1f2a27;"><strong>${roleGuidance.primaryRole}</strong></p>` : ''}
         <p style="margin:0;line-height:1.7;font-size:15px;color:#2a3632;">${roleGuidance.currentResumeRead}</p>
-        ${roleGuidance.betterFitRoles.length ? `<p style="margin:12px 0 0;font-size:13px;text-transform:uppercase;letter-spacing:0.08em;color:#5b6662;">Better-fit roles right now</p><p style="margin:8px 0 0;line-height:1.7;font-size:15px;color:#2a3632;">${roleGuidance.betterFitRoles.join(', ')}</p>` : ''}
+        ${roleGuidance.betterFitRoles.length ? `<p style="margin:12px 0 0;font-size:13px;text-transform:uppercase;letter-spacing:0.08em;color:#5b6662;">Top 3 adjacent roles right now</p><p style="margin:8px 0 0;line-height:1.7;font-size:15px;color:#2a3632;">${roleGuidance.betterFitRoles.join(', ')}</p>` : ''}
         <p style="margin:12px 0 0;line-height:1.7;font-size:15px;color:#2a3632;">${roleGuidance.pivotSummary}</p>
         ${roleGuidance.pivotTips.length ? `<ul style="margin:12px 0 0;padding-left:18px;display:grid;gap:8px;color:#2f3f39;font-size:14px;line-height:1.58;">${roleGuidance.pivotTips.map((tip) => `<li>${tip}</li>`).join('')}</ul>` : ''}
       </section>`
     : '';
 
-  const grouped = splitRecommendations(recommendationSection.items || []);
+  const grouped = splitRecommendations(recommendationSection.items || [], resumeText);
 
   const itemsMarkup = recommendationSection.items?.length
     ? `<ul style="margin:14px 0 0;padding-left:0;list-style:none;display:grid;gap:10px;">
@@ -532,12 +596,15 @@ function buildSections(content: ReportContent | null): RenderSection[] {
   const commonTools = selectSectionTwoSignals(highlights);
   const postingKeywords = filterReportKeywords(highlights.posting_keywords || []).slice(0, 10);
   const resumeKeywords = filterReportKeywords(highlights.resume_keywords || []).slice(0, 10);
+  const resumeText = content.source_documents?.resume_text || '';
 
   const matched = filterReportKeywords(highlights.matched_keywords || []).slice(0, 12);
   const missing = filterReportKeywords(highlights.missing_keywords || []).slice(0, 12);
 
   const topPostingSignals = commonTools.length ? commonTools : filterReportKeywords([...postingKeywords, ...matched]).filter((keyword) => TOOL_KEYWORDS.has(keyword)).slice(0, 10);
-  const differentiators = matched.length ? matched : resumeKeywords.slice(0, 8);
+  const differentiatorCandidates = matched.length ? matched : resumeKeywords;
+  const differentiators = differentiatorCandidates.filter((item) => signalIsGrounded(item, resumeKeywords, resumeText)).slice(0, 12);
+  const strengthsItems = differentiators.length ? differentiators : resumeKeywords.slice(0, 8);
 
   const experienceNote =
     narrative?.resume_experience_level && narrative?.posting_experience_level
@@ -579,7 +646,7 @@ function buildSections(content: ReportContent | null): RenderSection[] {
     },
     {
       title: 'Where Your Resume Is Strongest',
-      items: differentiators,
+      items: strengthsItems,
       body: strengthsBody,
       tone: 'signal',
     },
@@ -748,7 +815,7 @@ export function buildPreviewHtml(content: ReportContent | null, resumePdfObjectU
       </section>`;
     })
     .join('');
-  const recommendationMarkup = buildRecommendationMarkup(recommendationSection, roleGuidance);
+  const recommendationMarkup = buildRecommendationMarkup(recommendationSection, roleGuidance, content?.source_documents?.resume_text || '');
   const sourceDocumentsMarkup = buildSourceDocumentsMarkup(content, resumePdfObjectUrl);
 
   const humanStatus = formatPipelineStatus(content.status, content.stage);
@@ -855,7 +922,7 @@ export function ReportPage() {
   const recommendationSection = reportSections.find((section) => section.title === 'Recommended Next Steps');
   const coreSections = reportSections.filter((section) => section.title !== 'Recommended Next Steps');
   const roleGuidance = inferRoleGuidance(reportContent);
-  const groupedRecommendations = splitRecommendations(recommendationSection?.items || []);
+  const groupedRecommendations = splitRecommendations(recommendationSection?.items || [], reportContent?.source_documents?.resume_text || '');
 
   return (
     <StepShell
@@ -1039,13 +1106,22 @@ export function ReportPage() {
               {roleGuidance ? (
                 <section className="report-role-guidance">
                   <p className="report-role-guidance__eyebrow">Role Positioning</p>
+                  {roleGuidance.primaryRole ? (
+                    <>
+                      <p className="report-role-guidance__label">Identified role family</p>
+                      <p className="report-role-guidance__primary"><strong>{roleGuidance.primaryRole}</strong></p>
+                    </>
+                  ) : null}
                   <p className="report-role-guidance__lead">{roleGuidance.currentResumeRead}</p>
                   {roleGuidance.betterFitRoles.length ? (
-                    <div className="report-role-guidance__roles">
-                      {roleGuidance.betterFitRoles.map((role) => (
-                        <span key={role} className="report-role-guidance__role">{role}</span>
-                      ))}
-                    </div>
+                    <>
+                      <p className="report-role-guidance__label">Top 3 adjacent roles right now</p>
+                      <div className="report-role-guidance__roles">
+                        {roleGuidance.betterFitRoles.map((role) => (
+                          <span key={role} className="report-role-guidance__role">{role}</span>
+                        ))}
+                      </div>
+                    </>
                   ) : null}
                   <p className="report-role-guidance__summary">{roleGuidance.pivotSummary}</p>
                   {roleGuidance.pivotTips.length ? (
