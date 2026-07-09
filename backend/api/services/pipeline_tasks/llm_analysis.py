@@ -335,9 +335,12 @@ Field definitions:
 - posting_requirements: every specific skill, tool, or requirement extracted from the job postings (deduplicated across all postings).
 - matched_skills: skills clearly present in the resume that address a job requirement — allow synonyms and close equivalents (e.g. "Postgres" matches "relational databases").
 - strengths_for_section_03: 4-8 items that should appear in report section "Where Your Resume Is Strongest".
-    - Include only tools/skills/requirements clearly evidenced in the resume.
-    - Exclude names, locations, contact details, profile links, companies, and generic role nouns.
-    - Prefer concrete capability terms (e.g., "sql", "tableau", "python", "dashboarding", "kpi reporting").
+    - Include ONLY concrete tools, technologies, or specific skill phrases clearly evidenced in the resume.
+    - NEVER include: personal names, surnames, email addresses, phone numbers, profile URLs, company names,
+      geographic locations, job titles, role descriptors (e.g. "full-stack", "developer", "engineer",
+      "senior", "junior", "analyst" as standalone words), or generic adjectives.
+    - Good examples: "python", "sql", "tableau", "kpi reporting", "data modeling", "bigquery", "a/b testing".
+    - Bad examples: "alex", "cucos", "full-stack", "developer", "remote", "new york", "gmail.com".
 - missing_skills: requirements from the postings not adequately represented in the resume.
 - overview / strengths_summary / gaps_summary: written for the candidate, professional tone, specific to the actual content.
 - role_positioning.current_resume_read: identify the role family this resume most strongly signals today.
@@ -367,8 +370,53 @@ def _build_prompt(resume_text: str, postings: list[str]) -> str:
     return _USER_PROMPT_TEMPLATE.format(resume=resume_snippet, postings=combined_postings)
 
 
+# Standalone words that are role descriptors, not skills/tools — block them
+# from being stored in resume_skills or strengths_for_section_03.
+_ROLE_LABEL_TOKENS: frozenset[str] = frozenset({
+    "developer", "engineer", "analyst", "manager", "specialist", "architect",
+    "consultant", "intern", "lead", "associate", "senior", "junior", "staff",
+    "principal", "director", "coordinator", "designer", "scientist",
+    "full-stack", "fullstack", "frontend", "backend", "full stack",
+    "remote", "hybrid", "onsite", "contract", "part-time", "full-time",
+})
+
+
 def _normalize_text(value: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9\s/+.-]", " ", value.lower())).strip()
+
+
+def _is_role_label_or_personal(value: str, resume_text: str) -> bool:
+    """Return True when a skill string is a role descriptor, personal name, or contact artifact."""
+    normalized = _normalize_text(value)
+    if not normalized or len(normalized) <= 2:
+        return True
+    if "@" in normalized or ".com" in normalized or ".io" in normalized:
+        return True
+    if len(normalized) > 40:
+        return True
+    if normalized in _ROLE_LABEL_TOKENS:
+        return True
+    # Block standalone short words that appear only in the resume header
+    # (likely first/last name).  Check first 3 lines for ≤3-word sequences.
+    first_lines = [ln.strip() for ln in resume_text.splitlines() if ln.strip()][:3]
+    for line in first_lines:
+        if any(ch.isdigit() for ch in line):
+            continue
+        words = re.findall(r"[a-zA-Z]+", line)
+        if 1 <= len(words) <= 3:
+            if normalized in {w.lower() for w in words}:
+                return True
+    return False
+
+
+def _filter_section_three_candidates(
+    skills: list[str], resume_text: str
+) -> list[str]:
+    """Remove personal names, role labels, and contact artifacts from section-03 candidates."""
+    return [
+        skill for skill in skills
+        if not _is_role_label_or_personal(skill, resume_text)
+    ]
 
 
 def _is_skill_evidenced_in_resume(skill: str, resume_text: str, resume_skills: list[str]) -> bool:
@@ -611,12 +659,21 @@ def analyze_with_llm(payload: dict[str, Any]) -> dict[str, Any]:
     llm_section_three = filter_meaningful_keywords(llm_section_three_raw)
     llm_missing = filter_meaningful_keywords(llm_missing_raw)
     llm_posting_reqs = filter_meaningful_keywords(llm_posting_reqs_raw)
-    llm_resume_skills = filter_meaningful_keywords(llm_resume_skills_raw)
+    # Strip role labels and personal names from resume_skills before they
+    # propagate into comparison["resume_keywords"] and the heuristic pool.
+    llm_resume_skills = [
+        s for s in filter_meaningful_keywords(llm_resume_skills_raw)
+        if not _is_role_label_or_personal(s, resume_text)
+    ]
 
     llm_matched = _filter_evidenced_matches(llm_matched, resume_text, llm_resume_skills)
-    llm_section_three = _filter_evidenced_matches(llm_section_three, resume_text, llm_resume_skills)
+    # Clean section-03 candidates: evidence check + role-label/personal filter.
+    llm_section_three = _filter_section_three_candidates(
+        _filter_evidenced_matches(llm_section_three, resume_text, llm_resume_skills),
+        resume_text,
+    )
     if not llm_section_three:
-        llm_section_three = llm_matched[:8]
+        llm_section_three = _filter_section_three_candidates(llm_matched[:8], resume_text)
 
     # Persist the section-specific strengths list for downstream report rendering.
     result["strengths_for_section_03"] = llm_section_three

@@ -328,16 +328,10 @@ function isStrengthKeyword(keyword: string): boolean {
   if (!cleaned || looksLikePersonalToken(cleaned)) {
     return false;
   }
-
-  if (TOOL_KEYWORDS.has(cleaned)) {
-    return true;
-  }
-
-  if (cleaned.includes(' ')) {
-    return cleaned.length >= 6;
-  }
-
-  return /[+#./-]/.test(cleaned);
+  // Only confirmed technical tools and multi-word skill phrases qualify as
+  // strength keywords. Hyphenated role labels like "full-stack" or
+  // "full-time" must NOT pass on the hyphen alone.
+  return TOOL_KEYWORDS.has(cleaned);
 }
 
 function selectSectionTwoSignals(highlights: ReportContent['report_json']['highlights']): string[] {
@@ -910,9 +904,18 @@ function buildSections(content: ReportContent | null): RenderSection[] {
       .forEach(addStrengthCandidate);
   }
   if (strengthsPool.length < 4) {
-    resumeKeywords
-      .filter((item) => !looksLikePersonalToken(item) && !isIdentityOrLocationKeyword(item, blockedIdentityLocationTokens))
-      .slice(0, 10)
+    // Last-resort heuristic: only add items that are confirmed technical tools,
+    // never dump raw resume keywords (which include names/role labels).
+    filterReportKeywords([
+      ...(highlights.matched_keywords || []),
+      ...(highlights.resume_keywords || []),
+    ])
+      .filter(
+        (item) =>
+          TOOL_KEYWORDS.has(item) &&
+          !isIdentityOrLocationKeyword(item, blockedIdentityLocationTokens),
+      )
+      .slice(0, 8)
       .forEach(addStrengthCandidate);
   }
 
