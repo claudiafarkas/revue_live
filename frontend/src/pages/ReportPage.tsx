@@ -343,7 +343,26 @@ function phraseAppearsInResume(phrase: string, resumeText: string): boolean {
   if (normalizedPhrase.length < 8) {
     return false;
   }
-  return normalizedResume.includes(normalizedPhrase);
+
+  if (normalizedResume.includes(normalizedPhrase)) {
+    return true;
+  }
+
+  // Fallback for non-contiguous phrasing: require strong token overlap.
+  const phraseTokens = normalizedPhrase.split(' ').filter((token) => token.length >= 3);
+  if (phraseTokens.length < 3) {
+    return false;
+  }
+
+  const resumeTokenSet = new Set(normalizedResume.split(' ').filter((token) => token.length >= 3));
+  let matchedTokenCount = 0;
+  for (const token of phraseTokens) {
+    if (resumeTokenSet.has(token)) {
+      matchedTokenCount += 1;
+    }
+  }
+
+  return matchedTokenCount / phraseTokens.length >= 0.7;
 }
 
 function signalIsGrounded(signal: string, resumeKeywords: string[], resumeText: string): boolean {
@@ -604,7 +623,26 @@ function buildSections(content: ReportContent | null): RenderSection[] {
   const topPostingSignals = commonTools.length ? commonTools : filterReportKeywords([...postingKeywords, ...matched]).filter((keyword) => TOOL_KEYWORDS.has(keyword)).slice(0, 10);
   const differentiatorCandidates = matched.length ? matched : resumeKeywords;
   const differentiators = differentiatorCandidates.filter((item) => signalIsGrounded(item, resumeKeywords, resumeText)).slice(0, 12);
-  const strengthsItems = differentiators.length ? differentiators : resumeKeywords.slice(0, 8);
+  const strengthsPool: string[] = [];
+  const strengthsSeen = new Set<string>();
+
+  function addStrengthCandidate(value: string) {
+    if (!value || strengthsSeen.has(value)) {
+      return;
+    }
+    strengthsSeen.add(value);
+    strengthsPool.push(value);
+  }
+
+  differentiators.forEach(addStrengthCandidate);
+  if (strengthsPool.length < 4) {
+    matched.slice(0, 10).forEach(addStrengthCandidate);
+  }
+  if (strengthsPool.length < 4) {
+    resumeKeywords.slice(0, 10).forEach(addStrengthCandidate);
+  }
+
+  const strengthsItems = strengthsPool.slice(0, 8);
 
   const experienceNote =
     narrative?.resume_experience_level && narrative?.posting_experience_level
@@ -622,8 +660,8 @@ function buildSections(content: ReportContent | null): RenderSection[] {
 
   const strengthsBody =
     narrative?.strengths_summary ||
-    (differentiators.length
-      ? `Your resume clearly addresses the following requirements from the postings: ${differentiators.slice(0, 6).join(', ')}.`
+    (strengthsItems.length
+      ? `Your resume clearly addresses the following requirements from the postings: ${strengthsItems.slice(0, 6).join(', ')}.`
       : 'No dominant strengths were detected in the current pass.');
 
   const gapsBody =
