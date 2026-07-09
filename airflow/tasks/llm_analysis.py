@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 from typing import Any
 
 try:
@@ -28,6 +29,52 @@ logger = logging.getLogger(__name__)
 
 _MAX_RESUME_CHARS = 4000
 _MAX_POSTINGS_CHARS = 6000
+
+_AI_INFRA_EVIDENCE_TERMS: tuple[str, ...] = (
+    "model serving",
+    "inference",
+    "vector database",
+    "gpu",
+    "ml platform",
+    "embedding pipeline",
+    "llmops",
+)
+
+
+def _normalize_text(value: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9\s/+.-]", " ", value.lower())).strip()
+
+
+def _apply_role_guardrails(result: dict[str, Any], resume_text: str) -> None:
+    """Prevent AI-infra labeling unless resume shows strong infra-specific evidence."""
+    role_positioning = result.get("role_positioning")
+    if not isinstance(role_positioning, dict):
+        return
+
+    current_read = role_positioning.get("current_resume_read")
+    if not isinstance(current_read, str):
+        return
+
+    normalized_current = current_read.lower()
+    if "ai infrastructure" not in normalized_current:
+        return
+
+    normalized_resume = _normalize_text(resume_text)
+    evidence_count = 0
+    for term in _AI_INFRA_EVIDENCE_TERMS:
+        normalized_term = _normalize_text(term)
+        if normalized_term and normalized_term in normalized_resume:
+            evidence_count += 1
+
+    if evidence_count >= 2:
+        return
+
+    role_positioning["current_resume_read"] = (
+        "Your resume currently reads most clearly as a Data Analyst profile based on reporting, KPI, and analytics-oriented evidence."
+    )
+    better_fit = [item for item in role_positioning.get("better_fit_roles", []) if isinstance(item, str)]
+    if not better_fit:
+        role_positioning["better_fit_roles"] = ["Data Analyst", "Business Analyst", "Financial Analyst"]
 
 _SYSTEM_PROMPT = """\
 You are a precise, professional resume analyst with deep expertise in talent acquisition.
@@ -163,6 +210,8 @@ def analyze_with_llm(payload: dict[str, Any]) -> dict[str, Any]:
     llm_missing = filter_meaningful_keywords(llm_missing_raw)
     llm_posting_reqs = filter_meaningful_keywords(llm_posting_reqs_raw)
     llm_resume_skills = filter_meaningful_keywords(llm_resume_skills_raw)
+
+    _apply_role_guardrails(result, resume_text)
 
     logger.info(
         "Gemini analysis complete: job_id=%s matched=%d missing=%d resume_skills=%d posting_requirements=%d",

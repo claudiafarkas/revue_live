@@ -257,6 +257,38 @@ _NON_ADJACENT_ROLE_PAIRS: set[tuple[str, str]] = {
     ("Software Engineer", "Laboratory Technician"),
 }
 
+_ROLE_HARD_EVIDENCE: dict[str, tuple[str, ...]] = {
+    "AI Infrastructure Engineer": (
+        "model serving",
+        "inference",
+        "vector database",
+        "gpu",
+        "ml platform",
+        "embedding pipeline",
+        "llmops",
+    ),
+    "MLOps Engineer": (
+        "model deployment",
+        "feature store",
+        "ml pipeline",
+        "model monitoring",
+        "kubernetes",
+    ),
+}
+
+_ANALYST_SIGNAL_TERMS: tuple[str, ...] = (
+    "data analyst",
+    "dashboard",
+    "tableau",
+    "power bi",
+    "excel",
+    "kpi",
+    "reporting",
+    "insights",
+    "sql",
+    "business intelligence",
+)
+
 _SYSTEM_PROMPT = """\
 You are a precise, professional resume analyst with deep expertise in talent acquisition.
 When given a resume and one or more job postings you extract skills accurately and write
@@ -377,16 +409,65 @@ def _are_roles_non_adjacent(left: str, right: str) -> bool:
     return pair in _NON_ADJACENT_ROLE_PAIRS or reverse_pair in _NON_ADJACENT_ROLE_PAIRS
 
 
+def _count_role_hard_evidence(role: str, normalized_resume: str, normalized_skills: list[str]) -> int:
+    """Count strong role-specific evidence terms in resume text/skills."""
+    required_terms = _ROLE_HARD_EVIDENCE.get(role, ())
+    evidence_count = 0
+    for term in required_terms:
+        normalized_term = _normalize_text(term)
+        in_resume = bool(normalized_term and normalized_term in normalized_resume)
+        in_skills = any(normalized_term and normalized_term in skill for skill in normalized_skills)
+        if in_resume or in_skills:
+            evidence_count += 1
+    return evidence_count
+
+
+def _count_analyst_signals(normalized_resume: str, normalized_skills: list[str]) -> int:
+    """Count analyst-oriented role signals in resume text/skills."""
+    count = 0
+    for term in _ANALYST_SIGNAL_TERMS:
+        normalized_term = _normalize_text(term)
+        in_resume = bool(normalized_term and normalized_term in normalized_resume)
+        in_skills = any(normalized_term and normalized_term in skill for skill in normalized_skills)
+        if in_resume or in_skills:
+            count += 1
+    return count
+
+
+def _pick_calibration_candidate(candidates: list[dict[str, Any]], resume_text: str, resume_skills: list[str]) -> dict[str, Any] | None:
+    """Pick top candidate, but avoid infra-heavy roles without strong resume evidence."""
+    if not candidates:
+        return None
+
+    normalized_resume = _normalize_text(resume_text)
+    normalized_skills = [_normalize_text(skill) for skill in resume_skills if isinstance(skill, str)]
+
+    for candidate in candidates:
+        role = str(candidate.get("role", ""))
+        if role in _ROLE_HARD_EVIDENCE and _count_role_hard_evidence(role, normalized_resume, normalized_skills) < 2:
+            continue
+        return candidate
+
+    return candidates[0]
+
+
 def _calibrate_role_positioning(result: dict[str, Any], resume_text: str, resume_skills: list[str]) -> None:
     candidates = _infer_role_candidates(resume_text, resume_skills)
     if not candidates:
         return
 
-    top_candidate = candidates[0]
+    top_candidate = _pick_calibration_candidate(candidates, resume_text, resume_skills)
+    if top_candidate is None:
+        return
+
     top_role = str(top_candidate["role"])
     top_score = int(top_candidate["score"])
     adjacent_roles = [str(item["role"]) for item in candidates[:3]]
     evidence_terms = [str(item) for item in top_candidate.get("matched_terms", [])]
+    normalized_resume = _normalize_text(resume_text)
+    normalized_skills = [_normalize_text(skill) for skill in resume_skills if isinstance(skill, str)]
+    hard_evidence_count = _count_role_hard_evidence(top_role, normalized_resume, normalized_skills)
+    analyst_signal_count = _count_analyst_signals(normalized_resume, normalized_skills)
 
     role_positioning = result.get("role_positioning")
     if not isinstance(role_positioning, dict):
@@ -398,7 +479,10 @@ def _calibrate_role_positioning(result: dict[str, Any], resume_text: str, resume
 
     should_override = False
     if llm_primary_role is None:
-        should_override = top_score >= 2
+        if top_role in _ROLE_HARD_EVIDENCE:
+            should_override = top_score >= 4 and hard_evidence_count >= 2
+        else:
+            should_override = top_score >= 3
     else:
         normalized_llm_role = llm_primary_role.lower()
         normalized_top_role = top_role.lower()
@@ -407,9 +491,15 @@ def _calibrate_role_positioning(result: dict[str, Any], resume_text: str, resume
             and any(token in normalized_top_role for token in ("engineer", "software", "mlops", "infrastructure", "platform"))
         )
         if normalized_llm_role != normalized_top_role and _are_roles_non_adjacent(llm_primary_role, top_role):
-            should_override = top_score >= 3
+            if top_role in _ROLE_HARD_EVIDENCE:
+                should_override = top_score >= 5 and hard_evidence_count >= 2
+            else:
+                should_override = top_score >= 4
         elif normalized_llm_role != normalized_top_role and analyst_vs_engineer_conflict:
-            should_override = top_score >= 2
+            if top_role in _ROLE_HARD_EVIDENCE:
+                should_override = top_score >= 5 and hard_evidence_count >= 2 and analyst_signal_count <= 2
+            else:
+                should_override = top_score >= 4 and analyst_signal_count <= 2
 
     if should_override:
         evidence_clause = f" because it emphasizes {', '.join(evidence_terms[:4])}" if evidence_terms else ""
