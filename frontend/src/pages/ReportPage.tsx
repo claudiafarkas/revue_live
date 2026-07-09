@@ -137,6 +137,38 @@ function cleanReportKeyword(keyword: string): string {
   return keyword.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
+function looksLikeNoiseKeyword(keyword: string): boolean {
+  if (!keyword) {
+    return true;
+  }
+
+  if (keyword.length >= 40) {
+    return true;
+  }
+
+  if (/@/.test(keyword)) {
+    return true;
+  }
+
+  if (/(https?:\/\/|www\.|linkedin\.com|github\.com|gmail\.com|hotmail\.com|outlook\.com)/i.test(keyword)) {
+    return true;
+  }
+
+  if (/\.(com|net|org|io|dev|co|ai|edu|gov)(\/|$)/i.test(keyword)) {
+    return true;
+  }
+
+  if ((keyword.match(/\//g) || []).length >= 2) {
+    return true;
+  }
+
+  if ((keyword.match(/\./g) || []).length >= 2) {
+    return true;
+  }
+
+  return false;
+}
+
 function filterReportKeywords(keywords: string[]): string[] {
   const seen = new Set<string>();
   const filtered: string[] = [];
@@ -144,6 +176,9 @@ function filterReportKeywords(keywords: string[]): string[] {
   for (const keyword of keywords) {
     const cleaned = cleanReportKeyword(keyword);
     if (!cleaned || cleaned.length <= 2) {
+      continue;
+    }
+    if (looksLikeNoiseKeyword(cleaned)) {
       continue;
     }
     if (REPORT_STOPWORDS.has(cleaned)) {
@@ -165,6 +200,9 @@ function filterReportKeywords(keywords: string[]): string[] {
 function looksLikePersonalToken(keyword: string): boolean {
   if (!keyword) {
     return false;
+  }
+  if (looksLikeNoiseKeyword(keyword)) {
+    return true;
   }
   if (/^[a-z]{3,}\d{1,4}$/i.test(keyword)) {
     return true;
@@ -769,7 +807,7 @@ function buildSections(content: ReportContent | null): RenderSection[] {
   const alignmentSummary = `${overviewText}\n\n${buildSignalInterpretation(matchScore, embeddingSimilarity)}`;
 
   const defaultStrengthsBody = strengthsItems.length
-    ? `Your resume clearly addresses the following requirements from the postings: ${strengthsItems.slice(0, 6).join(', ')}. This section is strongest because these requirements appear repeatedly across the postings and are also found in your uploaded resume text. Section 03 values are built from posting-vs-resume overlap and only keep signals that are grounded in your resume content.`
+    ? `Your resume clearly addresses the following requirements from the postings: ${strengthsItems.slice(0, 6).join(', ')}. This section is strongest because these requirements appear repeatedly across the postings and are also found in your uploaded resume text.`
     : 'No dominant strengths were detected in the current pass.';
 
   const strengthsBody = narrative?.strengths_summary

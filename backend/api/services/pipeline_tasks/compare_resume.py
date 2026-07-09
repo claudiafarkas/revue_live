@@ -112,6 +112,8 @@ _STOPWORDS = {
 }
 
 _USERNAME_LIKE_RE = re.compile(r"^[a-z]{3,}\d{1,4}$")
+_URL_OR_DOMAIN_RE = re.compile(r"(?:https?://|www\.|linkedin\.com|github\.com|gmail\.com|hotmail\.com|outlook\.com)", re.IGNORECASE)
+_DOMAIN_SUFFIX_RE = re.compile(r"\.(?:com|net|org|io|dev|co|ai|edu|gov)(?:/|$)", re.IGNORECASE)
 _JOB_TITLE_HINTS = {
 	"analyst",
 	"architect",
@@ -150,7 +152,17 @@ def is_meaningful_keyword(value: str) -> bool:
 	cleaned = normalize_keyword(value)
 	if len(cleaned) <= 2:
 		return False
+	if len(cleaned) >= 40:
+		return False
 	if "@" in cleaned:
+		return False
+	if _URL_OR_DOMAIN_RE.search(cleaned):
+		return False
+	if _DOMAIN_SUFFIX_RE.search(cleaned):
+		return False
+	if cleaned.count("/") >= 2:
+		return False
+	if cleaned.count(".") >= 2:
 		return False
 	if cleaned in _STOPWORDS:
 		return False
