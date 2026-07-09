@@ -162,6 +162,36 @@ function filterReportKeywords(keywords: string[]): string[] {
   return filtered;
 }
 
+function looksLikePersonalToken(keyword: string): boolean {
+  if (!keyword) {
+    return false;
+  }
+  if (/^[a-z]{3,}\d{1,4}$/i.test(keyword)) {
+    return true;
+  }
+  if (keyword.includes('@')) {
+    return true;
+  }
+  return false;
+}
+
+function isStrengthKeyword(keyword: string): boolean {
+  const cleaned = cleanReportKeyword(keyword);
+  if (!cleaned || looksLikePersonalToken(cleaned)) {
+    return false;
+  }
+
+  if (TOOL_KEYWORDS.has(cleaned)) {
+    return true;
+  }
+
+  if (cleaned.includes(' ')) {
+    return cleaned.length >= 6;
+  }
+
+  return /[+#./-]/.test(cleaned);
+}
+
 function selectSectionTwoSignals(highlights: ReportContent['report_json']['highlights']): string[] {
   const explicitTools = filterReportKeywords(highlights?.tool_keywords || []);
   if (explicitTools.length) {
@@ -708,15 +738,16 @@ function buildSections(content: ReportContent | null): RenderSection[] {
     strengthsPool.push(value);
   }
 
+  matched.filter((item) => isStrengthKeyword(item)).forEach(addStrengthCandidate);
   differentiators.forEach(addStrengthCandidate);
   if (strengthsPool.length < 4) {
-    matched.slice(0, 10).forEach(addStrengthCandidate);
+    matched.filter((item) => !looksLikePersonalToken(item)).slice(0, 10).forEach(addStrengthCandidate);
   }
   if (strengthsPool.length < 4) {
-    resumeKeywords.slice(0, 10).forEach(addStrengthCandidate);
+    resumeKeywords.filter((item) => !looksLikePersonalToken(item)).slice(0, 10).forEach(addStrengthCandidate);
   }
 
-  const strengthsItems = strengthsPool.slice(0, 8);
+  const strengthsItems = strengthsPool.filter((item) => !looksLikePersonalToken(item)).slice(0, 8);
 
   const experienceNote =
     narrative?.resume_experience_level && narrative?.posting_experience_level
@@ -732,11 +763,13 @@ function buildSections(content: ReportContent | null): RenderSection[] {
 
   const alignmentSummary = `${overviewText}\n\n${buildSignalInterpretation(matchScore, embeddingSimilarity)}`;
 
-  const strengthsBody =
-    narrative?.strengths_summary ||
-    (strengthsItems.length
-      ? `Your resume clearly addresses the following requirements from the postings: ${strengthsItems.slice(0, 6).join(', ')}.`
-      : 'No dominant strengths were detected in the current pass.');
+  const defaultStrengthsBody = strengthsItems.length
+    ? `Your resume clearly addresses the following requirements from the postings: ${strengthsItems.slice(0, 6).join(', ')}. This section is strongest because these same requirements appear repeatedly across the postings and are already evidenced in your resume.`
+    : 'No dominant strengths were detected in the current pass.';
+
+  const strengthsBody = narrative?.strengths_summary
+    ? `${narrative.strengths_summary}${strengthsItems.length ? ` This section is strongest because these requirements are repeated across the postings and also present in your resume: ${strengthsItems.slice(0, 4).join(', ')}.` : ''}`
+    : defaultStrengthsBody;
 
   const gapsBody =
     narrative?.gaps_summary ||

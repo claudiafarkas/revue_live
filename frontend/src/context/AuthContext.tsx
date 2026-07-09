@@ -25,15 +25,65 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Restore auth on mount
+  // Restore auth on mount and keep local token synced with Supabase session updates.
   useEffect(() => {
+    const supabase = getSupabaseClient();
     const storedUser = getStoredUser();
     const storedToken = getStoredToken();
-    
+
     if (storedUser && storedToken) {
       setUser(storedUser);
     }
-    setLoading(false);
+
+    let isMounted = true;
+
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!isMounted) {
+        return;
+      }
+
+      const session = data.session;
+      const sessionUser = session?.user;
+      const sessionToken = session?.access_token;
+
+      if (sessionToken && sessionUser?.id && sessionUser.email) {
+        const authUser: AuthUser = {
+          user_id: sessionUser.id,
+          email: sessionUser.email,
+        };
+        setAuth(sessionToken, authUser);
+        setUser(authUser);
+      } else if (!storedToken || !storedUser) {
+        clearAuth();
+        setUser(null);
+      }
+
+      setLoading(false);
+    });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      const sessionUser = session?.user;
+      const sessionToken = session?.access_token;
+
+      if (sessionToken && sessionUser?.id && sessionUser.email) {
+        const authUser: AuthUser = {
+          user_id: sessionUser.id,
+          email: sessionUser.email,
+        };
+        setAuth(sessionToken, authUser);
+        setUser(authUser);
+      } else {
+        clearAuth();
+        setUser(null);
+      }
+    });
+
+    return () => {
+      isMounted = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
   const signUpWithEmail = useCallback(async (email: string, password: string) => {

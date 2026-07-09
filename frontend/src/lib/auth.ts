@@ -19,7 +19,10 @@ export interface AuthUser {
 export function getStoredToken(): string | null {
   const storage = getSessionStorage();
   if (!storage) return null;
-  return storage.getItem(JWT_TOKEN_KEY);
+  const token = storage.getItem(JWT_TOKEN_KEY);
+  if (!token) return null;
+  const trimmed = token.trim();
+  return trimmed || null;
 }
 
 export function getStoredUser(): AuthUser | null {
