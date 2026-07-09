@@ -114,6 +114,7 @@ exactly these keys:
   "resume_skills": [...],
   "posting_requirements": [...],
   "matched_skills": [...],
+    "strengths_for_section_03": [...],
   "missing_skills": [...],
   "resume_experience_level": "junior|mid|senior|principal",
   "posting_experience_level": "junior|mid|senior|principal",
@@ -143,6 +144,10 @@ Field definitions:
 - resume_skills: every specific skill, tool, technology, certification, or qualification found in the resume.
 - posting_requirements: every specific skill, tool, or requirement extracted from the job postings (deduplicated across all postings).
 - matched_skills: skills clearly present in the resume that address a job requirement — allow synonyms and close equivalents (e.g. "Postgres" matches "relational databases").
+- strengths_for_section_03: 4-8 items that should appear in report section "Where Your Resume Is Strongest".
+    - Include only tools/skills/requirements clearly evidenced in the resume.
+    - Exclude names, locations, contact details, profile links, companies, and generic role nouns.
+    - Prefer concrete capability terms (e.g., "sql", "tableau", "python", "dashboarding", "kpi reporting").
 - missing_skills: requirements from the postings not adequately represented in the resume.
 - overview / strengths_summary / gaps_summary: written for the candidate, professional tone, specific to the actual content.
 - role_positioning.current_resume_read: identify the role family this resume most strongly signals today.
@@ -225,16 +230,24 @@ def analyze_with_llm(payload: dict[str, Any]) -> dict[str, Any]:
         return payload
 
     llm_matched_raw = [s for s in result.get("matched_skills", []) if isinstance(s, str)]
+    llm_section_three_raw = [s for s in result.get("strengths_for_section_03", []) if isinstance(s, str)]
     llm_missing_raw = [s for s in result.get("missing_skills", []) if isinstance(s, str)]
     llm_posting_reqs_raw = [s for s in result.get("posting_requirements", []) if isinstance(s, str)]
     llm_resume_skills_raw = [s for s in result.get("resume_skills", []) if isinstance(s, str)]
 
     llm_matched = filter_meaningful_keywords(llm_matched_raw)
+    llm_section_three = filter_meaningful_keywords(llm_section_three_raw)
     llm_missing = filter_meaningful_keywords(llm_missing_raw)
     llm_posting_reqs = filter_meaningful_keywords(llm_posting_reqs_raw)
     llm_resume_skills = filter_meaningful_keywords(llm_resume_skills_raw)
 
     llm_matched = _filter_evidenced_matches(llm_matched, resume_text, llm_resume_skills)
+    llm_section_three = _filter_evidenced_matches(llm_section_three, resume_text, llm_resume_skills)
+    if not llm_section_three:
+        llm_section_three = llm_matched[:8]
+
+    # Persist the section-specific strengths list for downstream report rendering.
+    result["strengths_for_section_03"] = llm_section_three
 
     _apply_role_guardrails(result, resume_text)
 

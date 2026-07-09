@@ -370,6 +370,7 @@ def _sanitize_report_json(report_json: dict[str, Any]) -> dict[str, Any]:
 		"common_tools",
 		"tool_keywords",
 		"common_achievements",
+		"section_three_strengths",
 		"matched_keywords",
 		"missing_keywords",
 		"resume_keywords",
@@ -458,6 +459,9 @@ def build_report_json(payload: dict[str, Any]) -> dict[str, Any]:
 
 	llm_analysis = payload.get("llm_analysis")
 	llm_available = isinstance(llm_analysis, dict) and bool(llm_analysis)
+	llm_section_three_strengths = _filter_report_keywords(
+		[item for item in llm_analysis.get("strengths_for_section_03", []) if isinstance(item, str)]
+	) if llm_available else []
 
 	match_score = float(comparison.get("match_score", 0.0))
 	matched_keywords = list(comparison.get("matched_keywords", []))
@@ -540,6 +544,7 @@ def build_report_json(payload: dict[str, Any]) -> dict[str, Any]:
 			"common_tools": common_tools,
 			"tool_keywords": tool_keywords[:12],
 			"common_achievements": common_achievements,
+			"section_three_strengths": llm_section_three_strengths[:8],
 			"matched_keywords": matched_keywords[:15],
 			"missing_keywords": missing_keywords[:15],
 			"resume_keywords": resume_keywords[:15],

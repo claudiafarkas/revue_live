@@ -408,6 +408,7 @@ export type ReportContent = {
       common_tools?: string[];
       tool_keywords?: string[];
       common_achievements?: string[];
+      section_three_strengths?: string[];
       matched_keywords?: string[];
       missing_keywords?: string[];
       posting_keywords?: string[];
@@ -865,6 +866,7 @@ function buildSections(content: ReportContent | null): RenderSection[] {
   const recommendations = content.report_json.recommendations || [];
   const narrative = content.report_json.narrative;
   const commonTools = selectSectionTwoSignals(highlights);
+  const llmSectionThreeStrengths = filterReportKeywords(highlights.section_three_strengths || []).slice(0, 8);
   const postingKeywords = filterReportKeywords(highlights.posting_keywords || []).slice(0, 10);
   const resumeKeywords = filterReportKeywords(highlights.resume_keywords || []).slice(0, 10);
   const resumeText = content.source_documents?.resume_text || '';
@@ -914,7 +916,11 @@ function buildSections(content: ReportContent | null): RenderSection[] {
       .forEach(addStrengthCandidate);
   }
 
-  const strengthsItems = strengthsPool
+  const heuristicStrengths = strengthsPool
+    .filter((item) => !looksLikePersonalToken(item) && !isIdentityOrLocationKeyword(item, blockedIdentityLocationTokens))
+    .slice(0, 8);
+
+  const strengthsItems = (llmSectionThreeStrengths.length ? llmSectionThreeStrengths : heuristicStrengths)
     .filter((item) => !looksLikePersonalToken(item) && !isIdentityOrLocationKeyword(item, blockedIdentityLocationTokens))
     .slice(0, 8);
 
@@ -933,7 +939,7 @@ function buildSections(content: ReportContent | null): RenderSection[] {
   const alignmentSummary = `${overviewText}\n\n${buildSignalInterpretation(matchScore, embeddingSimilarity)}`;
 
   const defaultStrengthsBody = strengthsItems.length
-    ? `Your resume clearly addresses the following requirements from the postings: ${strengthsItems.slice(0, 6).join(', ')}. This section is strongest because these requirements appear repeatedly across the postings and are also found in your uploaded resume text.`
+    ? `Your resume clearly addresses the following requirements from the postings: ${strengthsItems.slice(0, 6).join(', ')}. This section is strongest because these values are selected from overlap between posting requirements and resume-evidenced skills, with name/location/contact terms excluded.`
     : 'No dominant strengths were detected in the current pass.';
 
   const strengthsBody = narrative?.strengths_summary
