@@ -43,6 +43,42 @@ const REPORT_STOPWORDS = new Set([
   'with',
 ]);
 
+const LOCATION_TERMS = new Set([
+  'remote',
+  'hybrid',
+  'onsite',
+  'united states',
+  'usa',
+  'canada',
+  'mexico',
+  'india',
+  'germany',
+  'france',
+  'italy',
+  'spain',
+  'united kingdom',
+  'uk',
+  'london',
+  'new york',
+  'san francisco',
+  'los angeles',
+  'chicago',
+  'boston',
+  'seattle',
+  'austin',
+  'toronto',
+  'vancouver',
+  'montreal',
+  'dublin',
+  'berlin',
+  'paris',
+  'madrid',
+  'rome',
+  'singapore',
+  'sydney',
+  'melbourne',
+]);
+
 const TOOL_KEYWORDS = new Set([
   'airflow',
   'api',
@@ -211,6 +247,80 @@ function looksLikePersonalToken(keyword: string): boolean {
     return true;
   }
   return false;
+}
+
+function extractIdentityAndLocationTokens(resumeText: string): Set<string> {
+  const blocked = new Set<string>();
+  if (!resumeText.trim()) {
+    return blocked;
+  }
+
+  const lines = resumeText
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(0, 10);
+
+  const firstLine = lines[0] || '';
+  if (firstLine && !/\d/.test(firstLine) && /^[a-zA-Z\s.'-]+$/.test(firstLine)) {
+    const words = firstLine.split(/\s+/).filter((word) => word.length >= 2);
+    if (words.length >= 1 && words.length <= 4) {
+      for (const word of words) {
+        const normalized = cleanReportKeyword(word);
+        if (normalized.length >= 3 && !TOOL_KEYWORDS.has(normalized) && !REPORT_STOPWORDS.has(normalized)) {
+          blocked.add(normalized);
+        }
+      }
+    }
+  }
+
+  const contactOrLocationLineRe = /(@|linkedin|github|http|www\.|\bremote\b|\bhybrid\b|\bonsite\b|,\s*[A-Za-z]{2,}|\b(united states|usa|canada|uk)\b)/i;
+  for (const line of lines) {
+    if (!contactOrLocationLineRe.test(line)) {
+      continue;
+    }
+
+    const tokens = line.toLowerCase().match(/[a-z][a-z'-]{2,}/g) || [];
+    for (const token of tokens) {
+      const normalized = cleanReportKeyword(token);
+      if (normalized.length < 3) {
+        continue;
+      }
+      if (TOOL_KEYWORDS.has(normalized) || REPORT_STOPWORDS.has(normalized)) {
+        continue;
+      }
+      blocked.add(normalized);
+    }
+  }
+
+  return blocked;
+}
+
+function isIdentityOrLocationKeyword(keyword: string, blockedTokens: Set<string>): boolean {
+  const cleaned = cleanReportKeyword(keyword);
+  if (!cleaned) {
+    return true;
+  }
+
+  if (looksLikePersonalToken(cleaned) || LOCATION_TERMS.has(cleaned)) {
+    return true;
+  }
+
+  if (blockedTokens.has(cleaned)) {
+    return true;
+  }
+
+  const parts = cleaned.split(/\s+/).filter((part) => part.length >= 3);
+  if (!parts.length) {
+    return false;
+  }
+
+  const blockedPartCount = parts.filter((part) => blockedTokens.has(part) || LOCATION_TERMS.has(part)).length;
+  if (parts.length <= 2 && blockedPartCount >= 1) {
+    return true;
+  }
+
+  return blockedPartCount === parts.length;
 }
 
 function isStrengthKeyword(keyword: string): boolean {
@@ -758,6 +868,7 @@ function buildSections(content: ReportContent | null): RenderSection[] {
   const postingKeywords = filterReportKeywords(highlights.posting_keywords || []).slice(0, 10);
   const resumeKeywords = filterReportKeywords(highlights.resume_keywords || []).slice(0, 10);
   const resumeText = content.source_documents?.resume_text || '';
+  const blockedIdentityLocationTokens = extractIdentityAndLocationTokens(resumeText);
 
   const matched = filterReportKeywords(highlights.matched_keywords || []).slice(0, 12);
   const missing = filterReportKeywords(highlights.missing_keywords || []).slice(0, 12);
@@ -777,20 +888,35 @@ function buildSections(content: ReportContent | null): RenderSection[] {
   }
 
   matched
-    .filter((item) => isStrengthKeyword(item) && signalIsGrounded(item, resumeKeywords, resumeText))
+    .filter(
+      (item) =>
+        isStrengthKeyword(item) &&
+        signalIsGrounded(item, resumeKeywords, resumeText) &&
+        !isIdentityOrLocationKeyword(item, blockedIdentityLocationTokens),
+    )
     .forEach(addStrengthCandidate);
   differentiators.forEach(addStrengthCandidate);
   if (strengthsPool.length < 4) {
     matched
-      .filter((item) => !looksLikePersonalToken(item) && signalIsGrounded(item, resumeKeywords, resumeText))
+      .filter(
+        (item) =>
+          !looksLikePersonalToken(item) &&
+          signalIsGrounded(item, resumeKeywords, resumeText) &&
+          !isIdentityOrLocationKeyword(item, blockedIdentityLocationTokens),
+      )
       .slice(0, 10)
       .forEach(addStrengthCandidate);
   }
   if (strengthsPool.length < 4) {
-    resumeKeywords.filter((item) => !looksLikePersonalToken(item)).slice(0, 10).forEach(addStrengthCandidate);
+    resumeKeywords
+      .filter((item) => !looksLikePersonalToken(item) && !isIdentityOrLocationKeyword(item, blockedIdentityLocationTokens))
+      .slice(0, 10)
+      .forEach(addStrengthCandidate);
   }
 
-  const strengthsItems = strengthsPool.filter((item) => !looksLikePersonalToken(item)).slice(0, 8);
+  const strengthsItems = strengthsPool
+    .filter((item) => !looksLikePersonalToken(item) && !isIdentityOrLocationKeyword(item, blockedIdentityLocationTokens))
+    .slice(0, 8);
 
   const experienceNote =
     narrative?.resume_experience_level && narrative?.posting_experience_level
