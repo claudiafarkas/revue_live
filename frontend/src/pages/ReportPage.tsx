@@ -738,10 +738,15 @@ function buildSections(content: ReportContent | null): RenderSection[] {
     strengthsPool.push(value);
   }
 
-  matched.filter((item) => isStrengthKeyword(item)).forEach(addStrengthCandidate);
+  matched
+    .filter((item) => isStrengthKeyword(item) && signalIsGrounded(item, resumeKeywords, resumeText))
+    .forEach(addStrengthCandidate);
   differentiators.forEach(addStrengthCandidate);
   if (strengthsPool.length < 4) {
-    matched.filter((item) => !looksLikePersonalToken(item)).slice(0, 10).forEach(addStrengthCandidate);
+    matched
+      .filter((item) => !looksLikePersonalToken(item) && signalIsGrounded(item, resumeKeywords, resumeText))
+      .slice(0, 10)
+      .forEach(addStrengthCandidate);
   }
   if (strengthsPool.length < 4) {
     resumeKeywords.filter((item) => !looksLikePersonalToken(item)).slice(0, 10).forEach(addStrengthCandidate);
@@ -764,7 +769,7 @@ function buildSections(content: ReportContent | null): RenderSection[] {
   const alignmentSummary = `${overviewText}\n\n${buildSignalInterpretation(matchScore, embeddingSimilarity)}`;
 
   const defaultStrengthsBody = strengthsItems.length
-    ? `Your resume clearly addresses the following requirements from the postings: ${strengthsItems.slice(0, 6).join(', ')}. This section is strongest because these same requirements appear repeatedly across the postings and are already evidenced in your resume.`
+    ? `Your resume clearly addresses the following requirements from the postings: ${strengthsItems.slice(0, 6).join(', ')}. This section is strongest because these requirements appear repeatedly across the postings and are also found in your uploaded resume text. Section 03 values are built from posting-vs-resume overlap and only keep signals that are grounded in your resume content.`
     : 'No dominant strengths were detected in the current pass.';
 
   const strengthsBody = narrative?.strengths_summary

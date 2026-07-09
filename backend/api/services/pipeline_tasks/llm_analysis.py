@@ -366,6 +366,29 @@ def _normalize_text(value: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9\s/+.-]", " ", value.lower())).strip()
 
 
+def _is_skill_evidenced_in_resume(skill: str, resume_text: str, resume_skills: list[str]) -> bool:
+    """Return True when a matched skill is directly evidenced by resume text or extracted resume skills."""
+    normalized_skill = _normalize_text(skill)
+    if not normalized_skill:
+        return False
+
+    normalized_resume = _normalize_text(resume_text)
+    if normalized_skill in normalized_resume:
+        return True
+
+    normalized_resume_skills = [_normalize_text(item) for item in resume_skills if isinstance(item, str)]
+    return any(normalized_skill in candidate or candidate in normalized_skill for candidate in normalized_resume_skills)
+
+
+def _filter_evidenced_matches(matched_skills: list[str], resume_text: str, resume_skills: list[str]) -> list[str]:
+    """Drop matched skills that are not lexically evidenced in the resume."""
+    return [
+        skill
+        for skill in matched_skills
+        if _is_skill_evidenced_in_resume(skill, resume_text, resume_skills)
+    ]
+
+
 def _extract_role_from_current_read(value: str) -> str | None:
     if not value:
         return None
@@ -582,6 +605,8 @@ def analyze_with_llm(payload: dict[str, Any]) -> dict[str, Any]:
     llm_missing = filter_meaningful_keywords(llm_missing_raw)
     llm_posting_reqs = filter_meaningful_keywords(llm_posting_reqs_raw)
     llm_resume_skills = filter_meaningful_keywords(llm_resume_skills_raw)
+
+    llm_matched = _filter_evidenced_matches(llm_matched, resume_text, llm_resume_skills)
 
     _calibrate_role_positioning(result, resume_text, llm_resume_skills)
 
