@@ -343,11 +343,17 @@ Field definitions:
     - Bad examples: "alex", "cucos", "full-stack", "developer", "remote", "new york", "gmail.com".
 - missing_skills: requirements from the postings not adequately represented in the resume.
 - overview / strengths_summary / gaps_summary: written for the candidate, professional tone, specific to the actual content.
-- role_positioning.current_resume_read: identify the role family this resume most strongly signals today.
-    - Use resume context over superficial keyword overlap; avoid mislabeling highly technical engineering resumes as analyst roles unless analyst evidence dominates.
-- role_positioning.better_fit_roles: 2-4 adjacent roles that the current resume would be more competitive for right now.
-    - Adjacent means plausibly nearby career paths, not unrelated professions.
-- role_positioning.pivot_summary / pivot_tips: use general hiring-market knowledge to explain how the candidate can pivot toward the target role in the postings, or deepen fit in their current role family if a pivot is not the right move.
+- role_positioning: YOU are the authoritative source. Base every field on the actual resume text provided — no external assumptions.
+- role_positioning.current_resume_read: 1-2 sentences stating what role family the resume most clearly signals today.
+    - Derive this from the resume's job titles, bullet points, tools used, and measurable outcomes — not from posting language.
+    - A resume with SQL, Tableau, dashboards, KPIs, and stakeholder reporting should read as Data Analyst, not engineer.
+    - A resume with LLM fine-tuning, model serving, vector databases, and GPU infrastructure should read as AI Infrastructure Engineer.
+    - Be specific: cite 2-3 actual signals from the resume that justify your label (e.g. "because it emphasizes SQL reporting, Tableau dashboards, and KPI tracking").
+    - NEVER label a resume as an engineering role unless the resume clearly shows engineering execution evidence.
+- role_positioning.better_fit_roles: 2-4 role titles the candidate is plausibly competitive for right now given what is in the resume.
+    - Adjacent means next-step realistic, not unrelated (e.g. Data Analyst → Analytics Engineer is adjacent; Data Analyst → AI Infrastructure Engineer is not unless the resume shows ML engineering work).
+- role_positioning.pivot_summary: 2-3 sentences on how the candidate can move toward the target role in the postings, grounded in real gaps identified in missing_skills.
+- role_positioning.pivot_tips: 3 specific, actionable steps the candidate can take, referencing real gaps from the resume/postings analysis.
 - recommendations: highly specific resume edits referencing real gaps from the analysis — NOT generic advice.
     - At least 3 recommendations must be explicit before/after rewrites in this exact style:
         Rewrite "<actual phrase from resume>" -> "<improved phrase>" | Why: <reason>
@@ -554,40 +560,31 @@ def _calibrate_role_positioning(result: dict[str, Any], resume_text: str, resume
     llm_primary_role = _extract_role_from_current_read(llm_current_read) if isinstance(llm_current_read, str) else None
 
     should_override = False
-    if llm_primary_role is None:
-        if top_role in _ROLE_HARD_EVIDENCE:
-            should_override = top_score >= 4 and hard_evidence_count >= 2
-        else:
-            should_override = top_score >= 3
-    else:
-        normalized_llm_role = llm_primary_role.lower()
-        normalized_top_role = top_role.lower()
-        analyst_vs_engineer_conflict = (
-            "analyst" in normalized_llm_role
-            and any(token in normalized_top_role for token in ("engineer", "software", "mlops", "infrastructure", "platform"))
+    # The LLM reads the full resume text and is the authoritative source for
+    # role positioning.  We never replace a role the LLM produced; we only
+    # back-fill `better_fit_roles` when it is absent.
+    if llm_primary_role is not None:
+        # LLM provided a role reading — preserve it entirely, only fill gaps.
+        if not role_positioning.get("better_fit_roles") and adjacent_roles:
+            role_positioning["better_fit_roles"] = adjacent_roles
+        logger.debug(
+            "Keeping LLM role positioning: llm_primary=%s top_heuristic=%s",
+            llm_primary_role,
+            top_role,
         )
-        if normalized_llm_role != normalized_top_role and _are_roles_non_adjacent(llm_primary_role, top_role):
-            if top_role in _ROLE_HARD_EVIDENCE:
-                should_override = top_score >= 5 and hard_evidence_count >= 2
-            else:
-                should_override = top_score >= 4
-        elif normalized_llm_role != normalized_top_role and analyst_vs_engineer_conflict:
-            if top_role in _ROLE_HARD_EVIDENCE:
-                should_override = top_score >= 5 and hard_evidence_count >= 2 and analyst_signal_count <= 2
-            else:
-                should_override = top_score >= 4 and analyst_signal_count <= 2
+        return
 
-    if should_override:
+    # No LLM role reading at all — use taxonomy as a last-resort fallback.
+    if top_score >= 3:
         evidence_clause = f" because it emphasizes {', '.join(evidence_terms[:4])}" if evidence_terms else ""
         role_positioning["current_resume_read"] = (
             f"Your resume currently reads most clearly as a {top_role} profile{evidence_clause}."
         )
         role_positioning["better_fit_roles"] = adjacent_roles
         logger.info(
-            "Calibrated role positioning using taxonomy: top_role=%s score=%d llm_primary=%s",
+            "Role positioning filled from taxonomy (no LLM reading): top_role=%s score=%d",
             top_role,
             top_score,
-            llm_primary_role,
         )
     elif not role_positioning.get("better_fit_roles") and adjacent_roles:
         role_positioning["better_fit_roles"] = adjacent_roles

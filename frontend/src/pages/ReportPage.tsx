@@ -733,60 +733,50 @@ function inferRoleGuidance(content: ReportContent | null): RoleGuidance | null {
   const highlights = content.report_json.highlights || {};
   const narrative = content.report_json.narrative;
   const rolePositioning = narrative?.role_positioning;
-  const llmRoles = filterReportKeywords(rolePositioning?.better_fit_roles || []);
-  const llmTips = (rolePositioning?.pivot_tips || []).filter((item) => typeof item === 'string' && item.trim());
-  const rankedRoles = rankRolesFromSignals(highlights);
-  const heuristicPrimaryRole = rankedRoles[0]?.label;
-  const heuristicPrimarySignals = rankedRoles[0]?.signals || [];
-  const heuristicBetterFitRoles = rankedRoles.slice(0, 3).map((cluster) => cluster.label);
 
-  if (rolePositioning?.current_resume_read || llmRoles.length || rolePositioning?.pivot_summary || llmTips.length) {
-    const llmPrimaryRole = extractPrimaryRole(rolePositioning?.current_resume_read, llmRoles);
-    const llmLooksAnalyst = Boolean(llmPrimaryRole && /\banalyst\b/i.test(llmPrimaryRole));
-    const heuristicLooksEngineer = Boolean(heuristicPrimaryRole && /(engineer|software|infrastructure|mlops|platform)/i.test(heuristicPrimaryRole));
-    const shouldOverrideWithHeuristic = llmLooksAnalyst && heuristicLooksEngineer && (rankedRoles[0]?.score || 0) >= 3;
-
-    const primaryRole = shouldOverrideWithHeuristic ? heuristicPrimaryRole || llmPrimaryRole : llmPrimaryRole;
-    const currentResumeRead = shouldOverrideWithHeuristic
-      ? `Your resume currently reads most clearly as a ${heuristicPrimaryRole} profile because it emphasizes ${heuristicPrimarySignals.join(', ')}.`
-      : rolePositioning?.current_resume_read || 'Your resume currently signals an adjacent role family more clearly than the target postings.';
-    const betterFitRoles = shouldOverrideWithHeuristic
-      ? heuristicBetterFitRoles
-      : llmRoles.slice(0, 3);
+  // ── LLM path (primary) ────────────────────────────────────────────────────
+  // The LLM reads the full resume and is the authoritative source for all role
+  // positioning fields.  We never override its output with heuristic signals.
+  if (rolePositioning?.current_resume_read || rolePositioning?.pivot_summary ||
+      (rolePositioning?.better_fit_roles?.length ?? 0) > 0 ||
+      (rolePositioning?.pivot_tips?.length ?? 0) > 0) {
+    const llmRoles = (rolePositioning?.better_fit_roles || []).filter(
+      (item) => typeof item === 'string' && item.trim(),
+    );
+    const llmTips = (rolePositioning?.pivot_tips || []).filter(
+      (item) => typeof item === 'string' && (item as string).trim(),
+    );
+    const primaryRole = extractPrimaryRole(rolePositioning?.current_resume_read, llmRoles);
 
     return {
       primaryRole,
-      currentResumeRead,
-      betterFitRoles,
-      pivotSummary: rolePositioning?.pivot_summary || 'Tighten the narrative around the role family you want, then add stronger evidence for the missing requirements.',
-      pivotTips: llmTips,
+      currentResumeRead: rolePositioning?.current_resume_read || '',
+      betterFitRoles: llmRoles.slice(0, 3),
+      pivotSummary: rolePositioning?.pivot_summary || '',
+      pivotTips: llmTips as string[],
     };
   }
 
-  const resumeSignals = filterReportKeywords([
-    ...(highlights.resume_keywords || []),
-    ...(highlights.matched_keywords || []),
-  ]);
+  // ── Heuristic fallback (only when LLM produced no role_positioning at all) ─
+  const rankedRoles = rankRolesFromSignals(highlights);
   const missingSignals = filterReportKeywords(highlights.missing_keywords || []);
-
-  const primaryRole = rankedRoles[0]?.label || 'analyst-leaning data role';
-  const primarySignals = rankedRoles[0]?.signals || resumeSignals.slice(0, 3);
+  const primaryRole = rankedRoles[0]?.label || null;
+  const primarySignals = rankedRoles[0]?.signals || [];
   const betterFitRoles = rankedRoles.slice(0, 3).map((cluster) => cluster.label);
   const gapFocus = missingSignals.slice(0, 3).join(', ');
 
   return {
-    primaryRole: extractPrimaryRole(undefined, [primaryRole]),
-    currentResumeRead: primarySignals.length
+    primaryRole: extractPrimaryRole(undefined, primaryRole ? [primaryRole] : []),
+    currentResumeRead: primaryRole && primarySignals.length
       ? `Your resume currently reads most clearly as a ${primaryRole} profile because it emphasizes ${primarySignals.join(', ')}.`
       : 'Your resume currently reads closer to an adjacent data role than to the full target role scope in these postings.',
     betterFitRoles,
     pivotSummary: gapFocus
-      ? `To move toward the target role family, strengthen evidence around ${gapFocus}. The resume will feel more credible when those signals appear in execution-focused bullets, not just keyword mentions.`
-      : 'To deepen fit, make the target role explicit in your summary and add stronger execution evidence around the most important requirements.',
+      ? `To move toward the target role family, strengthen evidence around ${gapFocus}.`
+      : 'Tighten the narrative around the role family you want, then add stronger evidence for the missing requirements.',
     pivotTips: [
       'Rewrite your summary so it names the role family you want and the business problems you solve.',
       'For each target-role gap, add one bullet with tool, scope, stakeholder context, and a measurable result.',
-      'Group adjacent projects so the target role pattern reads consistently across the resume, not as isolated keywords.',
     ],
   };
 }
