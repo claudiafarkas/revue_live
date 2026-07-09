@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 from typing import Any
 
 try:
@@ -28,6 +29,233 @@ logger = logging.getLogger(__name__)
 
 _MAX_RESUME_CHARS = 4000
 _MAX_POSTINGS_CHARS = 6000
+
+_ROLE_TAXONOMY: dict[str, tuple[str, ...]] = {
+    "Software Engineer": (
+        "software engineer",
+        "backend",
+        "frontend",
+        "full stack",
+        "api",
+        "node",
+        "react",
+        "typescript",
+        "system design",
+    ),
+    "AI Infrastructure Engineer": (
+        "ai infrastructure",
+        "llm",
+        "model serving",
+        "inference",
+        "vector database",
+        "gpu",
+        "prompt",
+        "ml platform",
+    ),
+    "MLOps Engineer": (
+        "mlops",
+        "model deployment",
+        "kubernetes",
+        "docker",
+        "airflow",
+        "ml pipeline",
+        "monitoring",
+        "feature store",
+    ),
+    "Data Engineer": (
+        "data engineer",
+        "etl",
+        "elt",
+        "spark",
+        "warehouse",
+        "dbt",
+        "airflow",
+        "pipeline",
+        "snowflake",
+        "bigquery",
+    ),
+    "Data Analyst": (
+        "data analyst",
+        "dashboard",
+        "tableau",
+        "power bi",
+        "insights",
+        "kpi",
+        "a/b test",
+        "business intelligence",
+        "excel",
+    ),
+    "Business Analyst": (
+        "business analyst",
+        "requirements gathering",
+        "stakeholder management",
+        "process improvement",
+        "business process",
+        "user stories",
+        "gap analysis",
+    ),
+    "Product Manager": (
+        "product manager",
+        "product roadmap",
+        "prioritization",
+        "go to market",
+        "customer discovery",
+        "feature strategy",
+    ),
+    "Project Manager": (
+        "project manager",
+        "project planning",
+        "timeline",
+        "risk management",
+        "pmp",
+        "delivery",
+    ),
+    "DevOps Engineer": (
+        "devops",
+        "ci/cd",
+        "infrastructure as code",
+        "terraform",
+        "cloud",
+        "observability",
+        "incident",
+    ),
+    "Cloud Engineer": (
+        "cloud engineer",
+        "aws",
+        "azure",
+        "gcp",
+        "serverless",
+        "cloud architecture",
+    ),
+    "Cybersecurity Analyst": (
+        "security analyst",
+        "siem",
+        "soc",
+        "threat detection",
+        "incident response",
+        "vulnerability",
+    ),
+    "Financial Analyst": (
+        "financial analyst",
+        "forecasting",
+        "budget",
+        "financial model",
+        "variance analysis",
+        "p&l",
+    ),
+    "Accountant": (
+        "accountant",
+        "gaap",
+        "journal entry",
+        "reconciliation",
+        "accounts payable",
+        "accounts receivable",
+    ),
+    "Marketing Manager": (
+        "marketing",
+        "campaign",
+        "seo",
+        "paid media",
+        "content strategy",
+        "brand",
+    ),
+    "Sales Representative": (
+        "sales",
+        "pipeline generation",
+        "quota",
+        "crm",
+        "prospecting",
+        "closing",
+    ),
+    "Customer Success Manager": (
+        "customer success",
+        "onboarding",
+        "retention",
+        "account management",
+        "renewal",
+    ),
+    "UX/UI Designer": (
+        "ux",
+        "ui",
+        "figma",
+        "wireframe",
+        "prototyping",
+        "design system",
+        "user research",
+    ),
+    "Graphic Designer": (
+        "graphic design",
+        "adobe",
+        "photoshop",
+        "illustrator",
+        "branding",
+        "visual design",
+    ),
+    "Laboratory Technician": (
+        "laboratory",
+        "lab technician",
+        "sample preparation",
+        "quality control",
+        "pipette",
+        "assay",
+        "microscopy",
+        "lims",
+        "specimen",
+    ),
+    "Registered Nurse": (
+        "registered nurse",
+        "patient care",
+        "clinical",
+        "medication",
+        "triage",
+        "charting",
+    ),
+    "Teacher": (
+        "teacher",
+        "curriculum",
+        "classroom",
+        "lesson plan",
+        "student assessment",
+    ),
+    "Research Scientist": (
+        "research",
+        "publication",
+        "experiment",
+        "hypothesis",
+        "statistical analysis",
+        "peer reviewed",
+    ),
+    "HR Specialist": (
+        "human resources",
+        "recruiting",
+        "onboarding",
+        "employee relations",
+        "benefits",
+        "talent acquisition",
+    ),
+    "Operations Manager": (
+        "operations",
+        "sop",
+        "workflow optimization",
+        "inventory",
+        "process efficiency",
+        "vendor management",
+    ),
+    "Legal Counsel": (
+        "legal",
+        "contracts",
+        "compliance",
+        "litigation",
+        "regulatory",
+        "policy",
+    ),
+}
+
+_NON_ADJACENT_ROLE_PAIRS: set[tuple[str, str]] = {
+    ("Data Analyst", "Laboratory Technician"),
+    ("Data Analyst", "Registered Nurse"),
+    ("Software Engineer", "Laboratory Technician"),
+}
 
 _SYSTEM_PROMPT = """\
 You are a precise, professional resume analyst with deep expertise in talent acquisition.
@@ -76,7 +304,9 @@ Field definitions:
 - missing_skills: requirements from the postings not adequately represented in the resume.
 - overview / strengths_summary / gaps_summary: written for the candidate, professional tone, specific to the actual content.
 - role_positioning.current_resume_read: identify the role family this resume most strongly signals today.
+    - Use resume context over superficial keyword overlap; avoid mislabeling highly technical engineering resumes as analyst roles unless analyst evidence dominates.
 - role_positioning.better_fit_roles: 2-4 adjacent roles that the current resume would be more competitive for right now.
+    - Adjacent means plausibly nearby career paths, not unrelated professions.
 - role_positioning.pivot_summary / pivot_tips: use general hiring-market knowledge to explain how the candidate can pivot toward the target role in the postings, or deepen fit in their current role family if a pivot is not the right move.
 - recommendations: highly specific resume edits referencing real gaps from the analysis — NOT generic advice.
     - At least 3 recommendations must be explicit before/after rewrites in this exact style:
@@ -98,6 +328,103 @@ def _build_prompt(resume_text: str, postings: list[str]) -> str:
     combined_postings = "\n---\n".join(postings)[:_MAX_POSTINGS_CHARS]
     resume_snippet = resume_text[:_MAX_RESUME_CHARS]
     return _USER_PROMPT_TEMPLATE.format(resume=resume_snippet, postings=combined_postings)
+
+
+def _normalize_text(value: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9\s/+.-]", " ", value.lower())).strip()
+
+
+def _extract_role_from_current_read(value: str) -> str | None:
+    if not value:
+        return None
+    match = re.search(
+        r"\b(?:reads(?:\s+most\s+clearly)?\s+as|as)\s+(?:an?|the)\s+([a-z][a-z0-9/\-\s]+?)(?:\s+profile\b|\s+role\b|\s+because\b|[.,;]|$)",
+        value,
+        re.IGNORECASE,
+    )
+    if not match:
+        return None
+    extracted = re.sub(r"\s+", " ", match.group(1)).strip(" .,:;-")
+    return extracted.title() if extracted else None
+
+
+def _infer_role_candidates(resume_text: str, resume_skills: list[str]) -> list[dict[str, Any]]:
+    normalized_resume = _normalize_text(resume_text)
+    normalized_skills = [_normalize_text(skill) for skill in resume_skills if isinstance(skill, str)]
+    scored: list[dict[str, Any]] = []
+
+    for role, keywords in _ROLE_TAXONOMY.items():
+        score = 0
+        matched_terms: list[str] = []
+        for keyword in keywords:
+            normalized_keyword = _normalize_text(keyword)
+            in_resume = bool(normalized_keyword and normalized_keyword in normalized_resume)
+            in_skills = any(normalized_keyword and normalized_keyword in skill for skill in normalized_skills)
+            if in_resume or in_skills:
+                score += 1
+                matched_terms.append(keyword)
+
+        if score > 0:
+            scored.append({"role": role, "score": score, "matched_terms": matched_terms[:6]})
+
+    scored.sort(key=lambda item: item["score"], reverse=True)
+    return scored
+
+
+def _are_roles_non_adjacent(left: str, right: str) -> bool:
+    pair = (left, right)
+    reverse_pair = (right, left)
+    return pair in _NON_ADJACENT_ROLE_PAIRS or reverse_pair in _NON_ADJACENT_ROLE_PAIRS
+
+
+def _calibrate_role_positioning(result: dict[str, Any], resume_text: str, resume_skills: list[str]) -> None:
+    candidates = _infer_role_candidates(resume_text, resume_skills)
+    if not candidates:
+        return
+
+    top_candidate = candidates[0]
+    top_role = str(top_candidate["role"])
+    top_score = int(top_candidate["score"])
+    adjacent_roles = [str(item["role"]) for item in candidates[:3]]
+    evidence_terms = [str(item) for item in top_candidate.get("matched_terms", [])]
+
+    role_positioning = result.get("role_positioning")
+    if not isinstance(role_positioning, dict):
+        role_positioning = {}
+        result["role_positioning"] = role_positioning
+
+    llm_current_read = role_positioning.get("current_resume_read")
+    llm_primary_role = _extract_role_from_current_read(llm_current_read) if isinstance(llm_current_read, str) else None
+
+    should_override = False
+    if llm_primary_role is None:
+        should_override = top_score >= 2
+    else:
+        normalized_llm_role = llm_primary_role.lower()
+        normalized_top_role = top_role.lower()
+        analyst_vs_engineer_conflict = (
+            "analyst" in normalized_llm_role
+            and any(token in normalized_top_role for token in ("engineer", "software", "mlops", "infrastructure", "platform"))
+        )
+        if normalized_llm_role != normalized_top_role and _are_roles_non_adjacent(llm_primary_role, top_role):
+            should_override = top_score >= 3
+        elif normalized_llm_role != normalized_top_role and analyst_vs_engineer_conflict:
+            should_override = top_score >= 2
+
+    if should_override:
+        evidence_clause = f" because it emphasizes {', '.join(evidence_terms[:4])}" if evidence_terms else ""
+        role_positioning["current_resume_read"] = (
+            f"Your resume currently reads most clearly as a {top_role} profile{evidence_clause}."
+        )
+        role_positioning["better_fit_roles"] = adjacent_roles
+        logger.info(
+            "Calibrated role positioning using taxonomy: top_role=%s score=%d llm_primary=%s",
+            top_role,
+            top_score,
+            llm_primary_role,
+        )
+    elif not role_positioning.get("better_fit_roles") and adjacent_roles:
+        role_positioning["better_fit_roles"] = adjacent_roles
 
 
 def analyze_with_llm(payload: dict[str, Any]) -> dict[str, Any]:
@@ -165,6 +492,8 @@ def analyze_with_llm(payload: dict[str, Any]) -> dict[str, Any]:
     llm_missing = filter_meaningful_keywords(llm_missing_raw)
     llm_posting_reqs = filter_meaningful_keywords(llm_posting_reqs_raw)
     llm_resume_skills = filter_meaningful_keywords(llm_resume_skills_raw)
+
+    _calibrate_role_positioning(result, resume_text, llm_resume_skills)
 
     logger.info(
         "Gemini analysis complete: job_id=%s matched=%d missing=%d resume_skills=%d posting_requirements=%d",

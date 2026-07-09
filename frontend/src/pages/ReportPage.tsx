@@ -411,6 +411,41 @@ function splitRecommendations(items: string[], resumeText?: string): {
   return { rewrites, others };
 }
 
+function buildFallbackRewrites(resumeText: string, missingKeywords: string[]): Array<{ key: string; before: string; after: string; why: string }> {
+  if (!resumeText.trim()) {
+    return [];
+  }
+
+  const candidates = resumeText
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.length >= 32 && line.length <= 220)
+    .filter((line) => !/@|http|www\.|linkedin|github\.com/i.test(line))
+    .slice(0, 10);
+
+  if (!candidates.length) {
+    return [];
+  }
+
+  const gaps = missingKeywords.slice(0, 3);
+  const rewrites: Array<{ key: string; before: string; after: string; why: string }> = [];
+
+  for (let index = 0; index < candidates.length && rewrites.length < 3; index += 1) {
+    const before = candidates[index];
+    const gap = gaps[rewrites.length] || 'the target role requirements';
+    const normalizedBefore = before.replace(/[.;,:\s]+$/, '');
+    const after = `${normalizedBefore}; used ${gap} to deliver measurable business impact and clear ownership outcomes.`;
+    rewrites.push({
+      key: `fallback-${index}-${gap}`,
+      before,
+      after,
+      why: `Adds role-relevant evidence around ${gap} with clearer impact language.`,
+    });
+  }
+
+  return rewrites;
+}
+
 function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -487,7 +522,35 @@ const ROLE_CLUSTERS = [
     label: 'Machine Learning Analyst',
     signals: ['python', 'pandas', 'numpy', 'scikit-learn', 'nlp', 'classification models', 'ml'],
   },
+  {
+    label: 'Full-Stack Software Engineer',
+    signals: ['api', 'apis', 'backend', 'node', 'react', 'typescript', 'docker', 'ci/cd', 'github'],
+  },
+  {
+    label: 'AI Infrastructure Engineer',
+    signals: ['python', 'docker', 'kubernetes', 'terraform', 'aws', 'gcp', 'ml', 'pipeline', 'fastapi'],
+  },
+  {
+    label: 'MLOps Engineer',
+    signals: ['ml', 'python', 'docker', 'kubernetes', 'airflow', 'spark', 'terraform', 'aws', 'monitoring'],
+  },
 ];
+
+function rankRolesFromSignals(highlights: ReportContent['report_json']['highlights']) {
+  const resumeSignals = filterReportKeywords([
+    ...(highlights?.resume_keywords || []),
+    ...(highlights?.matched_keywords || []),
+    ...(highlights?.tool_keywords || []),
+  ]);
+
+  return ROLE_CLUSTERS.map((cluster) => ({
+    label: cluster.label,
+    score: cluster.signals.reduce((total, signal) => total + (resumeSignals.includes(signal) ? 1 : 0), 0),
+    signals: cluster.signals.filter((signal) => resumeSignals.includes(signal)).slice(0, 4),
+  }))
+    .filter((cluster) => cluster.score > 0)
+    .sort((left, right) => right.score - left.score);
+}
 
 function inferRoleGuidance(content: ReportContent | null): RoleGuidance | null {
   if (!content) {
@@ -499,12 +562,29 @@ function inferRoleGuidance(content: ReportContent | null): RoleGuidance | null {
   const rolePositioning = narrative?.role_positioning;
   const llmRoles = filterReportKeywords(rolePositioning?.better_fit_roles || []);
   const llmTips = (rolePositioning?.pivot_tips || []).filter((item) => typeof item === 'string' && item.trim());
+  const rankedRoles = rankRolesFromSignals(highlights);
+  const heuristicPrimaryRole = rankedRoles[0]?.label;
+  const heuristicPrimarySignals = rankedRoles[0]?.signals || [];
+  const heuristicBetterFitRoles = rankedRoles.slice(0, 3).map((cluster) => cluster.label);
+
   if (rolePositioning?.current_resume_read || llmRoles.length || rolePositioning?.pivot_summary || llmTips.length) {
-    const primaryRole = extractPrimaryRole(rolePositioning?.current_resume_read, llmRoles);
+    const llmPrimaryRole = extractPrimaryRole(rolePositioning?.current_resume_read, llmRoles);
+    const llmLooksAnalyst = Boolean(llmPrimaryRole && /\banalyst\b/i.test(llmPrimaryRole));
+    const heuristicLooksEngineer = Boolean(heuristicPrimaryRole && /(engineer|software|infrastructure|mlops|platform)/i.test(heuristicPrimaryRole));
+    const shouldOverrideWithHeuristic = llmLooksAnalyst && heuristicLooksEngineer && (rankedRoles[0]?.score || 0) >= 3;
+
+    const primaryRole = shouldOverrideWithHeuristic ? heuristicPrimaryRole || llmPrimaryRole : llmPrimaryRole;
+    const currentResumeRead = shouldOverrideWithHeuristic
+      ? `Your resume currently reads most clearly as a ${heuristicPrimaryRole} profile because it emphasizes ${heuristicPrimarySignals.join(', ')}.`
+      : rolePositioning?.current_resume_read || 'Your resume currently signals an adjacent role family more clearly than the target postings.';
+    const betterFitRoles = shouldOverrideWithHeuristic
+      ? heuristicBetterFitRoles
+      : llmRoles.slice(0, 3);
+
     return {
       primaryRole,
-      currentResumeRead: rolePositioning?.current_resume_read || 'Your resume currently signals an adjacent role family more clearly than the target postings.',
-      betterFitRoles: llmRoles.slice(0, 3),
+      currentResumeRead,
+      betterFitRoles,
       pivotSummary: rolePositioning?.pivot_summary || 'Tighten the narrative around the role family you want, then add stronger evidence for the missing requirements.',
       pivotTips: llmTips,
     };
@@ -515,14 +595,6 @@ function inferRoleGuidance(content: ReportContent | null): RoleGuidance | null {
     ...(highlights.matched_keywords || []),
   ]);
   const missingSignals = filterReportKeywords(highlights.missing_keywords || []);
-
-  const rankedRoles = ROLE_CLUSTERS.map((cluster) => ({
-    label: cluster.label,
-    score: cluster.signals.reduce((total, signal) => total + (resumeSignals.includes(signal) ? 1 : 0), 0),
-    signals: cluster.signals.filter((signal) => resumeSignals.includes(signal)).slice(0, 3),
-  }))
-    .filter((cluster) => cluster.score > 0)
-    .sort((left, right) => right.score - left.score);
 
   const primaryRole = rankedRoles[0]?.label || 'analyst-leaning data role';
   const primarySignals = rankedRoles[0]?.signals || resumeSignals.slice(0, 3);
@@ -550,6 +622,7 @@ function buildRecommendationMarkup(
   recommendationSection: RenderSection | undefined,
   roleGuidance: RoleGuidance | null,
   resumeText: string,
+  missingKeywords: string[],
 ): string {
   if (!recommendationSection) {
     return '';
@@ -567,13 +640,14 @@ function buildRecommendationMarkup(
     : '';
 
   const grouped = splitRecommendations(recommendationSection.items || [], resumeText);
+  const rewrites = grouped.rewrites.length ? grouped.rewrites : buildFallbackRewrites(resumeText, missingKeywords);
 
   const itemsMarkup = recommendationSection.items?.length
     ? `<ul style="margin:14px 0 0;padding-left:0;list-style:none;display:grid;gap:10px;">
-        ${grouped.rewrites.length ? `<li style="margin:0;padding:12px 14px 12px 18px;border-radius:14px;border:1px solid rgba(29,42,38,0.12);background:rgba(255,255,255,0.7);font-size:15px;line-height:1.58;color:#263330;">
+        ${rewrites.length ? `<li style="margin:0;padding:12px 14px 12px 18px;border-radius:14px;border:1px solid rgba(29,42,38,0.12);background:rgba(255,255,255,0.7);font-size:15px;line-height:1.58;color:#263330;">
           <p style="margin:0 0 10px;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#5f6f69;font-weight:600;">Rewrite suggestions</p>
           <div style="display:grid;gap:14px;">
-            ${grouped.rewrites
+            ${rewrites
               .map((parsed) => `<div style="display:grid;gap:0;">
                 <p style="margin:0;display:flex;align-items:flex-start;gap:8px;">
                   <span style="flex:0 0 auto;margin-top:2px;padding:2px 7px;border-radius:999px;border:1px solid rgba(122,109,86,0.28);background:rgba(240,235,226,0.75);color:#554c3f;font-size:11px;letter-spacing:0.06em;text-transform:uppercase;">Current</span>
@@ -840,6 +914,7 @@ export function buildPreviewHtml(content: ReportContent | null, resumePdfObjectU
   const roleGuidance = inferRoleGuidance(content);
   const recommendationSection = sections.find((section) => section.title === 'Recommended Next Steps');
   const coreSections = sections.filter((section) => section.title !== 'Recommended Next Steps');
+  const missingKeywords = filterReportKeywords(content?.report_json.highlights?.missing_keywords || []);
   const sectionMarkup = coreSections
     .map((section) => {
       const itemsMarkup = (section.items || [])
@@ -853,7 +928,12 @@ export function buildPreviewHtml(content: ReportContent | null, resumePdfObjectU
       </section>`;
     })
     .join('');
-  const recommendationMarkup = buildRecommendationMarkup(recommendationSection, roleGuidance, content?.source_documents?.resume_text || '');
+  const recommendationMarkup = buildRecommendationMarkup(
+    recommendationSection,
+    roleGuidance,
+    content?.source_documents?.resume_text || '',
+    missingKeywords,
+  );
   const sourceDocumentsMarkup = buildSourceDocumentsMarkup(content, resumePdfObjectUrl);
 
   const humanStatus = formatPipelineStatus(content.status, content.stage);
@@ -961,6 +1041,10 @@ export function ReportPage() {
   const coreSections = reportSections.filter((section) => section.title !== 'Recommended Next Steps');
   const roleGuidance = inferRoleGuidance(reportContent);
   const groupedRecommendations = splitRecommendations(recommendationSection?.items || [], reportContent?.source_documents?.resume_text || '');
+  const missingKeywords = filterReportKeywords(reportContent?.report_json.highlights?.missing_keywords || []);
+  const rewriteRecommendations = groupedRecommendations.rewrites.length
+    ? groupedRecommendations.rewrites
+    : buildFallbackRewrites(reportContent?.source_documents?.resume_text || '', missingKeywords);
 
   return (
     <StepShell
@@ -1173,11 +1257,11 @@ export function ReportPage() {
               ) : null}
               {recommendationSection.items?.length ? (
                 <ul className="report-recommendations">
-                  {groupedRecommendations.rewrites.length ? (
+                  {rewriteRecommendations.length ? (
                     <li className="report-recommendation report-recommendation--rewrite">
                       <p className="report-recommendation__label">Rewrite suggestions</p>
                       <div className="report-recommendation__group">
-                        {groupedRecommendations.rewrites.map((parsed) => (
+                        {rewriteRecommendations.map((parsed) => (
                           <div key={parsed.key} className="report-recommendation__entry">
                             <p className="report-recommendation__line">
                               <span className="report-recommendation__tag">Current</span>
