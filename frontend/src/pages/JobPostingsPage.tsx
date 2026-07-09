@@ -25,7 +25,7 @@ function getValidationMessage(value: string) {
 
 export function JobPostingsPage() {
   const router = useRouter();
-  const { postings, setPosting, addPosting, setJobId } = useRevue();
+  const { postings, setPosting, addPosting, setJobId, setResumeFile } = useRevue();
   const [hasSubmitted, setHasSubmitted] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -60,6 +60,8 @@ export function JobPostingsPage() {
         throw new Error(detail);
       }
 
+      // A new job id means a new workflow run; do not carry the previous resume file.
+      setResumeFile(null);
       setJobId(body.job_id);
       await router.push(`/resume?job_id=${encodeURIComponent(body.job_id)}`);
     } catch (error) {

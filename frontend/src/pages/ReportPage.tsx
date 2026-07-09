@@ -1003,7 +1003,7 @@ export function buildPreviewHtml(content: ReportContent | null, resumePdfObjectU
 
 export function ReportPage() {
   const router = useRouter();
-  const { jobId } = useRevue();
+  const { jobId, resetWorkflow } = useRevue();
   const [reportContent, setReportContent] = useState<ReportContent | null>(null);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(true);
@@ -1078,6 +1078,11 @@ export function ReportPage() {
   const rewriteRecommendations = groupedRecommendations.rewrites.length
     ? groupedRecommendations.rewrites
     : buildFallbackRewrites(reportContent?.source_documents?.resume_text || '', missingKeywords);
+
+  async function handleStartNewRevue() {
+    resetWorkflow({ preservePostings: true });
+    await router.push('/postings');
+  }
 
   return (
     <StepShell
@@ -1326,9 +1331,9 @@ export function ReportPage() {
         <Link href="/resume" className="button button--ghost">
           Back
         </Link>
-        <Link href="/postings" className="button button--secondary">
+        <button type="button" className="button button--secondary" onClick={() => void handleStartNewRevue()}>
           Save & Start a new Revue
-        </Link>
+        </button>
       </div>
     </StepShell>
   );

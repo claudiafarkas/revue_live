@@ -14,6 +14,7 @@ type RevueContextValue = {
   setResumeFile: (file: File | null) => void;
   jobId: string;
   setJobId: (jobId: string) => void;
+  resetWorkflow: (options?: { preservePostings?: boolean }) => void;
 };
 
 const RevueContext = createContext<RevueContextValue | undefined>(undefined);
@@ -40,6 +41,13 @@ export function RevueProvider({ children }: PropsWithChildren) {
       setResumeFile,
       jobId,
       setJobId,
+      resetWorkflow: (options) => {
+        setResumeFile(null);
+        setJobId('');
+        if (!options?.preservePostings) {
+          setPostings(['', '', '']);
+        }
+      },
     }),
     [postings, resumeFile, jobId],
   );
