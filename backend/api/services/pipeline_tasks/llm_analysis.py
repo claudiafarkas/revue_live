@@ -311,6 +311,7 @@ exactly these keys:
   "missing_skills": [...],
   "resume_experience_level": "junior|mid|senior|principal",
   "posting_experience_level": "junior|mid|senior|principal",
+  "fit_assessment": "strong|moderate|emerging",
   "overview": "3-4 sentence analyst-grade overall assessment of fit.",
   "strengths_summary": "2-3 sentences on what the candidate does well relative to these roles.",
   "gaps_summary": "2-3 sentences on gaps or under-represented experience.",
@@ -345,6 +346,7 @@ Field definitions:
     - Good examples: "python", "sql", "tableau", "kpi reporting", "data modeling", "bigquery", "a/b testing".
     - Bad examples: "alex", "cucos", "full-stack", "developer", "remote", "new york", "gmail.com".
 - missing_skills: requirements from the postings not adequately represented in the resume.
+- fit_assessment: overall fit band — "strong" (clear match), "moderate" (partial overlap), or "emerging" (significant gaps).
 - overview / strengths_summary / gaps_summary: written for the candidate, professional tone, specific to the actual content.
 - role_positioning: YOU are the single authoritative source for this section. No downstream code will override your output.
   Read the full resume text carefully before answering. Your reasoning must follow these steps in order:
@@ -628,6 +630,14 @@ def _calibrate_role_positioning(result: dict[str, Any], resume_text: str, resume
         role_positioning["better_fit_roles"] = adjacent_roles
 
 
+def _skip_llm(payload: dict[str, Any], reason: str) -> dict[str, Any]:
+    """Return payload unchanged but record why Gemini was not applied."""
+    updated = dict(payload)
+    updated["llm_skip_reason"] = reason
+    logger.warning("LLM analysis skipped: job_id=%s reason=%s", payload.get("job_id"), reason)
+    return updated
+
+
 def analyze_with_llm(payload: dict[str, Any]) -> dict[str, Any]:
     """Run Gemini-based skill extraction and narrative generation.
 
@@ -643,23 +653,19 @@ def analyze_with_llm(payload: dict[str, Any]) -> dict[str, Any]:
         from google import genai  # lazy — keeps module importable without google-genai
         from google.genai import types as genai_types
     except ImportError:
-        logger.warning("google-genai package not installed; skipping LLM analysis")
-        return payload
+        return _skip_llm(payload, "google_genai_not_installed")
 
-    api_key = os.getenv("GEMINI_API_KEY")
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if not api_key:
-        logger.warning("GEMINI_API_KEY not set; skipping LLM analysis")
-        return payload
+        return _skip_llm(payload, "gemini_api_key_not_set")
 
     resume_text = payload.get("resume_text", "")
     postings = payload.get("postings", [])
 
     if not isinstance(resume_text, str) or not resume_text.strip():
-        logger.warning("Empty resume_text; skipping LLM analysis")
-        return payload
+        return _skip_llm(payload, "empty_resume_text")
     if not isinstance(postings, list) or not postings:
-        logger.warning("No postings available; skipping LLM analysis")
-        return payload
+        return _skip_llm(payload, "no_postings")
 
     client = genai.Client(api_key=api_key)
     full_prompt = _SYSTEM_PROMPT + "\n\n" + _build_prompt(resume_text, postings)
@@ -671,18 +677,21 @@ def analyze_with_llm(payload: dict[str, Any]) -> dict[str, Any]:
             config=genai_types.GenerateContentConfig(
                 response_mime_type="application/json",
                 temperature=0.15,
-                max_output_tokens=1800,
+                max_output_tokens=4096,
             ),
         )
         raw = response.text or "{}"
         result: dict[str, Any] = json.loads(raw)
+    except json.JSONDecodeError:
+        logger.exception("LLM returned invalid JSON; falling back to heuristic pipeline: job_id=%s", payload.get("job_id"))
+        return _skip_llm(payload, "invalid_json_response")
     except Exception:
-        logger.exception("LLM analysis call failed; falling back to heuristic pipeline")
-        return payload
+        logger.exception("LLM analysis call failed; falling back to heuristic pipeline: job_id=%s", payload.get("job_id"))
+        return _skip_llm(payload, "api_error")
 
     if not isinstance(result, dict):
-        logger.error("LLM returned a non-dict response; skipping LLM analysis")
-        return payload
+        logger.error("LLM returned a non-dict response; skipping LLM analysis: job_id=%s", payload.get("job_id"))
+        return _skip_llm(payload, "non_dict_response")
 
     llm_matched_raw = [s for s in result.get("matched_skills", []) if isinstance(s, str)]
     llm_section_three_raw = [s for s in result.get("strengths_for_section_03", []) if isinstance(s, str)]
@@ -716,12 +725,16 @@ def analyze_with_llm(payload: dict[str, Any]) -> dict[str, Any]:
     _calibrate_role_positioning(result, resume_text, llm_resume_skills)
 
     logger.info(
-        "Gemini analysis complete: job_id=%s matched=%d missing=%d resume_skills=%d posting_requirements=%d",
+        "Gemini analysis complete: job_id=%s matched=%d missing=%d resume_skills=%d posting_requirements=%d "
+        "has_overview=%s fit_assessment=%s section_three=%d",
         payload.get("job_id"),
         len(llm_matched),
         len(llm_missing),
         len(llm_resume_skills),
         len(llm_posting_reqs),
+        bool(result.get("overview")),
+        result.get("fit_assessment"),
+        len(llm_section_three),
     )
 
     updated_payload = dict(payload)

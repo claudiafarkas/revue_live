@@ -92,6 +92,7 @@ export function ProcessingPage() {
           stage: snapshot.stage,
           reportAvailable: snapshot.report_available,
           nextPollSeconds: snapshot.poll_after_seconds,
+          geminiStage: snapshot.stage === 'analyzing_with_llm',
         });
 
         if (snapshot.report_available) {

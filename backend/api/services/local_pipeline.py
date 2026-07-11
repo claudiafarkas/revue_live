@@ -143,11 +143,13 @@ def _run_legacy_pipeline_chain(job_id: str, postings: list[str], resume_text: st
         summary = {}
         report_json["summary"] = summary
     summary["llm_enhanced"] = bool(payload.get("llm_analysis"))
+    summary["llm_status"] = "enhanced" if payload.get("llm_analysis") else str(payload.get("llm_skip_reason", "unknown"))
 
     logger.info(
-        "Local pipeline chain finished: job_id=%s llm_enhanced=%s",
+        "Local pipeline chain finished: job_id=%s llm_enhanced=%s llm_status=%s",
         job_id,
         summary["llm_enhanced"],
+        summary["llm_status"],
     )
 
     return report_json

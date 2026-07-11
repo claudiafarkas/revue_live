@@ -398,6 +398,7 @@ export type ReportContent = {
       embedding_similarity?: number;
       fit_label?: string;
       llm_enhanced?: boolean;
+      llm_status?: string;
     };
     highlights?: {
       common_tools?: string[];
@@ -979,13 +980,26 @@ function buildSections(content: ReportContent | null): RenderSection[] {
   ];
 }
 
+function formatAnalysisMode(summary: ReportContent['report_json']['summary']) {
+  if (summary?.llm_enhanced) {
+    return 'Gemini-enhanced';
+  }
+
+  const status = summary?.llm_status;
+  if (status && status !== 'unknown') {
+    return `Local heuristic (${status.replaceAll('_', ' ')})`;
+  }
+
+  return 'Local heuristic';
+}
+
 function buildSummary(content: ReportContent | null): ReportSummary {
   const summary = content?.report_json.summary || {};
   return {
     matchScore: toPercent(summary.match_score),
     embeddingSimilarity: toPercent(summary.embedding_similarity),
     fitLabel: summary.fit_label ? summary.fit_label.toUpperCase() : 'N/A',
-    analysisMode: summary.llm_enhanced ? 'Gemini-enhanced' : 'Local heuristic',
+    analysisMode: formatAnalysisMode(summary),
   };
 }
 
@@ -1094,7 +1108,7 @@ export function buildPreviewHtml(content: ReportContent | null, resumePdfObjectU
   const matchScore = toPercent(summary.match_score);
   const fitLabel = summary.fit_label ? summary.fit_label.toUpperCase() : 'N/A';
   const embeddingSimilarity = toPercent(summary.embedding_similarity);
-  const analysisMode = summary.llm_enhanced ? 'Gemini-enhanced' : 'Local heuristic';
+  const analysisMode = formatAnalysisMode(summary);
 
   const metricsMarkup = `
     <div style="display:flex;gap:16px;margin:16px 0 0;">

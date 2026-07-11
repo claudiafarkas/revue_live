@@ -330,7 +330,7 @@ def _extract_rewrite_before_phrase(item: str) -> str | None:
 
 
 def _is_rewrite_grounded_in_resume(item: str, resume_text: str) -> bool:
-	"""Return True when rewrite 'current phrase' exists verbatim in normalized resume text."""
+	"""Return True when rewrite 'current phrase' is evidenced in the resume text."""
 	before_phrase = _extract_rewrite_before_phrase(item)
 	if before_phrase is None:
 		return True
@@ -340,7 +340,15 @@ def _is_rewrite_grounded_in_resume(item: str, resume_text: str) -> bool:
 	normalized_resume = _normalize_for_match(resume_text)
 	if not normalized_resume:
 		return False
-	return normalized_before in normalized_resume
+	if normalized_before in normalized_resume:
+		return True
+
+	# Allow near-matches when Gemini paraphrases slightly (common with PDF extraction).
+	tokens = [token for token in normalized_before.split() if len(token) >= 3]
+	if not tokens:
+		return False
+	matched_tokens = sum(1 for token in tokens if token in normalized_resume)
+	return matched_tokens / len(tokens) >= 0.6
 
 
 def _sanitize_llm_recommendations(recommendations: list[str], resume_text: str) -> list[str]:
@@ -491,11 +499,13 @@ def build_report_json(payload: dict[str, Any]) -> dict[str, Any]:
 	# Blend lexical embedding and explicit tool overlap so Fit Overview tracks actual requirement coverage.
 	embedding_similarity = round((average_similarity * 0.75) + (tool_overlap_score * 0.25), 3)
 
-	# Use GPT fit label when available; it has richer context than the score threshold.
-	if llm_available and llm_analysis.get("overview"):
-		fit_label = llm_analysis.get("fit_assessment") or (
-			"strong" if match_score >= 0.65 else "moderate" if match_score >= 0.4 else "emerging"
-		)
+	# Prefer Gemini fit_assessment when present; otherwise derive from score thresholds.
+	fit_assessment_raw = llm_analysis.get("fit_assessment") if llm_available else None
+	fit_assessment = fit_assessment_raw.strip().lower() if isinstance(fit_assessment_raw, str) else None
+	if llm_available and fit_assessment in {"strong", "moderate", "emerging"}:
+		fit_label = fit_assessment
+	elif llm_available and llm_analysis.get("overview"):
+		fit_label = "strong" if match_score >= 0.65 else "moderate" if match_score >= 0.4 else "emerging"
 	else:
 		fit_label = "strong" if match_score >= 0.65 else "moderate" if match_score >= 0.4 else "emerging"
 
@@ -507,10 +517,22 @@ def build_report_json(payload: dict[str, Any]) -> dict[str, Any]:
 	else:
 		recommendations = _build_recommendations(missing_keywords, resume_keywords)
 
-	# Top up recommendations to ensure at least 5 practical edits, and at least one rewrite example.
+	# Top up only when LLM output is sparse — avoid drowning Gemini rewrites in heuristic templates.
 	fallback_recs = _build_recommendations(missing_keywords, resume_keywords)
-	if not any(_looks_like_rewrite_recommendation(item) for item in recommendations):
-		recommendations = [*fallback_recs, *recommendations]
+	if len(recommendations) < 3:
+		for candidate in fallback_recs:
+			if len(recommendations) >= 5:
+				break
+			if candidate not in recommendations:
+				recommendations.append(candidate)
+	elif not any(_looks_like_rewrite_recommendation(item) for item in recommendations):
+		for candidate in fallback_recs:
+			if not _looks_like_rewrite_recommendation(candidate):
+				continue
+			if candidate not in recommendations:
+				recommendations.append(candidate)
+			if sum(1 for item in recommendations if _looks_like_rewrite_recommendation(item)) >= 2:
+				break
 
 	for candidate in fallback_recs:
 		if len(recommendations) >= 5:

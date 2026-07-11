@@ -90,6 +90,7 @@ export const workflowLog = {
       jobId,
       analysisMode: summary.llm_enhanced ? 'Gemini-enhanced' : 'Local heuristic',
       llmEnhanced: Boolean(summary.llm_enhanced),
+      llmStatus: summary.llm_status ?? null,
       fitLabel: summary.fit_label ?? null,
       matchScore: summary.match_score ?? null,
       embeddingSimilarity: summary.embedding_similarity ?? null,
@@ -109,6 +110,9 @@ export const workflowLog = {
       missingKeywordsCount: Array.isArray(highlights.missing_keywords) ? highlights.missing_keywords.length : 0,
       recommendationsCount: recommendations.length,
       heuristicFallbackRisk: !summary.llm_enhanced || !narrative ? 'high' : 'low',
+      renderLogHint: summary.llm_enhanced
+        ? null
+        : 'If llmStatus is set, search Render logs for that reason during analyzing_with_llm stage',
     });
   },
 };
