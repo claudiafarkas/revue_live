@@ -91,6 +91,7 @@ export const workflowLog = {
       analysisMode: summary.llm_enhanced ? 'Gemini-enhanced' : 'Local heuristic',
       llmEnhanced: Boolean(summary.llm_enhanced),
       llmStatus: summary.llm_status ?? null,
+      llmModel: summary.llm_model ?? null,
       fitLabel: summary.fit_label ?? null,
       matchScore: summary.match_score ?? null,
       embeddingSimilarity: summary.embedding_similarity ?? null,

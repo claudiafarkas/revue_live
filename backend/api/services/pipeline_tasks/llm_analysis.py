@@ -650,10 +650,48 @@ def _api_error_reason(exc: Exception) -> str:
     return "api_error"
 
 
-def _gemini_model_name() -> str:
-    """Resolve Gemini model from env; default to a current Flash tier model."""
-    configured = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
-    return configured or "gemini-2.5-flash"
+_DEFAULT_GEMINI_MODEL_CANDIDATES: tuple[str, ...] = (
+    "gemini-2.5-flash-lite",
+    "gemini-2.5-flash",
+    "gemini-3.1-flash-lite",
+    "gemini-3.5-flash",
+)
+
+
+def _gemini_model_candidates() -> list[str]:
+    """Build an ordered list of Gemini models to try for this deployment."""
+    configured = os.getenv("GEMINI_MODEL", "").strip()
+    candidates: list[str] = []
+    if configured:
+        candidates.append(configured)
+    for model_name in _DEFAULT_GEMINI_MODEL_CANDIDATES:
+        if model_name not in candidates:
+            candidates.append(model_name)
+    return candidates
+
+
+def _generate_gemini_json(
+    client: Any,
+    *,
+    model_name: str,
+    full_prompt: str,
+    genai_types: Any,
+) -> dict[str, Any]:
+    """Call Gemini and parse a JSON object response."""
+    response = client.models.generate_content(
+        model=model_name,
+        contents=full_prompt,
+        config=genai_types.GenerateContentConfig(
+            response_mime_type="application/json",
+            temperature=0.15,
+            max_output_tokens=4096,
+        ),
+    )
+    raw = response.text or "{}"
+    result: dict[str, Any] = json.loads(raw)
+    if not isinstance(result, dict):
+        raise ValueError("LLM returned a non-dict JSON response")
+    return result
 
 
 def _skip_llm(payload: dict[str, Any], reason: str) -> dict[str, Any]:
@@ -694,38 +732,61 @@ def analyze_with_llm(payload: dict[str, Any]) -> dict[str, Any]:
         return _skip_llm(payload, "no_postings")
 
     client = genai.Client(api_key=api_key)
-    model_name = _gemini_model_name()
     full_prompt = _SYSTEM_PROMPT + "\n\n" + _build_prompt(resume_text, postings)
-    logger.info("Starting Gemini analysis: job_id=%s model=%s", payload.get("job_id"), model_name)
+    model_candidates = _gemini_model_candidates()
+    logger.info(
+        "Starting Gemini analysis: job_id=%s model_candidates=%s",
+        payload.get("job_id"),
+        model_candidates,
+    )
 
-    try:
-        response = client.models.generate_content(
-            model=model_name,
-            contents=full_prompt,
-            config=genai_types.GenerateContentConfig(
-                response_mime_type="application/json",
-                temperature=0.15,
-                max_output_tokens=4096,
-            ),
-        )
-        raw = response.text or "{}"
-        result: dict[str, Any] = json.loads(raw)
-    except json.JSONDecodeError:
-        logger.exception("LLM returned invalid JSON; falling back to heuristic pipeline: job_id=%s", payload.get("job_id"))
-        return _skip_llm(payload, "invalid_json_response")
-    except Exception as exc:
-        reason = _api_error_reason(exc)
-        logger.exception(
-            "LLM analysis call failed; falling back to heuristic pipeline: job_id=%s model=%s reason=%s",
+    result: dict[str, Any] | None = None
+    model_used: str | None = None
+    last_reason = "api_error_404_model_not_found"
+
+    for model_name in model_candidates:
+        try:
+            result = _generate_gemini_json(
+                client,
+                model_name=model_name,
+                full_prompt=full_prompt,
+                genai_types=genai_types,
+            )
+            model_used = model_name
+            logger.info("Gemini analysis succeeded: job_id=%s model=%s", payload.get("job_id"), model_name)
+            break
+        except json.JSONDecodeError:
+            logger.exception(
+                "LLM returned invalid JSON; falling back to heuristic pipeline: job_id=%s model=%s",
+                payload.get("job_id"),
+                model_name,
+            )
+            return _skip_llm(payload, "invalid_json_response")
+        except Exception as exc:
+            last_reason = _api_error_reason(exc)
+            if last_reason == "api_error_404_model_not_found":
+                logger.warning(
+                    "Gemini model unavailable; trying next candidate: job_id=%s model=%s",
+                    payload.get("job_id"),
+                    model_name,
+                )
+                continue
+            logger.exception(
+                "LLM analysis call failed; falling back to heuristic pipeline: job_id=%s model=%s reason=%s",
+                payload.get("job_id"),
+                model_name,
+                last_reason,
+            )
+            return _skip_llm(payload, last_reason)
+
+    if result is None or model_used is None:
+        logger.error(
+            "All Gemini model candidates unavailable: job_id=%s candidates=%s last_reason=%s",
             payload.get("job_id"),
-            model_name,
-            reason,
+            model_candidates,
+            last_reason,
         )
-        return _skip_llm(payload, reason)
-
-    if not isinstance(result, dict):
-        logger.error("LLM returned a non-dict response; skipping LLM analysis: job_id=%s", payload.get("job_id"))
-        return _skip_llm(payload, "non_dict_response")
+        return _skip_llm(payload, last_reason)
 
     llm_matched_raw = [s for s in result.get("matched_skills", []) if isinstance(s, str)]
     llm_section_three_raw = [s for s in result.get("strengths_for_section_03", []) if isinstance(s, str)]
@@ -773,6 +834,7 @@ def analyze_with_llm(payload: dict[str, Any]) -> dict[str, Any]:
 
     updated_payload = dict(payload)
     updated_payload["llm_analysis"] = result
+    updated_payload["llm_model_used"] = model_used
 
     # Patch the comparison dict with LLM-quality skill lists and recalculate score.
     comparison = dict(payload.get("comparison", {}))
