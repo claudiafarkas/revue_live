@@ -132,6 +132,7 @@ Hosted deployments use **local pipeline mode** (no Airflow). See `.env.example` 
 - `APP_ENV=production`
 - `PIPELINE_MODE=local` (or omit — this is the default)
 - `GEMINI_API_KEY` — enables Gemini-enhanced narrative sections; without it reports use heuristics only
+- `GEMINI_MODEL` — default `gemini-2.5-flash` (do not use deprecated `gemini-2.0-flash`)
 - `CORS_ALLOW_ORIGINS` → your Vercel URL, e.g. `https://your-app.vercel.app`
 - `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` → Supabase Postgres connection
 - `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`

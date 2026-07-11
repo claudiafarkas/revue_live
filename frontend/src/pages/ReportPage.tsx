@@ -981,16 +981,7 @@ function buildSections(content: ReportContent | null): RenderSection[] {
 }
 
 function formatAnalysisMode(summary: ReportContent['report_json']['summary']) {
-  if (summary?.llm_enhanced) {
-    return 'Gemini-enhanced';
-  }
-
-  const status = summary?.llm_status;
-  if (status && status !== 'unknown') {
-    return `Local heuristic (${status.replaceAll('_', ' ')})`;
-  }
-
-  return 'Local heuristic';
+  return summary?.llm_enhanced ? 'Gemini-enhanced' : 'Local heuristic';
 }
 
 function buildSummary(content: ReportContent | null): ReportSummary {

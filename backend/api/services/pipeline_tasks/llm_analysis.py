@@ -1,6 +1,6 @@
 """LLM-powered skill extraction and narrative report generation using Gemini.
 
-Replaces the heuristic token-frequency comparison with a gemini-2.0-flash call that:
+Replaces the heuristic token-frequency comparison with a Gemini Flash call that:
   1. Extracts real skills / tools / requirements from both resume and postings.
   2. Matches them semantically (handles synonyms and close equivalents).
   3. Produces analyst-grade narrative paragraphs and specific recommendations.
@@ -630,6 +630,32 @@ def _calibrate_role_positioning(result: dict[str, Any], resume_text: str, resume
         role_positioning["better_fit_roles"] = adjacent_roles
 
 
+def _api_error_reason(exc: Exception) -> str:
+    """Map Gemini SDK failures to internal skip-reason codes for logs and diagnostics."""
+    code = getattr(exc, "code", None)
+    if code == 429:
+        return "api_error_429_quota"
+    if code == 401:
+        return "api_error_401_unauthorized"
+    if code == 403:
+        return "api_error_403_forbidden"
+    if code == 404:
+        return "api_error_404_model_not_found"
+    if code == 400:
+        return "api_error_400_bad_request"
+    if code in {500, 502, 503, 504}:
+        return f"api_error_{code}_unavailable"
+    if code is not None:
+        return f"api_error_{code}"
+    return "api_error"
+
+
+def _gemini_model_name() -> str:
+    """Resolve Gemini model from env; default to a current Flash tier model."""
+    configured = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
+    return configured or "gemini-2.5-flash"
+
+
 def _skip_llm(payload: dict[str, Any], reason: str) -> dict[str, Any]:
     """Return payload unchanged but record why Gemini was not applied."""
     updated = dict(payload)
@@ -668,11 +694,13 @@ def analyze_with_llm(payload: dict[str, Any]) -> dict[str, Any]:
         return _skip_llm(payload, "no_postings")
 
     client = genai.Client(api_key=api_key)
+    model_name = _gemini_model_name()
     full_prompt = _SYSTEM_PROMPT + "\n\n" + _build_prompt(resume_text, postings)
+    logger.info("Starting Gemini analysis: job_id=%s model=%s", payload.get("job_id"), model_name)
 
     try:
         response = client.models.generate_content(
-            model="gemini-2.0-flash",
+            model=model_name,
             contents=full_prompt,
             config=genai_types.GenerateContentConfig(
                 response_mime_type="application/json",
@@ -685,9 +713,15 @@ def analyze_with_llm(payload: dict[str, Any]) -> dict[str, Any]:
     except json.JSONDecodeError:
         logger.exception("LLM returned invalid JSON; falling back to heuristic pipeline: job_id=%s", payload.get("job_id"))
         return _skip_llm(payload, "invalid_json_response")
-    except Exception:
-        logger.exception("LLM analysis call failed; falling back to heuristic pipeline: job_id=%s", payload.get("job_id"))
-        return _skip_llm(payload, "api_error")
+    except Exception as exc:
+        reason = _api_error_reason(exc)
+        logger.exception(
+            "LLM analysis call failed; falling back to heuristic pipeline: job_id=%s model=%s reason=%s",
+            payload.get("job_id"),
+            model_name,
+            reason,
+        )
+        return _skip_llm(payload, reason)
 
     if not isinstance(result, dict):
         logger.error("LLM returned a non-dict response; skipping LLM analysis: job_id=%s", payload.get("job_id"))
