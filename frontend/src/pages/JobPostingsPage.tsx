@@ -4,6 +4,7 @@ import { useRouter } from 'next/router';
 import { StepShell } from '../components/StepShell';
 import { useRevue } from '../context/RevueContext';
 import { authenticatedApiFetch, readJsonResponse } from '../utils/api';
+import { workflowLog } from '../utils/workflowLogger';
 
 function getValidationMessage(value: string) {
   if (!value.trim()) {
@@ -46,6 +47,8 @@ export function JobPostingsPage() {
 
     try {
       const cleanedPostings = postings.map((posting) => posting.trim()).filter((posting) => posting.length > 0);
+      workflowLog.info('postings', 'Submitting job postings', { postingCount: cleanedPostings.length });
+
       const response = await authenticatedApiFetch('/job-postings', {
         method: 'POST',
         headers: {
@@ -63,9 +66,11 @@ export function JobPostingsPage() {
       // A new job id means a new workflow run; do not carry the previous resume file.
       setResumeFile(null);
       setJobId(body.job_id);
+      workflowLog.info('postings', 'Job postings saved', { jobId: body.job_id });
       await router.push(`/resume?job_id=${encodeURIComponent(body.job_id)}`);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unable to save job postings.';
+      workflowLog.error('postings', 'Failed to save job postings', { error: message });
       setSubmitError(message);
     } finally {
       setIsSubmitting(false);

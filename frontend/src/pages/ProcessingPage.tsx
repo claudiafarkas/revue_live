@@ -5,6 +5,7 @@ import { StepShell } from '../components/StepShell';
 import { useRevue } from '../context/RevueContext';
 import { authenticatedApiFetch, readJsonResponse } from '../utils/api';
 import { formatPipelineStage, formatPipelineStatus } from '../utils/status';
+import { workflowLog } from '../utils/workflowLogger';
 
 type ReportStatus = {
   job_id: string;
@@ -59,10 +60,14 @@ export function ProcessingPage() {
       return;
     }
 
+    workflowLog.info('processing', 'Started polling pipeline status', { jobId: activeJobId });
+
     let cancelled = false;
     let timeoutId: number | undefined;
+    let pollCount = 0;
 
     async function pollStatus() {
+      pollCount += 1;
       try {
         const response = await authenticatedApiFetch(`/report/${encodeURIComponent(activeJobId)}`);
         const body = (await readJsonResponse(response)) as ReportStatus | { detail?: string } | null;
@@ -80,12 +85,23 @@ export function ProcessingPage() {
         setStatusSnapshot(snapshot);
         setError('');
 
+        workflowLog.info('processing', 'Pipeline status update', {
+          jobId: activeJobId,
+          pollCount,
+          status: snapshot.status,
+          stage: snapshot.stage,
+          reportAvailable: snapshot.report_available,
+          nextPollSeconds: snapshot.poll_after_seconds,
+        });
+
         if (snapshot.report_available || snapshot.status === 'completed') {
+          workflowLog.info('processing', 'Report ready; redirecting to report page', { jobId: activeJobId });
           await router.push(`/report?job_id=${encodeURIComponent(activeJobId)}`);
           return;
         }
 
         if (snapshot.status === 'failed') {
+          workflowLog.error('processing', 'Pipeline failed', { jobId: activeJobId, stage: snapshot.stage });
           setError('Pipeline failed while processing this job. Please retry from resume upload.');
           return;
         }
@@ -98,6 +114,7 @@ export function ProcessingPage() {
         }
 
         const message = pollError instanceof Error ? pollError.message : 'Unable to read report status.';
+        workflowLog.warn('processing', 'Status poll error; will retry', { jobId: activeJobId, pollCount, error: message });
         setError(message);
         timeoutId = window.setTimeout(pollStatus, 5000);
       }

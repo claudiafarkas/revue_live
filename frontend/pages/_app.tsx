@@ -1,10 +1,16 @@
 import type { AppProps } from 'next/app';
+import { useEffect } from 'react';
 import { RevueProvider } from '../src/context/RevueContext';
 import { AuthProvider } from '../src/context/AuthContext';
 import { SiteFrame } from '../src/components/SiteFrame';
+import { workflowLog } from '../src/utils/workflowLogger';
 import '../src/styles/global.css';
 
 export default function RevueApp({ Component, pageProps }: AppProps) {
+  useEffect(() => {
+    workflowLog.startupConfig();
+  }, []);
+
   return (
     <AuthProvider>
       <RevueProvider>

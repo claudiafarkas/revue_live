@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { workflowLog } from '../utils/workflowLogger';
 
 export function LoginPage() {
   const router = useRouter();
@@ -28,10 +29,12 @@ export function LoginPage() {
     setIsSubmitting(true);
 
     try {
+      workflowLog.info('auth', 'Login attempt', { email: email.trim() });
       await signInWithEmail(email.trim(), password);
       await router.replace(nextPath);
     } catch (signInError) {
       const message = signInError instanceof Error ? signInError.message : 'Unable to sign in right now.';
+      workflowLog.error('auth', 'Login failed', { email: email.trim(), error: message });
       setError(message);
     } finally {
       setIsSubmitting(false);

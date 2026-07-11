@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { workflowLog } from '../utils/workflowLogger';
 
 export function SignupPage() {
   const router = useRouter();
@@ -44,10 +45,12 @@ export function SignupPage() {
     setIsSubmitting(true);
 
     try {
+      workflowLog.info('auth', 'Signup attempt', { email: email.trim() });
       await signUpWithEmail(email.trim(), password);
       await router.replace(nextPath);
     } catch (signUpError) {
       const message = signUpError instanceof Error ? signUpError.message : 'Unable to create your account right now.';
+      workflowLog.error('auth', 'Signup failed', { email: email.trim(), error: message });
       setError(message);
     } finally {
       setIsSubmitting(false);

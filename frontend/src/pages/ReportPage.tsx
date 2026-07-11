@@ -5,6 +5,7 @@ import { StepShell } from '../components/StepShell';
 import { useRevue } from '../context/RevueContext';
 import { authenticatedApiFetch, readJsonResponse } from '../utils/api';
 import { formatPipelineStatus } from '../utils/status';
+import { workflowLog } from '../utils/workflowLogger';
 
 const REPORT_STOPWORDS = new Set([
   'a',
@@ -1195,11 +1196,17 @@ export function ReportPage() {
 
     async function loadReport() {
       setIsLoading(true);
+      workflowLog.info('report', 'Loading report content', { jobId: activeJobId });
       try {
         const response = await authenticatedApiFetch(`/report/${encodeURIComponent(activeJobId)}/content`);
         const body = (await readJsonResponse(response)) as ReportContent | { detail?: string } | null;
         if (!response.ok) {
           const detail = body && 'detail' in body && typeof body.detail === 'string' ? body.detail : 'Unable to load generated report.';
+          workflowLog.error('report', 'Failed to load report content', {
+            jobId: activeJobId,
+            status: response.status,
+            detail,
+          });
           throw new Error(detail);
         }
 
@@ -1207,14 +1214,19 @@ export function ReportPage() {
           return;
         }
 
-        setReportContent(body as ReportContent);
+        const content = body as ReportContent;
+        setReportContent(content);
         setError('');
+        workflowLog.reportDiagnostics(activeJobId, content.report_json as Record<string, unknown> | undefined);
       } catch (loadError) {
         if (cancelled) {
           return;
         }
 
         const message = loadError instanceof Error ? loadError.message : 'Unable to load generated report.';
+        if (!message.includes('Unable to load generated report.')) {
+          workflowLog.error('report', 'Report load error', { jobId: activeJobId, error: message });
+        }
         setError(message);
       } finally {
         if (!cancelled) {

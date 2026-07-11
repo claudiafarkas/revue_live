@@ -5,6 +5,7 @@ import { StepShell } from '../components/StepShell';
 import { useAuth } from '../context/AuthContext';
 import { useRevue } from '../context/RevueContext';
 import { authenticatedApiFetch, readJsonResponse } from '../utils/api';
+import { workflowLog } from '../utils/workflowLogger';
 
 function formatFileSize(size: number) {
   if (size < 1024 * 1024) {
@@ -80,6 +81,12 @@ export function ResumeUploadPage() {
     setIsSubmitting(true);
 
     try {
+      workflowLog.info('resume', 'Uploading resume PDF', {
+        jobId: activeJobId,
+        filename: resumeFile.name,
+        sizeBytes: resumeFile.size,
+      });
+
       const formData = new FormData();
       formData.append('job_id', activeJobId);
       formData.append('filename', resumeFile.name);
@@ -98,9 +105,11 @@ export function ResumeUploadPage() {
       }
 
       setJobId(body.job_id);
+      workflowLog.info('resume', 'Resume uploaded; pipeline should start on backend', { jobId: body.job_id });
       await router.push(`/processing?job_id=${encodeURIComponent(body.job_id)}`);
     } catch (submitError) {
       const message = submitError instanceof Error ? submitError.message : 'Unable to upload resume.';
+      workflowLog.error('resume', 'Resume upload failed', { jobId: activeJobId, error: message });
       setError(message);
     } finally {
       setIsSubmitting(false);

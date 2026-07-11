@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { getStoredToken, getStoredUser, setAuth, clearAuth, type AuthUser } from '../lib/auth';
 import { getSupabaseClient } from '../lib/supabase';
+import { workflowLog } from '../utils/workflowLogger';
 
 type AuthContextValue = {
   user: AuthUser | null;
@@ -53,9 +54,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
         };
         setAuth(sessionToken, authUser);
         setUser(authUser);
+        workflowLog.info('auth', 'Session restored on load', { userId: authUser.user_id, email: authUser.email });
       } else if (!storedToken || !storedUser) {
         clearAuth();
         setUser(null);
+        workflowLog.info('auth', 'No active session on load');
       }
 
       setLoading(false);
@@ -63,7 +66,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       const sessionUser = session?.user;
       const sessionToken = session?.access_token;
 
@@ -74,9 +77,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
         };
         setAuth(sessionToken, authUser);
         setUser(authUser);
+        workflowLog.info('auth', 'Auth state changed', { event, userId: authUser.user_id });
       } else {
         clearAuth();
         setUser(null);
+        workflowLog.info('auth', 'Auth state cleared', { event });
       }
     });
 
@@ -109,6 +114,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     };
     setAuth(session.access_token, authUser);
     setUser(authUser);
+    workflowLog.info('auth', 'Signup complete', { userId: authUser.user_id, email: authUser.email });
   }, []);
 
   const signInWithEmail = useCallback(async (email: string, password: string) => {
@@ -134,6 +140,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     };
     setAuth(session.access_token, authUser);
     setUser(authUser);
+    workflowLog.info('auth', 'Login complete', { userId: authUser.user_id, email: authUser.email });
   }, []);
 
   const signOutUser = useCallback(async () => {
@@ -141,6 +148,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     await supabase.auth.signOut();
     clearAuth();
     setUser(null);
+    workflowLog.info('auth', 'Signed out');
   }, []);
 
   const getIdToken = useCallback(async () => {
