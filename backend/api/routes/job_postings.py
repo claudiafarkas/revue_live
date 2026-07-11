@@ -6,7 +6,9 @@ import psycopg
 from fastapi import APIRouter, Depends, HTTPException, status
 from api.schemas.job_postings import JobPostingsSubmissionRequest, JobPostingsSubmissionResponse
 from api.services.auth import AuthenticatedUser, get_current_user
+from api.services.credits import WorkflowEligibilityError, check_workflow_eligibility
 from api.services.database import save_job_postings
+from api.services.tiers import normalize_report_tier
 
 router = APIRouter(prefix="/job-postings", tags=["job-postings"])
 logger = logging.getLogger(__name__)
@@ -18,11 +20,30 @@ def create_job_postings(
 	current_user: AuthenticatedUser = Depends(get_current_user),
 ) -> JobPostingsSubmissionResponse:
 	"""Accept job postings and persist them with a tracking identifier."""
-	job_id = f"revue-{uuid4().hex[:12]}"			# Generate a short unique job ID with a prefix for easier identification in the database
-	logger.info("Received job postings submission: job_id=%s posting_count=%d uid=%s", job_id, len(payload.postings), current_user.uid)
+	try:
+		workflow_tier = normalize_report_tier(payload.workflow_tier)
+		check_workflow_eligibility(current_user.uid, workflow_tier)
+	except WorkflowEligibilityError as exc:
+		raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+	except ValueError as exc:
+		raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+	job_id = f"revue-{uuid4().hex[:12]}"
+	logger.info(
+		"Received job postings submission: job_id=%s posting_count=%d uid=%s workflow_tier=%s",
+		job_id,
+		len(payload.postings),
+		current_user.uid,
+		workflow_tier,
+	)
 
 	try:
-		save_job_postings(job_id=job_id, user_uid=current_user.uid, postings=payload.postings)
+		save_job_postings(
+			job_id=job_id,
+			user_uid=current_user.uid,
+			postings=payload.postings,
+			workflow_tier=workflow_tier,
+		)
 	except psycopg.Error as exc:
 		logger.exception("Database error while storing job postings: job_id=%s", job_id)
 		raise HTTPException(
@@ -36,11 +57,12 @@ def create_job_postings(
 			detail=f"Unable to store job postings in PostgreSQL ({exc.__class__.__name__}).",
 		) from exc
 
-	logger.info("Stored job postings successfully: job_id=%s", job_id)
+	logger.info("Stored job postings successfully: job_id=%s workflow_tier=%s", job_id, workflow_tier)
 
 	return JobPostingsSubmissionResponse(
 		job_id=job_id,
 		posting_count=len(payload.postings),
+		workflow_tier=workflow_tier,
 		status="awaiting_resume",
 		detail="Job postings accepted and stored.",
 	)

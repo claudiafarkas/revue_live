@@ -56,6 +56,8 @@ class WorkflowHistoryItem(BaseModel):
     workflow_date: str | None = None
     resume_name: str | None = None
     job_family_name: str | None = None
+    report_tier: str = "trial"
+    expires_at: str | None = None
     fit_overview: FitOverview
     report_preview: ReportPreview
 

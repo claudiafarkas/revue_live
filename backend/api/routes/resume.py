@@ -6,6 +6,7 @@ import os
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile, status
 from api.schemas.resume import ResumeUploadResponse
 from api.services.auth import AuthenticatedUser, get_current_user
+from api.services.credits import CreditConsumptionError, consume_workflow_credits
 from api.services.database import save_resume
 from api.services.airflow_trigger import trigger_airflow_dag
 from api.services.local_pipeline import run_local_pipeline
@@ -81,6 +82,13 @@ async def upload_resume(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Unknown job_id '{job_id}' for current user. Submit job postings first.",
         )
+
+    try:
+        report_tier = consume_workflow_credits(current_user.uid, job_id)
+        logger.info("Workflow credits consumed: job_id=%s uid=%s report_tier=%s", job_id, current_user.uid, report_tier)
+    except CreditConsumptionError as exc:
+        logger.warning("Credit consumption failed: job_id=%s uid=%s reason=%s", job_id, current_user.uid, exc)
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 
     pipeline_mode = os.getenv("PIPELINE_MODE", "local").strip().lower()
     if pipeline_mode == "airflow":

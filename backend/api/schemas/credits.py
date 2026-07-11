@@ -1,0 +1,64 @@
+"""Schemas for credits, workflow start, and feature access."""
+
+from pydantic import BaseModel, Field
+
+from api.services.tiers import ReportTier
+
+
+class UserCreditsResponse(BaseModel):
+    """Current credits balance for the authenticated user."""
+
+    free_reports_remaining: int
+    credit_balance: int
+    trial_reports_included: int = 3
+    trial_reports_used: int
+
+
+class CreditBundleResponse(BaseModel):
+    """Purchasable credit bundle metadata."""
+
+    bundle_id: str
+    name: str
+    credits: int
+    bonus_credits: int
+    total_credits: int
+    price_cents: int
+    description: str
+
+
+class WorkflowStartRequest(BaseModel):
+    """Choose a report tier before entering the postings workflow."""
+
+    workflow_tier: ReportTier = "trial"
+
+
+class WorkflowStartResponse(BaseModel):
+    """Validated workflow tier and posting limits."""
+
+    workflow_tier: ReportTier
+    credit_cost: int
+    posting_min: int
+    posting_max: int
+    free_reports_remaining: int
+    credit_balance: int
+    trial_reports_included: int
+    detail: str = "Workflow tier validated. Continue to job postings."
+
+
+class ReportAccessResponse(BaseModel):
+    """Feature unlock map for a generated report."""
+
+    job_id: str
+    report_tier: ReportTier
+    status: str
+    expires_at: str | None = None
+    expired: bool = False
+    overview: str = "full"
+    pdf_download: bool = False
+    share_link: bool = True
+    target_role_tab: str = "teaser"
+    rewrite_tab: str = "teaser"
+    interview_tab: str = "teaser"
+    version_compare: str = "none"
+    storage_days: int | None = None
+    posting_max: int = Field(..., ge=1)

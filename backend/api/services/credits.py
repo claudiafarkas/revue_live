@@ -1,0 +1,302 @@
+"""User credits, workflow eligibility, and tier consumption helpers."""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+import psycopg
+
+from api.services.database import connection_string
+from api.services.tiers import (
+    TRIAL_REPORTS_INCLUDED,
+    ReportTier,
+    TIER_CREDIT_COST,
+    build_access_map,
+    get_posting_limits,
+    normalize_report_tier,
+    validate_posting_count,
+)
+
+logger = logging.getLogger(__name__)
+
+
+class WorkflowEligibilityError(Exception):
+    """Raised when a user cannot start a workflow at the requested tier."""
+
+    def __init__(self, message: str, *, status_code: int = 402) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
+
+class CreditConsumptionError(Exception):
+    """Raised when credits cannot be consumed for a workflow."""
+
+    def __init__(self, message: str, *, status_code: int = 402) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
+
+@dataclass(frozen=True)
+class UserCreditsSnapshot:
+    """Current credits state for a user."""
+
+    user_uid: str
+    free_reports_remaining: int
+    credit_balance: int
+    trial_reports_included: int = TRIAL_REPORTS_INCLUDED
+
+
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def compute_expires_at(report_tier: ReportTier, *, generated_at: datetime | None = None) -> datetime | None:
+    """Return report expiry timestamp for a tier."""
+    if report_tier in {"trial", "premium"}:
+        return None
+    anchor = generated_at or _utc_now()
+    return anchor + timedelta(days=30)
+
+
+def ensure_user_credits_row(user_uid: str) -> UserCreditsSnapshot:
+    """Create a user_credits row when missing and return the current snapshot."""
+    with psycopg.connect(connection_string()) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO user_credits (user_uid)
+                VALUES (%s)
+                ON CONFLICT (user_uid) DO NOTHING;
+                """,
+                (user_uid,),
+            )
+            cur.execute(
+                """
+                SELECT free_reports_remaining, credit_balance
+                FROM user_credits
+                WHERE user_uid = %s;
+                """,
+                (user_uid,),
+            )
+            row = cur.fetchone()
+
+    if row is None:
+        raise RuntimeError(f"Unable to initialize credits row for user_uid={user_uid}")
+
+    return UserCreditsSnapshot(
+        user_uid=user_uid,
+        free_reports_remaining=int(row[0]),
+        credit_balance=int(row[1]),
+    )
+
+
+def get_user_credits_snapshot(user_uid: str) -> UserCreditsSnapshot:
+    """Return credits snapshot, creating the default row when needed."""
+    return ensure_user_credits_row(user_uid)
+
+
+def check_workflow_eligibility(user_uid: str, workflow_tier: ReportTier) -> UserCreditsSnapshot:
+    """Validate that a user can start a workflow at the requested tier."""
+    snapshot = ensure_user_credits_row(user_uid)
+    required_credits = TIER_CREDIT_COST[workflow_tier]
+
+    if workflow_tier == "trial":
+        if snapshot.free_reports_remaining <= 0:
+            raise WorkflowEligibilityError(
+                "You have used all free trial reports. Choose Basic, Mid, or Premium to continue.",
+            )
+        return snapshot
+
+    if snapshot.credit_balance < required_credits:
+        raise WorkflowEligibilityError(
+            f"Insufficient credits for a {workflow_tier} report. "
+            f"Requires {required_credits} credit(s); you have {snapshot.credit_balance}.",
+        )
+
+    return snapshot
+
+
+def build_workflow_start_payload(user_uid: str, workflow_tier: ReportTier) -> dict[str, Any]:
+    """Return workflow start response fields after eligibility checks."""
+    snapshot = check_workflow_eligibility(user_uid, workflow_tier)
+    limits = get_posting_limits(workflow_tier)
+    return {
+        "workflow_tier": workflow_tier,
+        "credit_cost": TIER_CREDIT_COST[workflow_tier],
+        "posting_min": limits.min_count,
+        "posting_max": limits.max_count,
+        "free_reports_remaining": snapshot.free_reports_remaining,
+        "credit_balance": snapshot.credit_balance,
+        "trial_reports_included": snapshot.trial_reports_included,
+    }
+
+
+def consume_workflow_credits(user_uid: str, job_id: str) -> ReportTier:
+    """Consume credits for a workflow once, setting report tier and expiry metadata."""
+    with psycopg.connect(connection_string()) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT workflow_tier, credits_consumed
+                FROM job_batches
+                WHERE job_id = %s AND user_uid = %s;
+                """,
+                (job_id, user_uid),
+            )
+            batch_row = cur.fetchone()
+            if batch_row is None:
+                raise CreditConsumptionError("Unknown workflow for current user.", status_code=404)
+
+            workflow_tier = normalize_report_tier(batch_row[0])
+            credits_consumed = bool(batch_row[1])
+            if credits_consumed:
+                cur.execute(
+                    """
+                    SELECT report_tier
+                    FROM reports
+                    WHERE job_id = %s AND user_uid = %s;
+                    """,
+                    (job_id, user_uid),
+                )
+                report_row = cur.fetchone()
+                if report_row is None:
+                    raise CreditConsumptionError("Report tracking row missing for workflow.", status_code=500)
+                return normalize_report_tier(report_row[0])
+
+            cur.execute(
+                """
+                INSERT INTO user_credits (user_uid)
+                VALUES (%s)
+                ON CONFLICT (user_uid) DO NOTHING;
+                """,
+                (user_uid,),
+            )
+
+            if workflow_tier == "trial":
+                cur.execute(
+                    """
+                    UPDATE user_credits
+                    SET
+                        free_reports_remaining = free_reports_remaining - 1,
+                        updated_at = NOW()
+                    WHERE user_uid = %s
+                      AND free_reports_remaining > 0
+                    RETURNING free_reports_remaining;
+                    """,
+                    (user_uid,),
+                )
+                updated = cur.fetchone()
+                if updated is None:
+                    raise CreditConsumptionError(
+                        "No free trial reports remaining. Choose a paid report type to continue.",
+                    )
+                amount = -1
+                transaction_type = "spend"
+                description = f"Trial report consumed for {job_id}"
+            else:
+                required_credits = TIER_CREDIT_COST[workflow_tier]
+                cur.execute(
+                    """
+                    UPDATE user_credits
+                    SET
+                        credit_balance = credit_balance - %s,
+                        updated_at = NOW()
+                    WHERE user_uid = %s
+                      AND credit_balance >= %s
+                    RETURNING credit_balance;
+                    """,
+                    (required_credits, user_uid, required_credits),
+                )
+                updated = cur.fetchone()
+                if updated is None:
+                    raise CreditConsumptionError(
+                        f"Insufficient credits for a {workflow_tier} report.",
+                    )
+                amount = -required_credits
+                transaction_type = "spend"
+                description = f"{workflow_tier} report consumed for {job_id}"
+
+            cur.execute(
+                """
+                INSERT INTO credit_transactions (
+                    user_uid,
+                    amount,
+                    transaction_type,
+                    report_job_id,
+                    description
+                )
+                VALUES (%s, %s, %s, %s, %s);
+                """,
+                (user_uid, amount, transaction_type, job_id, description),
+            )
+
+            expires_at = compute_expires_at(workflow_tier)
+            cur.execute(
+                """
+                UPDATE job_batches
+                SET credits_consumed = TRUE
+                WHERE job_id = %s;
+                """,
+                (job_id,),
+            )
+            cur.execute(
+                """
+                UPDATE reports
+                SET
+                    report_tier = %s,
+                    expires_at = %s,
+                    updated_at = NOW()
+                WHERE job_id = %s AND user_uid = %s;
+                """,
+                (workflow_tier, expires_at, job_id, user_uid),
+            )
+
+    logger.info(
+        "Consumed workflow credits: job_id=%s user_uid=%s workflow_tier=%s",
+        job_id,
+        user_uid,
+        workflow_tier,
+    )
+    return workflow_tier
+
+
+def get_report_access(job_id: str, user_uid: str) -> dict[str, Any] | None:
+    """Return access map and expiry metadata for a report."""
+    with psycopg.connect(connection_string()) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT report_tier, expires_at, status
+                FROM reports
+                WHERE job_id = %s AND user_uid = %s;
+                """,
+                (job_id, user_uid),
+            )
+            row = cur.fetchone()
+
+    if row is None:
+        return None
+
+    report_tier = normalize_report_tier(row[0])
+    expires_at = row[1]
+    status = row[2]
+    expired = bool(expires_at and expires_at <= _utc_now())
+
+    access = build_access_map(report_tier)
+    access.update(
+        {
+            "job_id": job_id,
+            "status": status,
+            "expires_at": expires_at.isoformat() if expires_at else None,
+            "expired": expired,
+        }
+    )
+    return access
+
+
+def assert_posting_submission_allowed(workflow_tier: ReportTier, posting_count: int) -> None:
+    """Validate posting count for a workflow tier."""
+    validate_posting_count(workflow_tier, posting_count)

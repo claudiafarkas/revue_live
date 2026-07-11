@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import os
 import re
+from datetime import datetime, timezone
 from io import BytesIO
 from pathlib import Path
 from typing import Any
@@ -147,6 +148,7 @@ def _upsert_reports_tracking(
     user_uid: str,
     status_value: str,
     stage_value: str,
+    report_tier: str | None = None,
 ) -> None:
     """Best-effort reports upsert that adapts to available columns."""
     columns = _get_table_columns(cur, "reports")
@@ -173,6 +175,11 @@ def _upsert_reports_tracking(
         insert_values.append(stage_value)
         update_clauses.append("stage = EXCLUDED.stage")
 
+    if report_tier is not None and "report_tier" in columns:
+        insert_columns.append("report_tier")
+        insert_values.append(report_tier)
+        update_clauses.append("report_tier = EXCLUDED.report_tier")
+
     if "updated_at" in columns:
         update_clauses.append("updated_at = NOW()")
 
@@ -194,15 +201,39 @@ def _upsert_reports_tracking(
     )
 
 
-def save_job_postings(job_id: str, user_uid: str, postings: list[str]) -> None:
+def save_job_postings(
+    job_id: str,
+    user_uid: str,
+    postings: list[str],
+    *,
+    workflow_tier: str = "trial",
+) -> None:
     """Persist a batch of postings under a generated job identifier."""
-    logger.info("Saving job postings: job_id=%s user_uid=%s posting_count=%d", job_id, user_uid, len(postings))
+    logger.info(
+        "Saving job postings: job_id=%s user_uid=%s posting_count=%d workflow_tier=%s",
+        job_id,
+        user_uid,
+        len(postings),
+        workflow_tier,
+    )
     for attempt in (1, 2):
         try:
             with psycopg.connect(connection_string()) as conn:
                 with conn.cursor() as cur:
                     batch_columns = _get_table_columns(cur, "job_batches")
-                    if "user_uid" in batch_columns:
+                    if "user_uid" in batch_columns and "workflow_tier" in batch_columns:
+                        cur.execute(
+                            """
+                            INSERT INTO job_batches (job_id, user_uid, workflow_tier)
+                            VALUES (%s, %s, %s)
+                            ON CONFLICT (job_id)
+                            DO UPDATE SET
+                                user_uid = EXCLUDED.user_uid,
+                                workflow_tier = EXCLUDED.workflow_tier;
+                            """,
+                            (job_id, user_uid, workflow_tier),
+                        )
+                    elif "user_uid" in batch_columns:
                         cur.execute(
                             """
                             INSERT INTO job_batches (job_id, user_uid)
@@ -239,6 +270,7 @@ def save_job_postings(job_id: str, user_uid: str, postings: list[str]) -> None:
                         user_uid=user_uid,
                         status_value="awaiting_resume",
                         stage_value="postings_stored",
+                        report_tier=workflow_tier,
                     )
             break
         except psycopg.errors.UndefinedTable:
@@ -365,7 +397,7 @@ def get_report_content(job_id: str, user_uid: str) -> dict[str, Any] | None:
         with conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT status, stage, report_json
+                SELECT status, stage, report_json, report_tier, expires_at
                 FROM reports
                 WHERE job_id = %s AND user_uid = %s;
                 """,
@@ -408,6 +440,22 @@ def get_report_content(job_id: str, user_uid: str) -> dict[str, Any] | None:
         logger.info("No full report content found: job_id=%s", job_id)
         return None
 
+    expires_at = row[4]
+    if expires_at is not None and expires_at <= datetime.now(timezone.utc):
+        logger.info("Report content expired: job_id=%s expires_at=%s", job_id, expires_at)
+        return {
+            "status": row[0],
+            "stage": row[1],
+            "report_json": None,
+            "report_tier": row[3],
+            "expired": True,
+            "expires_at": expires_at,
+            "source_documents": {
+                "resume_text": resume_text,
+                "postings": postings,
+            },
+        }
+
     logger.info(
         "Loaded full report content: job_id=%s status=%s stage=%s has_report=%s",
         job_id,
@@ -419,6 +467,9 @@ def get_report_content(job_id: str, user_uid: str) -> dict[str, Any] | None:
         "status": row[0],
         "stage": row[1],
         "report_json": row[2],
+        "report_tier": row[3],
+        "expired": False,
+        "expires_at": expires_at,
         "source_documents": {
             "resume_text": resume_text,
             "postings": postings,
@@ -496,7 +547,9 @@ def list_workflow_history(user_uid: str, *, limit: int = 50) -> list[dict[str, A
                     r.job_id,
                     COALESCE(r.generated_at, r.updated_at, r.created_at) AS workflow_date,
                     rs.filename,
-                    r.report_json
+                    r.report_json,
+                    r.report_tier,
+                    r.expires_at
                 FROM reports r
                 LEFT JOIN resumes rs ON rs.job_id = r.job_id
                 WHERE r.user_uid = %s
@@ -524,6 +577,8 @@ def list_workflow_history(user_uid: str, *, limit: int = 50) -> list[dict[str, A
                 "workflow_date": row[1].isoformat() if row[1] else None,
                 "resume_name": row[2] if isinstance(row[2], str) else None,
                 "job_family_name": job_family_name,
+                "report_tier": row[4] if isinstance(row[4], str) else "trial",
+                "expires_at": row[5].isoformat() if row[5] else None,
                 "fit_overview": {
                     "match_score": summary.get("match_score") if isinstance(summary.get("match_score"), (int, float)) else None,
                     "fit_level": summary.get("fit_label") if isinstance(summary.get("fit_label"), str) else None,

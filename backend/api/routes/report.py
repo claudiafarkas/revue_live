@@ -5,8 +5,10 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 
+from api.schemas.credits import ReportAccessResponse
 from api.schemas.report import ReportContentResponse, ReportStatusResponse, WorkflowHistoryResponse
 from api.services.auth import AuthenticatedUser, get_current_user
+from api.services.credits import get_report_access
 from api.services.database import get_report_content, get_report_snapshot, get_resume_file, list_workflow_history
 
 router = APIRouter(prefix="/report", tags=["report"])
@@ -29,6 +31,31 @@ def get_workflow_history_route(
 		) from exc
 
 	return WorkflowHistoryResponse(items=items)
+
+
+@router.get("/{job_id}/access", response_model=ReportAccessResponse)
+def get_report_access_route(
+	job_id: str,
+	current_user: AuthenticatedUser = Depends(get_current_user),
+) -> ReportAccessResponse:
+	"""Return feature unlock map for a report based on its tier."""
+	logger.info("Report access requested: job_id=%s uid=%s", job_id, current_user.uid)
+	try:
+		access = get_report_access(job_id, current_user.uid)
+	except Exception as exc:
+		logger.exception("Failed to load report access map: job_id=%s", job_id)
+		raise HTTPException(
+			status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+			detail="Unable to read report access metadata from PostgreSQL.",
+		) from exc
+
+	if access is None:
+		raise HTTPException(
+			status_code=status.HTTP_404_NOT_FOUND,
+			detail=f"Unknown job_id '{job_id}'.",
+		)
+
+	return ReportAccessResponse(**access)
 
 
 @router.get("/{job_id}", response_model=ReportStatusResponse)
@@ -92,6 +119,14 @@ def get_report_content_route(
 		raise HTTPException(
 			status_code=status.HTTP_404_NOT_FOUND,
 			detail=f"Unknown job_id '{job_id}'.",
+		)
+
+	if snapshot.get("expired"):
+		expires_at = snapshot.get("expires_at")
+		expires_label = expires_at.isoformat() if expires_at else "unknown"
+		raise HTTPException(
+			status_code=status.HTTP_410_GONE,
+			detail=f"This report expired on {expires_label}. Generate a new report to continue.",
 		)
 
 	report_json = snapshot.get("report_json")

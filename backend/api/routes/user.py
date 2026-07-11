@@ -1,0 +1,83 @@
+"""Routes for user credits and workflow tier selection."""
+
+import logging
+
+from fastapi import APIRouter, Depends, HTTPException, status
+
+from api.schemas.credits import (
+    CreditBundleResponse,
+    UserCreditsResponse,
+    WorkflowStartRequest,
+    WorkflowStartResponse,
+)
+from api.services.auth import AuthenticatedUser, get_current_user
+from api.services.credits import (
+    WorkflowEligibilityError,
+    build_workflow_start_payload,
+    get_user_credits_snapshot,
+)
+from api.services.tiers import CREDIT_BUNDLES, normalize_report_tier
+
+router = APIRouter(prefix="/user", tags=["user"])
+logger = logging.getLogger(__name__)
+
+
+@router.get("/credits", response_model=UserCreditsResponse)
+def get_user_credits_route(
+    current_user: AuthenticatedUser = Depends(get_current_user),
+) -> UserCreditsResponse:
+    """Return trial credits remaining and paid credit balance."""
+    snapshot = get_user_credits_snapshot(current_user.uid)
+    trial_reports_used = max(0, snapshot.trial_reports_included - snapshot.free_reports_remaining)
+    return UserCreditsResponse(
+        free_reports_remaining=snapshot.free_reports_remaining,
+        credit_balance=snapshot.credit_balance,
+        trial_reports_included=snapshot.trial_reports_included,
+        trial_reports_used=trial_reports_used,
+    )
+
+
+@router.get("/bundles", response_model=list[CreditBundleResponse])
+def list_credit_bundles_route() -> list[CreditBundleResponse]:
+    """Return configured credit bundle definitions."""
+    return [
+        CreditBundleResponse(
+            bundle_id=bundle.bundle_id,
+            name=bundle.name,
+            credits=bundle.credits,
+            bonus_credits=bundle.bonus_credits,
+            total_credits=bundle.total_credits,
+            price_cents=bundle.price_cents,
+            description=bundle.description,
+        )
+        for bundle in CREDIT_BUNDLES
+    ]
+
+
+@router.post("/workflow/start", response_model=WorkflowStartResponse)
+def start_workflow_route(
+    payload: WorkflowStartRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+) -> WorkflowStartResponse:
+    """Validate tier eligibility and return posting limits before job postings."""
+    try:
+        workflow_tier = normalize_report_tier(payload.workflow_tier)
+        start_payload = build_workflow_start_payload(current_user.uid, workflow_tier)
+    except WorkflowEligibilityError as exc:
+        logger.info(
+            "Workflow start rejected: uid=%s tier=%s reason=%s",
+            current_user.uid,
+            payload.workflow_tier,
+            exc,
+        )
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+    logger.info(
+        "Workflow start accepted: uid=%s tier=%s credit_cost=%s",
+        current_user.uid,
+        start_payload["workflow_tier"],
+        start_payload["credit_cost"],
+    )
+    return WorkflowStartResponse(**start_payload)
