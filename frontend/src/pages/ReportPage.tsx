@@ -1194,18 +1194,41 @@ export function ReportPage() {
 
     let cancelled = false;
 
-    async function loadReport() {
+    const sleep = (ms: number) => new Promise<void>((resolve) => {
+      window.setTimeout(resolve, ms);
+    });
+
+    async function loadReport(attempt = 1) {
       setIsLoading(true);
-      workflowLog.info('report', 'Loading report content', { jobId: activeJobId });
+      workflowLog.info('report', 'Loading report content', { jobId: activeJobId, attempt });
       try {
         const response = await authenticatedApiFetch(`/report/${encodeURIComponent(activeJobId)}/content`);
         const body = (await readJsonResponse(response)) as ReportContent | { detail?: string } | null;
+
+        if (response.status === 409) {
+          const maxAttempts = 12;
+          const retryDelayMs = 2500;
+          if (!cancelled && attempt < maxAttempts) {
+            workflowLog.warn('report', 'Report content not ready yet; retrying', {
+              jobId: activeJobId,
+              attempt,
+              maxAttempts,
+              retryDelayMs,
+            });
+            await sleep(retryDelayMs);
+            if (!cancelled) {
+              return loadReport(attempt + 1);
+            }
+          }
+        }
+
         if (!response.ok) {
           const detail = body && 'detail' in body && typeof body.detail === 'string' ? body.detail : 'Unable to load generated report.';
           workflowLog.error('report', 'Failed to load report content', {
             jobId: activeJobId,
             status: response.status,
             detail,
+            attempt,
           });
           throw new Error(detail);
         }
@@ -1224,9 +1247,7 @@ export function ReportPage() {
         }
 
         const message = loadError instanceof Error ? loadError.message : 'Unable to load generated report.';
-        if (!message.includes('Unable to load generated report.')) {
-          workflowLog.error('report', 'Report load error', { jobId: activeJobId, error: message });
-        }
+        workflowLog.error('report', 'Report load error', { jobId: activeJobId, error: message, attempt });
         setError(message);
       } finally {
         if (!cancelled) {

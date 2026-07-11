@@ -115,11 +115,23 @@ def _run_legacy_pipeline_chain(job_id: str, postings: list[str], resume_text: st
         "resume_text": resume_text,
     }
 
+    _upsert_report_state(job_id, status_value="processing", stage_value="loading_postings")
+    _upsert_report_state(job_id, status_value="processing", stage_value="cleaning_text")
     payload = clean_pipeline_inputs(payload)
+
+    _upsert_report_state(job_id, status_value="processing", stage_value="extracting_resume_features")
     payload = extract_resume_features_from_payload(payload)
+
+    _upsert_report_state(job_id, status_value="processing", stage_value="comparing_requirements")
     payload = compare_pipeline_inputs(payload)
+
+    _upsert_report_state(job_id, status_value="processing", stage_value="analyzing_with_llm")
     payload = analyze_with_llm(payload)
+
+    _upsert_report_state(job_id, status_value="processing", stage_value="generating_embeddings")
     payload = generate_embeddings_from_payload(payload)
+
+    _upsert_report_state(job_id, status_value="processing", stage_value="generating_report")
     payload = generate_report_from_payload(payload)
 
     report_json = payload.get("report_json")
@@ -132,6 +144,12 @@ def _run_legacy_pipeline_chain(job_id: str, postings: list[str], resume_text: st
         report_json["summary"] = summary
     summary["llm_enhanced"] = bool(payload.get("llm_analysis"))
 
+    logger.info(
+        "Local pipeline chain finished: job_id=%s llm_enhanced=%s",
+        job_id,
+        summary["llm_enhanced"],
+    )
+
     return report_json
 
 
@@ -142,15 +160,7 @@ def run_local_pipeline(job_id: str) -> None:
         _upsert_report_state(job_id, status_value="processing", stage_value="extracting_resume_text")
         postings, resume_text = _load_pipeline_inputs(job_id)
 
-        _upsert_report_state(job_id, status_value="processing", stage_value="loading_postings")
-        _upsert_report_state(job_id, status_value="processing", stage_value="cleaning_text")
-        _upsert_report_state(job_id, status_value="processing", stage_value="extracting_resume_features")
-        _upsert_report_state(job_id, status_value="processing", stage_value="comparing_requirements")
-        _upsert_report_state(job_id, status_value="processing", stage_value="generating_embeddings")
-
         report_json = _run_legacy_pipeline_chain(job_id, postings, resume_text)
-
-        _upsert_report_state(job_id, status_value="processing", stage_value="generating_report")
         _save_report_json(job_id, report_json)
 
         logger.info("Completed local pipeline run: job_id=%s", job_id)

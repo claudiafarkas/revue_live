@@ -33,7 +33,7 @@ function getStageIndex(stage: string) {
   if (stage === 'comparing_requirements') {
     return 2;
   }
-  if (stage === 'generating_embeddings') {
+  if (stage === 'analyzing_with_llm' || stage === 'generating_embeddings') {
     return 3;
   }
   if (stage === 'generating_report' || stage === 'report_ready') {
@@ -94,10 +94,21 @@ export function ProcessingPage() {
           nextPollSeconds: snapshot.poll_after_seconds,
         });
 
-        if (snapshot.report_available || snapshot.status === 'completed') {
-          workflowLog.info('processing', 'Report ready; redirecting to report page', { jobId: activeJobId });
+        if (snapshot.report_available) {
+          workflowLog.info('processing', 'Report ready; redirecting to report page', {
+            jobId: activeJobId,
+            status: snapshot.status,
+            stage: snapshot.stage,
+          });
           await router.push(`/report?job_id=${encodeURIComponent(activeJobId)}`);
           return;
+        }
+
+        if (snapshot.status === 'completed' && !snapshot.report_available) {
+          workflowLog.warn('processing', 'Status completed but report_json not available yet', {
+            jobId: activeJobId,
+            stage: snapshot.stage,
+          });
         }
 
         if (snapshot.status === 'failed') {

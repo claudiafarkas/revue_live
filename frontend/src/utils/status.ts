@@ -17,6 +17,7 @@ const STAGE_LABELS: Record<StageKey, string> = {
   cleaning_text: 'Cleaning and normalizing text',
   extracting_resume_features: 'Extracting resume signals',
   comparing_requirements: 'Comparing requirements',
+  analyzing_with_llm: 'Running Gemini analysis',
   generating_embeddings: 'Evaluating semantic alignment',
   generating_report: 'Composing final report',
   report_ready: 'Finalizing output',
