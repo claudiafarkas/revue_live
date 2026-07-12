@@ -8,107 +8,197 @@ const workflow = [
 
 const plans = [
   {
-    name: 'Explorer',
-    price: '$0',
-    cadence: '/month',
-    badge: 'Free tier',
+    name: 'Basic',
+    price: '$2',
+    cadence: '/report',
+    badge: 'Take it with you',
     cardClass: 'account-plan-card account-plan-card--free',
     features: [
-      'Up to 3 generations per month',
-      'Basic scoring breakdown',
+      'Full Revue Report (same as trial)',
+      'Formatted PDF download',
+      '30-day report storage',
+      'Up to 5 job postings',
+      'Shareable report link',
     ],
+    note: 'Best when you want to keep and share your report.',
   },
   {
-    name: 'Pathfinder',
-    price: '$15',
-    cadence: '/month',
+    name: 'Mid',
+    price: '$3',
+    cadence: '/report',
     badge: 'Most Popular',
     cardClass: 'account-plan-card account-plan-card--pro',
     features: [
-      'Up to 12 generations per month',
-      'Everything in Explorer',
-      'Full scoring breakdown',
-      'Recommendations section',
-      'PDF export/download',
+      'Everything in Basic',
+      'Target role snapshot',
+      '1 quick-win rewrite tip',
+      'Up to 8 job postings',
+      'Teasers for Premium features',
     ],
+    note: 'Best when you are applying to a specific role.',
   },
   {
-    name: 'Trailblazer',
-    price: '$30',
-    cadence: '/month',
-    badge: 'Advanced',
+    name: 'Premium',
+    price: '$5',
+    cadence: '/report',
+    badge: 'Land the role',
     cardClass: 'account-plan-card account-plan-card--team',
     features: [
-      'Up to 25 generations per month',
-      'Everything in Pathfinder',
-      'Shareable report links',
-      'Version comparison (compare resume v1 vs v2)',
-      'Industry specific interview prep',
+      'Everything in Mid',
+      'Target role deep-dive',
+      'Full rewrite workspace',
+      'Interview prep',
+      'Permanent storage · up to 10 postings',
     ],
+    note: 'Best when you want full prep for one application.',
+  },
+];
+
+const bundles = [
+  {
+    name: 'Starter Pack',
+    credits: '5 credits',
+    price: '$9',
+    description: 'Mix of reports for a light search week.',
+  },
+  {
+    name: 'Job Search Bundle',
+    credits: '10 credits',
+    price: '$15',
+    description: 'Eight credits plus two bonus — enough for a full search cycle.',
+  },
+  {
+    name: 'Premium Focus',
+    credits: '15 credits',
+    price: '$20',
+    description: 'Five premium-depth reports at a lower per-report cost.',
+  },
+  {
+    name: 'Career Sprint',
+    credits: '10 credits',
+    price: '$14',
+    description: 'Balanced basic, mid, and premium mix for two active weeks.',
   },
 ];
 
 const comparisonRows = [
   {
-    feature: 'Monthly generations',
-    explorer: 'Up to 3',
-    pathfinder: 'Up to 12',
-    trailblazer: 'Up to 25',
+    feature: 'Price',
+    trial: '3 free reports',
+    basic: '$2 / report',
+    mid: '$3 / report',
+    premium: '$5 / report',
   },
   {
-    feature: 'Scoring breakdown',
-    explorer: 'Basic',
-    pathfinder: 'Full',
-    trailblazer: 'Full',
+    feature: 'Job postings max',
+    trial: '3',
+    basic: '5',
+    mid: '8',
+    premium: '10',
   },
   {
-    feature: 'Recommendations section',
-    explorer: 'No',
-    pathfinder: 'Yes',
-    trailblazer: 'Yes',
+    feature: 'Full Revue Report',
+    trial: 'Yes',
+    basic: 'Yes',
+    mid: 'Yes',
+    premium: 'Yes',
   },
   {
-    feature: 'PDF export',
-    explorer: 'No',
-    pathfinder: 'Yes',
-    trailblazer: 'Yes',
+    feature: 'Shareable link',
+    trial: 'Yes',
+    basic: 'Yes',
+    mid: 'Yes',
+    premium: 'Yes',
   },
   {
-    feature: 'Shareable report links',
-    explorer: 'No',
-    pathfinder: 'No',
-    trailblazer: 'Yes',
+    feature: 'PDF download',
+    trial: 'No',
+    basic: 'Yes',
+    mid: 'Yes',
+    premium: 'Yes',
   },
   {
-    feature: 'Version comparison',
-    explorer: 'No',
-    pathfinder: 'No',
-    trailblazer: 'Yes',
+    feature: 'Report storage',
+    trial: 'While active',
+    basic: '30 days',
+    mid: '30 days',
+    premium: 'Permanent',
   },
   {
-    feature: 'Industry interview prep',
-    explorer: 'No',
-    pathfinder: 'No',
-    trailblazer: 'Yes',
+    feature: 'Target role snapshot',
+    trial: 'Teaser',
+    basic: 'Teaser',
+    mid: 'Yes',
+    premium: 'Yes',
+  },
+  {
+    feature: 'Rewrite workspace',
+    trial: 'Teaser',
+    basic: 'Teaser',
+    mid: '1 tip',
+    premium: 'Full',
+  },
+  {
+    feature: 'Interview prep',
+    trial: 'Teaser',
+    basic: 'Teaser',
+    mid: 'Teaser',
+    premium: 'Full',
+  },
+  {
+    feature: 'Version compare',
+    trial: 'No',
+    basic: 'Score delta',
+    mid: 'Score delta',
+    premium: 'Full narrative',
+  },
+];
+
+const premiumUpsell = [
+  {
+    title: 'Target role deep-dive',
+    description: 'Side-by-side mapping for the role you care about most, with a prioritized action plan.',
+  },
+  {
+    title: 'Full rewrite workspace',
+    description: 'Editable bullet rewrites across your resume sections — not just one suggestion.',
+  },
+  {
+    title: 'Interview prep',
+    description: 'Likely questions, STAR prompts from your strengths, and scripts for addressing gaps.',
   },
 ];
 
 const faqs = [
   {
-    question: 'Why not just use a generic AI prompt?',
-    answer: 'Generic prompts can be useful, but Revue applies a consistent scoring framework and repeatable structure so your outputs stay comparable and decision-ready across roles.',
+    question: 'How do credits work?',
+    answer:
+      'You start with 3 free trial reports — no credit card required. After that, you buy credits and spend them per report: Basic costs 1 credit ($2), Mid costs 2 credits ($3), and Premium costs 3 credits ($5). Credits do not expire.',
   },
   {
-    question: 'What counts as one generation?',
-    answer: 'One complete report created from your current resume plus selected job postings.',
+    question: 'What counts as one report?',
+    answer:
+      'One complete Revue Report from your resume plus your selected job postings. Credits are consumed when you upload your resume and processing begins.',
   },
   {
-    question: 'Can I cancel any time?',
-    answer: 'Yes. You can cancel your plan from your account settings before your next billing cycle.',
+    question: 'What is the difference between trial and Basic?',
+    answer:
+      'The report content is the same. Basic adds a formatted PDF download, 30-day storage, and up to 5 job postings. Trial gives you 3 free reports with up to 3 postings each.',
+  },
+  {
+    question: 'Why pay for PDF download instead of browser print?',
+    answer:
+      'Browser print (Cmd+P) breaks page layout, cuts off sections, and looks unprofessional. A Basic report includes a properly formatted PDF built for sharing with mentors or saving in your job search folder.',
+  },
+  {
+    question: 'Can I upgrade a report after it is generated?',
+    answer:
+      'Yes. If you run a Basic or Mid report, you can upgrade that same report to a higher tier for the credit difference — without re-running the full pipeline.',
   },
   {
     question: 'How is scoring calculated?',
-    answer: 'Revue uses a repeatable rubric that compares role requirements with resume signals across skills, impact, and role fit.',
+    answer:
+      'Revue uses a repeatable rubric that compares role requirements with resume signals across skills, impact, and role fit.',
   },
   {
     question: 'Do you sell my resume data?',
@@ -148,13 +238,14 @@ export function HomePage() {
           </p>
 
           <div className="hero-panel__actions">
-            <Link href="/postings" className="button button--primary">
-              Start Your Revue
+            <Link href="/signup" className="button button--primary">
+              Start with 3 free reports
             </Link>
-            <a href="#how-it-works" className="button button--secondary">
-              Explore the flow
+            <a href="#pricing" className="button button--secondary">
+              See pricing
             </a>
           </div>
+          <p className="hero-panel__trial-note">No credit card. No commitment. Free until your trial credits run out.</p>
         </div>
 
         <div className="hero-panel__feature-card">
@@ -237,17 +328,17 @@ export function HomePage() {
       <section className="magazine-grid">
         <div className="section-intro">
           <p className="eyebrow">Sample Report</p>
-          <h2>See the actual deliverable before you subscribe</h2>
+          <h2>See the actual deliverable before you pay</h2>
         </div>
         <div className="sample-report-grid">
           <figure className="sample-report-card sample-report-card--media">
             <img
               src="/revue_report_pic.png"
-              alt="Sample Revue pricing and plan comparison screenshot."
+              alt="Sample Revue report showing strengths, gaps, and recommendations."
               className="sample-report-card__image"
             />
             <figcaption className="sample-report-card__caption">
-              Plan and feature snapshot: clear tier boundaries for generations, scoring depth, and advanced reporting features.
+              A structured editorial report: fit overview, strengths, gaps, and recommended next steps — included on every tier.
             </figcaption>
           </figure>
           <figure className="sample-report-card sample-report-card--accent sample-report-card--media">
@@ -279,10 +370,27 @@ export function HomePage() {
         </div>
       </section>
 
-      <section className="magazine-grid">
+      <section className="magazine-grid pricing-callout">
+        <div className="pricing-trial-banner" aria-label="Free trial offer">
+          <div>
+            <p className="eyebrow">Free trial</p>
+            <h2>Start with 3 free reports</h2>
+            <p className="lede">
+              Every new account gets the full Revue Report experience — same content as Basic — with up to 3 job postings per report.
+              No credit card. No commitment.
+            </p>
+          </div>
+          <Link href="/signup" className="button button--primary">
+            Create free account
+          </Link>
+        </div>
+      </section>
+
+      <section className="magazine-grid" id="pricing">
         <div className="section-intro">
           <p className="eyebrow">Pricing</p>
-          <h2>Designed for clarity, not overwhelm</h2>
+          <h2>Pay only when you need it</h2>
+          <p className="lede">No subscriptions. Buy credits, spend them when you are ready.</p>
         </div>
         <div className="account-plan-grid">
           {plans.map((plan) => (
@@ -294,13 +402,20 @@ export function HomePage() {
               </div>
               <ul className="account-plan-card__features">
                 {plan.features.map((feature) => (
-                  <li key={`${plan.name}-${feature}`} className={feature === '+' ? 'account-plan-card__separator' : undefined}>
-                    {feature}
-                  </li>
+                  <li key={`${plan.name}-${feature}`}>{feature}</li>
                 ))}
               </ul>
+              <p className="account-plan-card__note">{plan.note}</p>
             </article>
           ))}
+        </div>
+
+        <div className="pdf-download-callout" aria-label="PDF download benefit">
+          <h3>Why PDF download beats browser print</h3>
+          <p>
+            Browser print breaks layout and cuts off sections. Basic and above include a formatted PDF — built for mentors,
+            coaches, and your job search folder.
+          </p>
         </div>
 
         <div className="pricing-table-wrap" aria-label="plan comparison">
@@ -308,24 +423,61 @@ export function HomePage() {
             <thead>
               <tr>
                 <th>Feature</th>
-                <th>Explorer</th>
-                <th>Pathfinder</th>
-                <th>Trailblazer</th>
+                <th>Trial</th>
+                <th>Basic</th>
+                <th>Mid</th>
+                <th>Premium</th>
               </tr>
             </thead>
             <tbody>
               {comparisonRows.map((row) => (
                 <tr key={row.feature}>
                   <td>{row.feature}</td>
-                  <td>{row.explorer}</td>
-                  <td>{row.pathfinder}</td>
-                  <td>{row.trailblazer}</td>
+                  <td>{row.trial}</td>
+                  <td>{row.basic}</td>
+                  <td>{row.mid}</td>
+                  <td>{row.premium}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+      </section>
 
+      <section className="magazine-grid">
+        <div className="section-intro">
+          <p className="eyebrow">Credit bundles</p>
+          <h2>Save when you are searching actively</h2>
+          <p className="lede">Most job seekers need 5–10 reports during a search. Bundles lower the per-report cost.</p>
+        </div>
+        <div className="bundle-grid">
+          {bundles.map((bundle) => (
+            <article key={bundle.name} className="bundle-card">
+              <h3>{bundle.name}</h3>
+              <p className="bundle-card__credits">{bundle.credits}</p>
+              <p className="bundle-card__price">{bundle.price}</p>
+              <p className="bundle-card__description">{bundle.description}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="magazine-grid premium-upsell-section">
+        <div className="section-intro">
+          <p className="eyebrow">Go deeper</p>
+          <h2>What Premium unlocks</h2>
+          <p className="lede">
+            Trial and Basic reports show blurred previews of these sections. Premium opens the full experience.
+          </p>
+        </div>
+        <div className="card-grid card-grid--three">
+          {premiumUpsell.map((item) => (
+            <article key={item.title} className="editorial-card">
+              <h3>{item.title}</h3>
+              <p>{item.description}</p>
+            </article>
+          ))}
+        </div>
       </section>
 
       <section className="magazine-grid" id="faq">
@@ -347,14 +499,14 @@ export function HomePage() {
         <div className="section-intro">
           <p className="eyebrow">Ready When You Are</p>
           <h2>Bring your resume. We will handle the signal extraction.</h2>
-          <p className="lede">Upload once, get a structured analysis, and walk into interviews with a clearer strategy.</p>
+          <p className="lede">Start with 3 free reports. Upgrade only when you need more depth or more reports.</p>
         </div>
         <div className="closing-cta__actions">
-          <Link href="/postings" className="button button--primary">
-            Start Your Review
+          <Link href="/signup" className="button button--primary">
+            Start with 3 free reports
           </Link>
-          <Link href="/signup" className="button button--ghost">
-            Create an account
+          <Link href="/login" className="button button--ghost">
+            Sign in
           </Link>
         </div>
       </section>
