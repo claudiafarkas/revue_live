@@ -43,6 +43,7 @@ def create_job_postings(
 			user_uid=current_user.uid,
 			postings=payload.postings,
 			workflow_tier=workflow_tier,
+			target_posting_index=payload.target_posting_index,
 		)
 	except psycopg.Error as exc:
 		logger.exception("Database error while storing job postings: job_id=%s", job_id)

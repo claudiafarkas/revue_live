@@ -207,6 +207,7 @@ def save_job_postings(
     postings: list[str],
     *,
     workflow_tier: str = "trial",
+    target_posting_index: int | None = None,
 ) -> None:
     """Persist a batch of postings under a generated job identifier."""
     logger.info(
@@ -221,7 +222,24 @@ def save_job_postings(
             with psycopg.connect(connection_string()) as conn:
                 with conn.cursor() as cur:
                     batch_columns = _get_table_columns(cur, "job_batches")
-                    if "user_uid" in batch_columns and "workflow_tier" in batch_columns:
+                    if (
+                        "user_uid" in batch_columns
+                        and "workflow_tier" in batch_columns
+                        and "target_posting_index" in batch_columns
+                    ):
+                        cur.execute(
+                            """
+                            INSERT INTO job_batches (job_id, user_uid, workflow_tier, target_posting_index)
+                            VALUES (%s, %s, %s, %s)
+                            ON CONFLICT (job_id)
+                            DO UPDATE SET
+                                user_uid = EXCLUDED.user_uid,
+                                workflow_tier = EXCLUDED.workflow_tier,
+                                target_posting_index = EXCLUDED.target_posting_index;
+                            """,
+                            (job_id, user_uid, workflow_tier, target_posting_index),
+                        )
+                    elif "user_uid" in batch_columns and "workflow_tier" in batch_columns:
                         cur.execute(
                             """
                             INSERT INTO job_batches (job_id, user_uid, workflow_tier)

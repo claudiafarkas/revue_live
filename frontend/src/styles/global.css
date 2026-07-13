@@ -198,6 +198,110 @@ p {
   cursor: pointer;
 }
 
+.postings-usage__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.postings-tier-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(63, 93, 82, 0.28);
+  background: rgba(232, 242, 236, 0.95);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #2f4a40;
+}
+
+.postings-count {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.postings-upgrade-note {
+  margin: 8px 0 0;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+.postings-upgrade-note a {
+  color: #3f5d52;
+  font-weight: 600;
+}
+
+.target-role-picker {
+  margin: 0;
+  padding: 20px 24px;
+  border: 1px solid rgba(29, 42, 38, 0.08);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.target-role-picker__legend {
+  font-weight: 600;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--sage-strong);
+}
+
+.target-role-picker__hint {
+  margin: 8px 0 14px;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.target-role-picker__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.target-role-picker__option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(29, 42, 38, 0.12);
+  background: rgba(255, 255, 255, 0.7);
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.target-role-picker__option--disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.field-group__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.field-group__remove {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #8b4a45;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.form-actions__add {
+  display: grid;
+  gap: 0;
+}
+
 .tier-picker-modal {
   position: fixed;
   inset: 0;
@@ -384,6 +488,12 @@ main {
   color: var(--muted);
   font-size: 1.05rem;
   line-height: 1.7;
+}
+
+.lede--note {
+  margin-top: -4px;
+  font-size: 0.95rem;
+  color: var(--sage-strong);
 }
 
 .home-stack {
@@ -1041,6 +1151,11 @@ main {
   opacity: 0.5;
   cursor: not-allowed;
   transform: none;
+}
+
+.button--disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .button--primary {

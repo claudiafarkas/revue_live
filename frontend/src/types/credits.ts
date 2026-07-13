@@ -45,7 +45,7 @@ export const PAID_TIER_OPTIONS: TierOption[] = [
     creditCost: 2,
     postingMax: 8,
     badge: 'Most Popular',
-    description: 'Target role snapshot, rewrite tip, and Premium previews.',
+    description: 'Rewrite tip and Premium feature previews.',
   },
   {
     tier: 'premium',

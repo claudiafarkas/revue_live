@@ -43,7 +43,7 @@ export const pricingPlans: PricingPlan[] = [
       '30-day report storage',
       'Up to 5 job postings',
       'Shareable report link',
-      'Preview of Mid features (target role snapshot, rewrite tip)',
+      'Preview of Mid features (rewrite tip)',
     ],
     note: 'Best when you want to keep and share your report.',
   },
@@ -55,10 +55,9 @@ export const pricingPlans: PricingPlan[] = [
     cardClass: 'account-plan-card account-plan-card--pro',
     features: [
       'Everything in Basic',
-      'Target role snapshot',
       '1 quick-win rewrite tip',
       'Up to 8 job postings',
-      'Preview of Premium features (interview prep, full rewrite)',
+      'Preview of Premium features (target role deep-dive, interview prep, full rewrite)',
     ],
     note: 'Best when you are applying to a specific role.',
   },
@@ -142,8 +141,8 @@ export const pricingComparisonRows: ComparisonRow[] = [
   {
     feature: 'Target role snapshot',
     trial: '—',
-    basic: 'Mid preview',
-    mid: 'Yes',
+    basic: '—',
+    mid: 'Premium preview',
     premium: 'Yes',
   },
   {

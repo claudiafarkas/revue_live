@@ -53,7 +53,7 @@ const faqs = [
   {
     question: 'Why does each tier only preview the next one?',
     answer:
-      'Basic previews Mid features (target role snapshot, rewrite tip). Mid previews Premium features (interview prep, full rewrite). Each step has one clear upgrade path — no skipping ahead to Premium before Mid makes sense.',
+      'Basic previews Mid features (rewrite tip). Mid previews Premium features (target role deep-dive, interview prep, full rewrite). Each step has one clear upgrade path — no skipping ahead to Premium before Mid makes sense.',
   },
   {
     question: 'How is scoring calculated?',

@@ -14,6 +14,9 @@ type RevueContextValue = {
   postings: string[];
   setPosting: (index: number, value: string) => void;
   addPosting: () => void;
+  removePosting: (index: number) => void;
+  targetPostingIndex: number;
+  setTargetPostingIndex: (index: number) => void;
   resumeFile: File | null;
   setResumeFile: (file: File | null) => void;
   jobId: string;
@@ -31,6 +34,7 @@ const RevueContext = createContext<RevueContextValue | undefined>(undefined);
 
 export function RevueProvider({ children }: PropsWithChildren) {
   const [postings, setPostings] = useState<string[]>(['', '', '']);
+  const [targetPostingIndex, setTargetPostingIndexState] = useState(0);
   const [resumeFile, setResumeFile] = useState<File | null>(null);
   const [jobId, setJobId] = useState('');
   const [workflowTier, setWorkflowTier] = useState<ReportTier>('trial');
@@ -57,6 +61,25 @@ export function RevueProvider({ children }: PropsWithChildren) {
           return [...current, ''];
         });
       },
+      removePosting: (index) => {
+        setPostings((current) => {
+          if (index < DEFAULT_POSTING_MIN || current.length <= DEFAULT_POSTING_MIN) {
+            return current;
+          }
+          return current.filter((_, currentIndex) => currentIndex !== index);
+        });
+        setTargetPostingIndexState((current) => {
+          if (index < current) {
+            return current - 1;
+          }
+          if (index === current) {
+            return Math.max(0, current - 1);
+          }
+          return current;
+        });
+      },
+      targetPostingIndex,
+      setTargetPostingIndex: setTargetPostingIndexState,
       resumeFile,
       setResumeFile,
       jobId,
@@ -91,9 +114,10 @@ export function RevueProvider({ children }: PropsWithChildren) {
         if (!options?.preservePostings) {
           setPostings(['', '', '']);
         }
+        setTargetPostingIndexState(0);
       },
     }),
-    [postings, resumeFile, jobId, workflowTier, postingMin, postingMax, creditCost, workflowValidated],
+    [postings, targetPostingIndex, resumeFile, jobId, workflowTier, postingMin, postingMax, creditCost, workflowValidated],
   );
 
   return <RevueContext.Provider value={value}>{children}</RevueContext.Provider>;

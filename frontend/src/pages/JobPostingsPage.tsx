@@ -7,7 +7,9 @@ import { UsageCounter } from '../components/UsageCounter';
 import { useCredits } from '../context/CreditsContext';
 import { useRevue } from '../context/RevueContext';
 import type { PaidReportTier, ReportTier } from '../types/credits';
+import { TIER_CREDIT_COST } from '../types/credits';
 import { authenticatedApiFetch, readJsonResponse } from '../utils/api';
+import { inferTargetPostingIndex } from '../utils/postingSimilarity';
 import { workflowLog } from '../utils/workflowLogger';
 
 function getValidationMessage(value: string) {
@@ -28,11 +30,15 @@ function getValidationMessage(value: string) {
   return '';
 }
 
-function formatTierLabel(tier: ReportTier) {
+function formatTierBadge(tier: ReportTier) {
   if (tier === 'trial') {
-    return 'Free trial';
+    return 'Trial';
   }
-  return tier.charAt(0).toUpperCase() + tier.slice(1);
+
+  const creditCost = TIER_CREDIT_COST[tier];
+  const label = tier.charAt(0).toUpperCase() + tier.slice(1);
+  const creditLabel = creditCost === 1 ? '1 credit' : `${creditCost} credits`;
+  return `${label} — ${creditLabel}`;
 }
 
 export function JobPostingsPage() {
@@ -42,6 +48,9 @@ export function JobPostingsPage() {
     postings,
     setPosting,
     addPosting,
+    removePosting,
+    targetPostingIndex,
+    setTargetPostingIndex,
     setJobId,
     setResumeFile,
     workflowTier,
@@ -55,6 +64,8 @@ export function JobPostingsPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [tierModalOpen, setTierModalOpen] = useState(false);
   const [tierModalRequired, setTierModalRequired] = useState(false);
+  const [showUpgradeNote, setShowUpgradeNote] = useState(false);
+  const [targetPostingManual, setTargetPostingManual] = useState(false);
 
   const messages = useMemo(() => postings.map((posting) => getValidationMessage(posting)), [postings]);
 
@@ -70,6 +81,24 @@ export function JobPostingsPage() {
 
   const trialExhausted = !credits?.is_admin && (credits?.free_reports_remaining ?? 0) === 0;
   const hasTrialCredits = Boolean(credits?.is_admin) || (credits?.free_reports_remaining ?? 0) > 0;
+  const atPostingMax = postings.length >= postingMax;
+  const isPremium = workflowTier === 'premium';
+
+  const inferredTargetIndex = useMemo(() => inferTargetPostingIndex(postings), [postings]);
+
+  useEffect(() => {
+    if (!isPremium || targetPostingManual) {
+      return;
+    }
+
+    setTargetPostingIndex(inferredTargetIndex);
+  }, [inferredTargetIndex, isPremium, targetPostingManual, setTargetPostingIndex]);
+
+  useEffect(() => {
+    if (targetPostingIndex >= postings.length) {
+      setTargetPostingIndex(Math.max(0, postings.length - 1));
+    }
+  }, [postings.length, targetPostingIndex, setTargetPostingIndex]);
 
   useEffect(() => {
     if (creditsLoading || !credits) {
@@ -113,6 +142,19 @@ export function JobPostingsPage() {
     setWorkflowStart(response);
     setTierModalRequired(false);
     setTierModalOpen(false);
+    if (tier !== 'premium') {
+      setTargetPostingManual(false);
+    }
+  }
+
+  function handleAddPosting() {
+    if (atPostingMax) {
+      setShowUpgradeNote(true);
+      return;
+    }
+
+    setShowUpgradeNote(false);
+    addPosting();
   }
 
   async function handleContinue() {
@@ -135,14 +177,28 @@ export function JobPostingsPage() {
       workflowLog.info('postings', 'Submitting job postings', {
         postingCount: cleanedPostings.length,
         workflowTier,
+        targetPostingIndex: isPremium ? targetPostingIndex : null,
       });
+
+      const payload: {
+        postings: string[];
+        workflow_tier: ReportTier;
+        target_posting_index?: number;
+      } = {
+        postings: cleanedPostings,
+        workflow_tier: workflowTier,
+      };
+
+      if (isPremium) {
+        payload.target_posting_index = Math.min(targetPostingIndex, cleanedPostings.length - 1);
+      }
 
       const response = await authenticatedApiFetch('/job-postings', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ postings: cleanedPostings, workflow_tier: workflowTier }),
+        body: JSON.stringify(payload),
       });
 
       const body = (await readJsonResponse(response)) as { job_id?: string; detail?: string } | null;
@@ -169,6 +225,9 @@ export function JobPostingsPage() {
       ? `Paste ${postingMin} full role descriptions. Revue will use them to identify repeated requirements and themes.`
       : `Paste ${postingMin} to ${postingMax} full role descriptions. Revue will use them to identify repeated requirements and themes.`;
 
+  const descriptionNote =
+    'For best results, paste only position-related content from each posting — skip company perks, benefits, salary, and other non-role details.';
+
   return (
     <>
       <StepShell
@@ -176,6 +235,7 @@ export function JobPostingsPage() {
         eyebrow="Step 1"
         title="Collect the job postings"
         description={description}
+        descriptionNote={descriptionNote}
       >
         <div className="form-panel">
           <div className="postings-usage">
@@ -185,22 +245,25 @@ export function JobPostingsPage() {
               showUpgradeLink
               variant="inline"
             />
+            <div className="postings-usage__meta">
+              <span className="postings-tier-badge">{formatTierBadge(workflowTier)}</span>
+              <span className="postings-count">
+                {postings.length} of {postingMax} postings
+              </span>
+            </div>
             {workflowValidated ? (
-              <p className="postings-usage__tier">
-                Selected tier: <strong>{formatTierLabel(workflowTier)}</strong>
-                {workflowTier !== 'trial' ? (
-                  <button
-                    type="button"
-                    className="postings-usage__change-tier"
-                    onClick={() => {
-                      setTierModalRequired(false);
-                      setTierModalOpen(true);
-                    }}
-                  >
-                    Change tier
-                  </button>
-                ) : null}
-              </p>
+              workflowTier !== 'trial' ? (
+                <button
+                  type="button"
+                  className="postings-usage__change-tier"
+                  onClick={() => {
+                    setTierModalRequired(false);
+                    setTierModalOpen(true);
+                  }}
+                >
+                  Change tier
+                </button>
+              ) : null
             ) : hasTrialCredits ? (
               <button
                 type="button"
@@ -218,13 +281,26 @@ export function JobPostingsPage() {
           {postings.map((posting, index) => {
             const message = hasSubmitted ? messages[index] : '';
             const isRequired = index < postingMin;
+            const canDelete = index >= postingMin;
 
             return (
-              <label key={`posting-${index}`} className="field-group">
-                <span className="field-group__label">
-                  Job Posting {index + 1}
-                  {isRequired ? '' : ' (optional)'}
-                </span>
+              <div key={`posting-${index}`} className="field-group">
+                <div className="field-group__header">
+                  <span className="field-group__label">
+                    Job Posting {index + 1}
+                    {isRequired ? '' : ' (optional)'}
+                  </span>
+                  {canDelete ? (
+                    <button
+                      type="button"
+                      className="field-group__remove"
+                      onClick={() => removePosting(index)}
+                      aria-label={`Remove job posting ${index + 1}`}
+                    >
+                      Remove
+                    </button>
+                  ) : null}
+                </div>
                 <textarea
                   rows={index < postingMin ? 6 : 4}
                   value={posting}
@@ -235,19 +311,65 @@ export function JobPostingsPage() {
                 <span className={message ? 'field-group__message field-group__message--error' : 'field-group__message'}>
                   {message || (isRequired ? 'Pasted posting text is required for analysis.' : 'Optional additional posting.')}
                 </span>
-              </label>
+              </div>
             );
           })}
 
+          {isPremium ? (
+            <fieldset className="target-role-picker">
+              <legend className="target-role-picker__legend">Which role are you targeting most?</legend>
+              <p className="target-role-picker__hint">
+                Revue pre-selects the posting that best matches your other roles. You can change it below.
+              </p>
+              <div className="target-role-picker__options">
+                {postings.map((posting, index) => {
+                  const hasContent = posting.trim().length > 0;
+
+                  return (
+                    <label
+                      key={`target-${index}`}
+                      className={
+                        hasContent
+                          ? 'target-role-picker__option'
+                          : 'target-role-picker__option target-role-picker__option--disabled'
+                      }
+                    >
+                      <input
+                        type="radio"
+                        name="target-posting"
+                        value={index}
+                        checked={targetPostingIndex === index}
+                        disabled={!hasContent}
+                        onChange={() => {
+                          setTargetPostingManual(true);
+                          setTargetPostingIndex(index);
+                        }}
+                      />
+                      <span>Job Posting {index + 1}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          ) : null}
+
           <div className="form-actions form-actions--split">
-            <button
-              type="button"
-              className="button button--secondary"
-              onClick={addPosting}
-              disabled={postings.length >= postingMax}
-            >
-              {postings.length >= postingMax ? `Maximum ${postingMax} postings` : 'Add another posting'}
-            </button>
+            <div className="form-actions__add">
+              <button
+                type="button"
+                className={atPostingMax ? 'button button--secondary button--disabled' : 'button button--secondary'}
+                onClick={handleAddPosting}
+                aria-disabled={atPostingMax}
+              >
+                {atPostingMax ? `Maximum ${postingMax} postings` : 'Add another posting'}
+              </button>
+              {showUpgradeNote && atPostingMax ? (
+                <p className="postings-upgrade-note">
+                  To add more postings, upgrade to a higher tier.{' '}
+                  <Link href="/account?tab=plans">View plans</Link>
+                </p>
+              ) : null}
+            </div>
             <div className="form-actions__inline">
               <Link href="/" className="button button--ghost">
                 Back

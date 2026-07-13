@@ -6,6 +6,7 @@ type StepShellProps = PropsWithChildren<{
   eyebrow: string;
   title: string;
   description: string;
+  descriptionNote?: ReactNode;
   aside?: ReactNode;
   className?: string;
 }>;
@@ -15,6 +16,7 @@ export function StepShell({
   eyebrow,
   title,
   description,
+  descriptionNote,
   aside,
   className,
   children,
@@ -26,6 +28,7 @@ export function StepShell({
           <p className="eyebrow">{eyebrow}</p>
           <h1>{title}</h1>
           <p className="lede">{description}</p>
+          {descriptionNote ? <p className="lede lede--note">{descriptionNote}</p> : null}
         </div>
         {children}
       </div>
