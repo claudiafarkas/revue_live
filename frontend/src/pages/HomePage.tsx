@@ -1,9 +1,27 @@
+'use client';
+
 import Link from 'next/link';
+import { SampleReportCarousel } from '../components/SampleReportCarousel';
 
 const workflow = [
   'Add job postings',
   'Upload your resume',
   'Get your personalized Revue Report',
+];
+
+const reportSlides = [
+  {
+    src: '/revue_report_pic.png',
+    alt: 'Sample Revue report showing strengths, gaps, and recommendations.',
+    caption:
+      'The full Revue Report: fit overview, strengths, gaps, and recommended next steps — included on every tier.',
+  },
+  {
+    src: '/revue_report_pic_2.png',
+    alt: 'Sample Revue fit overview showing match score, fit level, alignment similarity, and fit legend.',
+    caption:
+      'Fit Overview combines keyword overlap and alignment similarity so you can see where you stand and what to improve next.',
+  },
 ];
 
 const plans = [
@@ -12,7 +30,7 @@ const plans = [
     price: '$2',
     cadence: '/report',
     badge: 'Take it with you',
-    cardClass: 'account-plan-card account-plan-card--free',
+    cardClass: 'account-plan-card account-plan-card--basic',
     features: [
       'Full Revue Report (same as trial)',
       'Formatted PDF download',
@@ -154,21 +172,6 @@ const comparisonRows = [
   },
 ];
 
-const premiumUpsell = [
-  {
-    title: 'Target role deep-dive',
-    description: 'Side-by-side mapping for the role you care about most, with a prioritized action plan.',
-  },
-  {
-    title: 'Full rewrite workspace',
-    description: 'Editable bullet rewrites across your resume sections — not just one suggestion.',
-  },
-  {
-    title: 'Interview prep',
-    description: 'Likely questions, STAR prompts from your strengths, and scripts for addressing gaps.',
-  },
-];
-
 const faqs = [
   {
     question: 'How do credits work?',
@@ -208,20 +211,40 @@ const faqs = [
 
 const usecases = [
   {
-    goal: 'Preparing for new roles',
-    description: 'Understand what employers really want before interviews. Identify patterns across multiple job descriptions to see what matters most.',
+    goal: 'Applying to a specific role',
+    description:
+      'Paste the job posting, upload your resume, and see exactly how you fit — before you spend hours tailoring an application.',
+    points: ['Match score and gap analysis for that role', 'Keywords you have vs. what is missing', 'Clear next steps to strengthen your application'],
   },
   {
-    goal: 'Career transition planning',
-    description: 'See exactly where your experience aligns and where you have gaps. Get clear priorities for what to learn or emphasize.',
+    goal: 'Exploring a new career direction',
+    description:
+      'Add several job postings in the same field and see where your experience aligns across the board — and where the gaps repeat.',
+    points: ['Patterns across multiple postings', 'Role positioning guidance', 'Priorities for what to learn or emphasize'],
   },
   {
-    goal: 'Interview preparation',
-    description: 'Know what to expect and prepare targeted examples. Build confidence by understanding the role deeply.',
+    goal: 'Updating your resume',
+    description:
+      'Stop guessing what to change. Revue tells you what employers in your target roles actually ask for — and whether your resume shows it.',
+    points: ['Strengths backed by posting overlap', 'Under-emphasized skills and keywords', 'Mid and Premium tiers add rewrite suggestions'],
   },
   {
-    goal: 'Resume optimization',
-    description: 'Get specific feedback on how well your resume matches what employers are looking for in your target roles.',
+    goal: 'Preparing for interviews',
+    description:
+      'Walk in knowing the role language, your strongest proof points, and the gaps you should be ready to address.',
+    points: ['Talking points from your report strengths', 'Premium: likely questions and gap scripts', 'Confidence from understanding the role deeply'],
+  },
+  {
+    goal: 'Comparing how you fit across roles',
+    description:
+      'Not sure which path is the better bet? Run reports against different posting sets and compare where your resume reads strongest.',
+    points: ['Side-by-side fit across role families', 'See which gaps are role-specific vs. recurring', 'Make a clearer call on where to focus your search'],
+  },
+  {
+    goal: 'Getting a second opinion without the wait',
+    description:
+      'Share your report link with a mentor, coach, or friend — they see the same structured analysis you do, without you re-explaining everything.',
+    points: ['Shareable link on every tier', 'PDF download on Basic and above', 'Structured format that is easy to discuss'],
   },
 ];
 
@@ -248,58 +271,19 @@ export function HomePage() {
           <p className="hero-panel__trial-note">No credit card. No commitment. Free until your trial credits run out.</p>
         </div>
 
-        <div className="hero-panel__feature-card">
-          <p className="eyebrow" style={{ marginBottom: '10px' }}>Editorial Snapshot</p>
-          <div className="feature-card__row">
-            <span>Common requirements</span>
-            <strong>Communication, systems thinking, product intuition</strong>
-          </div>
-          <div className="feature-card__row">
-            <span>Resume alignment</span>
-            <strong>Strong on execution, lighter on quantifiable leadership</strong>
-          </div>
-          <div className="feature-card__row">
-            <span>Interview focus</span>
-            <strong>Metrics, scope, and cross-functional influence</strong>
-          </div>
-        </div>
-      </section>
-
-      <section className="magazine-grid">
-        <div className="social-proof-grid">
-          <article className="social-proof-card">
-            <p className="eyebrow">Candidate feedback</p>
-            <blockquote>
-              "I stopped rewriting blindly. Revue showed exactly where I was strong and what to fix, and I landed two interviews in three weeks."
-            </blockquote>
-            <p className="social-proof-card__author">Avery M. | Product Operations Candidate</p>
-          </article>
-          <article className="social-proof-metrics" aria-label="social proof metrics">
-            <div>
-              <strong>1,200+</strong>
-              <span>reports generated</span>
-            </div>
-            <div>
-              <strong>4.8/5</strong>
-              <span>average user rating</span>
-            </div>
-            <div>
-              <strong>2.1x faster</strong>
-              <span>interview readiness time</span>
-            </div>
-          </article>
-        </div>
-      </section>
-
-      <section className="magazine-grid">
-        <div className="section-intro">
+        <div className="hero-panel__feature-card hero-panel__feature-card--mission">
           <p className="eyebrow">Why Revue</p>
-          <h2>Clarity over overwhelm—for your next chapter</h2>
+          <h3 className="hero-panel__mission-title">Clarity over overwhelm—for your next chapter</h3>
+          <p className="hero-panel__mission-copy">
+            Career decisions should not come from guesswork. Revue reads your target roles, reviews your resume,
+            and shows you where you fit — so you can spend less time analyzing and more time applying with confidence.
+          </p>
+          <ul className="hero-panel__mission-list">
+            <li>One calm report instead of scattered notes and generic AI prompts</li>
+            <li>Repeatable scoring you can compare across roles and resume versions</li>
+            <li>Clear priorities: what to fix first, not a wall of suggestions</li>
+          </ul>
         </div>
-        <p className="mission-statement">
-          Career decisions shouldn't come from intuition alone. Revue.ai reads the job market, reviews your background, and tells you exactly where
-          you fit. Save the analysis time. Use that energy for what matters: growth, interviews, and your next move.
-        </p>
       </section>
 
       <section className="magazine-grid" id="how-it-works">
@@ -330,42 +314,29 @@ export function HomePage() {
           <p className="eyebrow">Sample Report</p>
           <h2>See the actual deliverable before you pay</h2>
         </div>
-        <div className="sample-report-grid">
-          <figure className="sample-report-card sample-report-card--media">
-            <img
-              src="/revue_report_pic.png"
-              alt="Sample Revue report showing strengths, gaps, and recommendations."
-              className="sample-report-card__image"
-            />
-            <figcaption className="sample-report-card__caption">
-              A structured editorial report: fit overview, strengths, gaps, and recommended next steps — included on every tier.
-            </figcaption>
-          </figure>
-          <figure className="sample-report-card sample-report-card--accent sample-report-card--media">
-            <img
-              src="/revue_report_pic_2.png"
-              alt="Sample Revue fit overview showing match score, fit level, alignment similarity, and fit legend."
-              className="sample-report-card__image"
-            />
-            <figcaption className="sample-report-card__caption">
-              Real preview of the Fit Overview block from a generated report. It combines keyword overlap and alignment similarity so you can quickly see
-              both your current level and the next improvement threshold.
-            </figcaption>
-          </figure>
-        </div>
+        <SampleReportCarousel slides={reportSlides} />
       </section>
 
       <section className="magazine-grid">
         <div className="section-intro">
           <p className="eyebrow">Use Cases</p>
           <h2>When Revue.ai helps most</h2>
+          <p className="lede usecases-intro">
+            Whether you are applying to one dream role or exploring a new direction, Revue gives you a structured read
+            on fit — not a generic chat response.
+          </p>
         </div>
-        <div className="usecases-grid">
+        <div className="usecases-grid usecases-grid--expanded">
           {usecases.map((usecase) => (
-            <div key={usecase.goal} className="usecase-card">
+            <article key={usecase.goal} className="usecase-card usecase-card--expanded">
               <h3>{usecase.goal}</h3>
               <p>{usecase.description}</p>
-            </div>
+              <ul className="usecase-card__points">
+                {usecase.points.map((point) => (
+                  <li key={point}>{point}</li>
+                ))}
+              </ul>
+            </article>
           ))}
         </div>
       </section>
@@ -442,6 +413,11 @@ export function HomePage() {
             </tbody>
           </table>
         </div>
+
+        <p className="premium-unlock-note">
+          <strong>Premium unlocks</strong> target role deep-dive, full rewrite workspace, and interview prep.
+          Trial and Basic show blurred previews of those sections — upgrade when you are ready to apply, not before.
+        </p>
       </section>
 
       <section className="magazine-grid">
@@ -462,24 +438,6 @@ export function HomePage() {
         </div>
       </section>
 
-      <section className="magazine-grid premium-upsell-section">
-        <div className="section-intro">
-          <p className="eyebrow">Go deeper</p>
-          <h2>What Premium unlocks</h2>
-          <p className="lede">
-            Trial and Basic reports show blurred previews of these sections. Premium opens the full experience.
-          </p>
-        </div>
-        <div className="card-grid card-grid--three">
-          {premiumUpsell.map((item) => (
-            <article key={item.title} className="editorial-card">
-              <h3>{item.title}</h3>
-              <p>{item.description}</p>
-            </article>
-          ))}
-        </div>
-      </section>
-
       <section className="magazine-grid" id="faq">
         <div className="section-intro">
           <p className="eyebrow">FAQ</p>
@@ -495,11 +453,39 @@ export function HomePage() {
         </div>
       </section>
 
+      <section className="magazine-grid">
+        <div className="social-proof-grid">
+          <article className="social-proof-card">
+            <p className="eyebrow">Candidate feedback</p>
+            <blockquote>
+              "I stopped rewriting blindly. Revue showed exactly where I was strong and what to fix, and I landed two interviews in three weeks."
+            </blockquote>
+            <p className="social-proof-card__author">Avery M. | Product Operations Candidate</p>
+          </article>
+          <article className="social-proof-metrics" aria-label="social proof metrics">
+            <div>
+              <strong>1,200+</strong>
+              <span>reports generated</span>
+            </div>
+            <div>
+              <strong>4.8/5</strong>
+              <span>average user rating</span>
+            </div>
+            <div>
+              <strong>2.1x faster</strong>
+              <span>interview readiness time</span>
+            </div>
+          </article>
+        </div>
+      </section>
+
       <section className="magazine-grid closing-cta">
         <div className="section-intro">
           <p className="eyebrow">Ready When You Are</p>
-          <h2>Bring your resume. We will handle the signal extraction.</h2>
-          <p className="lede">Start with 3 free reports. Upgrade only when you need more depth or more reports.</p>
+          <h2>Your next role deserves a clearer read.</h2>
+          <p className="lede">
+            Upload your resume, add your target roles, and get a report you can actually use — starting with 3 free, no card required.
+          </p>
         </div>
         <div className="closing-cta__actions">
           <Link href="/signup" className="button button--primary">

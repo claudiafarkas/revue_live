@@ -282,6 +282,38 @@ main {
   line-height: 1.6;
 }
 
+.hero-panel__feature-card--mission {
+  gap: 14px;
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(29, 42, 38, 0.1);
+}
+
+.hero-panel__mission-title {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+  line-height: 1.15;
+  color: var(--ink);
+  font-family: 'Cormorant Garamond', serif;
+  font-weight: 600;
+}
+
+.hero-panel__mission-copy {
+  margin: 0;
+  color: #4f5d58;
+  line-height: 1.6;
+  font-size: 0.98rem;
+}
+
+.hero-panel__mission-list {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 8px;
+  color: #3a4742;
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
 .feature-card__row {
   display: grid;
   gap: 7px;
@@ -1019,6 +1051,18 @@ main {
 
 .account-plan-card--free {
   background: rgba(248, 244, 236, 0.88);
+}
+
+.account-plan-card--basic {
+  background: linear-gradient(165deg, rgba(255, 248, 240, 0.98), rgba(250, 235, 220, 0.88));
+  border-color: rgba(180, 120, 80, 0.35);
+  box-shadow: 0 10px 28px rgba(160, 100, 60, 0.08);
+}
+
+.account-plan-card--basic .account-plan-card__badge {
+  border-color: rgba(180, 120, 80, 0.28);
+  color: #7a4f32;
+  background: rgba(255, 255, 255, 0.82);
 }
 
 .account-plan-card--pro {
@@ -1843,11 +1887,35 @@ main {
   gap: 16px;
 }
 
+.usecases-grid--expanded {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.usecases-intro {
+  max-width: 62ch;
+  margin-top: 8px;
+}
+
 .usecase-card {
   display: grid;
   gap: 16px;
   padding: 32px;
   border-radius: 28px;
+}
+
+.usecase-card--expanded {
+  gap: 12px;
+  padding: 28px;
+}
+
+.usecase-card__points {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: #4f5d58;
 }
 
 .usecase-card:hover {
@@ -1953,6 +2021,96 @@ main {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
+}
+
+.sample-report-carousel {
+  border-radius: 28px;
+  border: 1px solid rgba(29, 42, 38, 0.12);
+  background: rgba(255, 255, 255, 0.76);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.sample-report-carousel__frame {
+  margin: 0;
+}
+
+.sample-report-carousel__image {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: min(72vh, 720px);
+  object-fit: contain;
+  background: rgba(248, 244, 236, 0.5);
+}
+
+.sample-report-carousel__caption {
+  padding: 18px 24px 8px;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: #4f5d58;
+}
+
+.sample-report-carousel__controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 8px 20px 20px;
+}
+
+.sample-report-carousel__nav {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid rgba(29, 42, 38, 0.14);
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--ink);
+  font-size: 1.1rem;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.sample-report-carousel__nav:hover {
+  background: rgba(248, 244, 236, 0.95);
+  border-color: rgba(93, 119, 103, 0.35);
+}
+
+.sample-report-carousel__dots {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.sample-report-carousel__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  border: none;
+  padding: 0;
+  background: rgba(29, 42, 38, 0.18);
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.sample-report-carousel__dot--active {
+  background: var(--sage-strong);
+  transform: scale(1.15);
+}
+
+.premium-unlock-note {
+  margin: 20px 0 0;
+  padding: 16px 18px;
+  border-radius: 12px;
+  border: 1px dashed rgba(93, 119, 103, 0.35);
+  background: rgba(248, 244, 236, 0.45);
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: #4f5d58;
+}
+
+.premium-unlock-note strong {
+  color: var(--ink);
 }
 
 .sample-report-card {
@@ -2178,6 +2336,7 @@ main {
   .value-list,
   .report-grid,
   .usecases-grid,
+  .usecases-grid--expanded,
   .sample-report-grid,
   .social-proof-grid {
     grid-template-columns: 1fr;
