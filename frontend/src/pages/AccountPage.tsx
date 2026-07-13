@@ -1,8 +1,11 @@
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 import { buildPreviewHtml, type ReportContent } from './ReportPage';
+import { PricingPlansPanel } from '../components/PricingPlansPanel';
 import { StepShell } from '../components/StepShell';
+import { UsageCounter } from '../components/UsageCounter';
 import { useAuth } from '../context/AuthContext';
+import { useCredits } from '../context/CreditsContext';
 import { authenticatedApiFetch, readJsonResponse } from '../utils/api';
 
 type HistoryItem = {
@@ -45,9 +48,27 @@ function formatDate(value: string | null | undefined): string {
   });
 }
 
+function formatPlanStatus(credits: {
+  free_reports_remaining: number;
+  credit_balance: number;
+  trial_reports_included: number;
+} | null) {
+  if (!credits) {
+    return 'Loading...';
+  }
+
+  if (credits.free_reports_remaining > 0) {
+    return `Free trial (${credits.free_reports_remaining} of ${credits.trial_reports_included} reports remaining)`;
+  }
+
+  const balance = credits.credit_balance;
+  return `${balance} credit${balance === 1 ? '' : 's'} available`;
+}
+
 export function AccountPage() {
   const router = useRouter();
   const { user, loading } = useAuth();
+  const { credits, loading: creditsLoading } = useCredits();
   const [activeTab, setActiveTab] = useState<'profile' | 'history' | 'plans'>('profile');
 
   useEffect(() => {
@@ -232,7 +253,7 @@ export function AccountPage() {
 
             <div className="account-kv">
               <span className="account-kv__label">Plan</span>
-              <p>Free</p>
+              <p>{formatPlanStatus(credits)}</p>
             </div>
 
             <div className="account-kv">
@@ -300,50 +321,28 @@ export function AccountPage() {
             ) : null}
           </section>
         ) : (
-          <section className="account-view" aria-label="Available plans">
-            <p className="account-history__intro">Pick a plan based on how many report generations you need and which advanced insights you want unlocked.</p>
-            <div className="account-plan-grid">
-              <article className="account-plan-card account-plan-card--free" aria-label="Free plan">
-                <p className="account-plan-card__badge">Free tier</p>
-                <h3>Explorer</h3>
-                <p className="account-plan-card__price">$0<span>/month</span></p>
-                <ul className="account-plan-card__features">
-                  <li>Up to 3 generations per month</li>
-                  <li>Basic match score only</li>
-                </ul>
-                <p className="account-plan-card__note">Best for first-time users testing role fit.</p>
-              </article>
-
-              <article className="account-plan-card account-plan-card--pro" aria-label="Pro plan">
-                <p className="account-plan-card__badge">Most Popular</p>
-                <h3>Pathfinder</h3>
-                <p className="account-plan-card__price">$15<span>/month</span></p>
-                <ul className="account-plan-card__features">
-                  <li>Up to 12 generations per month</li>
-                  <li>Everything in Explorer</li>
-                  <li>+</li>
-                  <li>Full scoring breakdown</li>
-                  <li>Recommendations section</li>
-                  <li>PDF export/download</li>
-                </ul>
-                <p className="account-plan-card__note">Ideal for active job seekers iterating weekly.</p>
-              </article>
-
-              <article className="account-plan-card account-plan-card--team" aria-label="Team plan">
-                <p className="account-plan-card__badge">Advanced</p>
-                <h3>Trailblazer</h3>
-                <p className="account-plan-card__price">$30<span>/month</span></p>
-                <ul className="account-plan-card__features">
-                  <li>Up to 25 generations per month</li>
-                  <li>Everything in Pathfinder</li>
-                  <li>+</li>
-                  <li>Shareable report links</li>
-                  <li>Version comparison (compare resume v1 vs v2)</li>
-                  <li>Industry specific interview prep</li>
-                </ul>
-                <p className="account-plan-card__note">Built for power users who tailor resumes across multiple roles.</p>
-              </article>
+          <section className="account-view account-plans" aria-label="Available plans">
+            <div className="account-plans__status">
+              <UsageCounter credits={credits} loading={creditsLoading} variant="inline" />
             </div>
+
+            <div className="pricing-trial-banner account-plans__trial-banner" aria-label="Free trial status">
+              <div>
+                <p className="eyebrow">Free trial</p>
+                <h2>
+                  {credits && credits.free_reports_remaining > 0
+                    ? `${credits.free_reports_remaining} free report${credits.free_reports_remaining === 1 ? '' : 's'} left`
+                    : 'Trial complete — buy credits to continue'}
+                </h2>
+                <p className="lede">
+                  {credits && credits.free_reports_remaining > 0
+                    ? 'Every trial report includes the full Revue Report experience — same content as Basic — with up to 3 job postings per report.'
+                    : 'You have used all free trial reports. Choose Basic, Mid, or Premium when you start your next workflow, or buy a credit bundle below.'}
+                </p>
+              </div>
+            </div>
+
+            <PricingPlansPanel showSectionIntro={false} />
           </section>
         )}
       </section>

@@ -1356,6 +1356,23 @@ main {
   color: #52635d;
 }
 
+.account-plans {
+  display: grid;
+  gap: 20px;
+}
+
+.account-plans__status {
+  margin-bottom: 4px;
+}
+
+.account-plans__trial-banner {
+  margin-bottom: 8px;
+}
+
+.account-plans__bundles-intro {
+  margin-top: 12px;
+}
+
 @media (max-width: 1080px) {
   .account-plan-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
