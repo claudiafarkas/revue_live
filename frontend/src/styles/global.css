@@ -613,15 +613,13 @@ main {
 
 .editorial-card__preview {
   margin-top: auto;
-  display: flex;
-  justify-content: center;
-  align-items: flex-end;
+  width: 100%;
   padding-top: 8px;
 }
 
 .editorial-card__preview img {
+  display: block;
   width: 100%;
-  max-width: 210px;
   height: auto;
   border-radius: 14px;
   border: 1px solid rgba(29, 42, 38, 0.1);
