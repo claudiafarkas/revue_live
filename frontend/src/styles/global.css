@@ -577,6 +577,11 @@ main {
 
 .card-grid--three {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+}
+
+.card-grid--workflow {
+  align-items: stretch;
 }
 
 .editorial-card,
@@ -591,6 +596,37 @@ main {
   display: grid;
   gap: 20px;
   min-height: 240px;
+}
+
+.editorial-card--workflow {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 420px;
+  height: 100%;
+}
+
+.editorial-card__copy {
+  display: grid;
+  gap: 12px;
+}
+
+.editorial-card__preview {
+  margin-top: auto;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  padding-top: 8px;
+}
+
+.editorial-card__preview img {
+  width: 100%;
+  max-width: 210px;
+  height: auto;
+  border-radius: 14px;
+  border: 1px solid rgba(29, 42, 38, 0.1);
+  box-shadow: 0 10px 28px rgba(29, 42, 38, 0.12);
+  object-fit: contain;
 }
 
 .editorial-card--section-1 {

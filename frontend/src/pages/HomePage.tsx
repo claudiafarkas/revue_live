@@ -2,26 +2,25 @@
 
 import Link from 'next/link';
 import { PricingPlansPanel } from '../components/PricingPlansPanel';
-import { SampleReportCarousel } from '../components/SampleReportCarousel';
 
-const workflow = [
-  'Add job postings',
-  'Upload your resume',
-  'Get your personalized Revue Report',
-];
-
-const reportSlides = [
+const workflowSteps = [
   {
-    src: '/revue_report_pic.png',
-    alt: 'Sample Revue report showing strengths, gaps, and recommendations.',
-    caption:
-      'The full Revue Report: fit overview, strengths, gaps, and recommended next steps — included on every tier.',
+    title: 'Add job postings',
+    description: 'Bring in target roles so Revue can identify what employers repeat.',
+    image: '/how-it-works/job-postings.png',
+    alt: 'Revue job postings step showing three posting fields and usage counter.',
   },
   {
-    src: '/revue_report_pic_2.png',
-    alt: 'Sample Revue fit overview showing match score, fit level, alignment similarity, and fit legend.',
-    caption:
-      'Fit Overview combines keyword overlap and alignment similarity so you can see where you stand and what to improve next.',
+    title: 'Upload your resume',
+    description: 'Upload your resume as a PDF and set the review in motion.',
+    image: '/how-it-works/resume.png',
+    alt: 'Revue resume upload step with drag-and-drop PDF upload area.',
+  },
+  {
+    title: 'Get your personalized Revue Report',
+    description: 'Receive a structured report that highlights fit, gaps, and priorities.',
+    image: '/how-it-works/report.png',
+    alt: 'Revue report showing fit overview, fit legend, and overall assessment.',
   },
 ];
 
@@ -149,30 +148,23 @@ export function HomePage() {
           <p className="eyebrow">How It Works</p>
           <h2>A measured, three-page flow</h2>
         </div>
-        <div className="card-grid card-grid--three">
-          {workflow.map((item, index) => (
-            <article key={item} className={`editorial-card editorial-card--section-${index + 1}`}>
-              <p className="editorial-card__index">0{index + 1}</p>
-              <h3>{item}</h3>
-              <p>
-                {index === 0 && 'Bring in target roles so Revue can identify what employers repeat.'}
-                {index === 1 && 'Upload your resume as a PDF and set the review in motion.'}
-                {index === 2 && 'Receive a structured report that highlights fit, gaps, and priorities.'}
-              </p>
+        <div className="card-grid card-grid--three card-grid--workflow">
+          {workflowSteps.map((step, index) => (
+            <article key={step.title} className={`editorial-card editorial-card--workflow editorial-card--section-${index + 1}`}>
+              <div className="editorial-card__copy">
+                <p className="editorial-card__index">0{index + 1}</p>
+                <h3>{step.title}</h3>
+                <p>{step.description}</p>
+              </div>
+              <div className="editorial-card__preview">
+                <img src={step.image} alt={step.alt} loading="lazy" />
+              </div>
             </article>
           ))}
         </div>
         <p className="privacy-note">
           Privacy first: your resume and job data are used only for your report generation and are never sold.
         </p>
-      </section>
-
-      <section className="magazine-grid">
-        <div className="section-intro">
-          <p className="eyebrow">Sample Report</p>
-          <h2>See the actual deliverable before you pay</h2>
-        </div>
-        <SampleReportCarousel slides={reportSlides} />
       </section>
 
       <section className="magazine-grid">
