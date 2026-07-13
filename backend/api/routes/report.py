@@ -3,7 +3,7 @@
 import logging
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 
 from api.schemas.credits import (
     ReportAccessResponse,
@@ -11,7 +11,7 @@ from api.schemas.credits import (
     ReportUpgradeRequest,
     ReportUpgradeResponse,
 )
-from api.schemas.report import ReportContentResponse, ReportPdfRenderRequest, ReportStatusResponse, WorkflowHistoryResponse
+from api.schemas.report import ReportContentResponse, ReportStatusResponse, WorkflowHistoryResponse
 from api.services.auth import AuthenticatedUser, get_current_user
 from api.services.admin import is_admin_user
 from api.services.credits import (
@@ -23,7 +23,7 @@ from api.services.credits import (
 )
 from api.services.tiers import build_access_map, normalize_report_tier
 from api.services.database import get_report_content, get_report_snapshot, get_resume_file, list_workflow_history
-from api.services.report_pdf import render_report_pdf
+from api.services.report_pdf import generate_report_pdf_bytes, render_report_pdf
 
 router = APIRouter(prefix="/report", tags=["report"])
 logger = logging.getLogger(__name__)
@@ -237,20 +237,12 @@ def get_report_content_route(
 	)
 
 
-@router.post("/{job_id}/download")
-def download_report(
+def _resolve_pdf_download_access(
 	job_id: str,
-	payload: ReportPdfRenderRequest,
-	preview_tier: str | None = Query(default=None),
-	current_user: AuthenticatedUser = Depends(get_current_user),
-) -> Response:
-	"""Convert client-built report HTML into a formatted PDF export."""
-	logger.info(
-		"Report PDF download requested: job_id=%s uid=%s preview_tier=%s",
-		job_id,
-		current_user.uid,
-		preview_tier,
-	)
+	current_user: AuthenticatedUser,
+	preview_tier: str | None,
+) -> dict:
+	"""Return tier access metadata for a PDF download or raise HTTPException."""
 	try:
 		access = get_report_access(job_id, current_user.uid)
 	except Exception as exc:
@@ -295,15 +287,10 @@ def download_report(
 			detail="PDF download requires Basic tier or above. Browser print (Cmd+P) breaks layout — upgrade for a formatted PDF.",
 		)
 
-	try:
-		pdf_bytes = render_report_pdf(payload.html)
-	except Exception as exc:
-		logger.exception("Failed to render report PDF: job_id=%s", job_id)
-		raise HTTPException(
-			status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-			detail="Unable to generate report PDF.",
-		) from exc
+	return pdf_access
 
+
+def _pdf_download_response(job_id: str, pdf_bytes: bytes, report_tier: str) -> Response:
 	filename = f"revue-report-{job_id}.pdf"
 	encoded_filename = quote(filename)
 	return Response(
@@ -311,9 +298,107 @@ def download_report(
 		media_type="application/pdf",
 		headers={
 			"Content-Disposition": f'attachment; filename*=UTF-8\'\'{encoded_filename}',
-			"X-Report-Tier": str(pdf_access.get("report_tier", "unknown")),
+			"X-Report-Tier": report_tier,
 		},
 	)
+
+
+@router.api_route("/{job_id}/download", methods=["GET", "POST"])
+async def download_report(
+	request: Request,
+	job_id: str,
+	preview_tier: str | None = Query(default=None),
+	current_user: AuthenticatedUser = Depends(get_current_user),
+) -> Response:
+	"""Convert report HTML into a formatted PDF export."""
+	logger.info(
+		"Report PDF download requested: job_id=%s uid=%s preview_tier=%s method=%s",
+		job_id,
+		current_user.uid,
+		preview_tier,
+		request.method,
+	)
+
+	pdf_access = _resolve_pdf_download_access(job_id, current_user, preview_tier)
+	report_tier = str(pdf_access.get("report_tier", "unknown"))
+
+	if request.method == "POST":
+		try:
+			body = await request.json()
+		except Exception as exc:
+			raise HTTPException(
+				status_code=status.HTTP_400_BAD_REQUEST,
+				detail="PDF download requires a JSON body with an html field.",
+			) from exc
+
+		if not isinstance(body, dict):
+			raise HTTPException(
+				status_code=status.HTTP_400_BAD_REQUEST,
+				detail="PDF download requires a JSON body with an html field.",
+			)
+
+		html = body.get("html")
+		if not isinstance(html, str) or not html.strip():
+			raise HTTPException(
+				status_code=status.HTTP_400_BAD_REQUEST,
+				detail="PDF download requires a non-empty html field.",
+			)
+
+		try:
+			pdf_bytes = render_report_pdf(html)
+		except Exception as exc:
+			logger.exception("Failed to render report PDF: job_id=%s", job_id)
+			raise HTTPException(
+				status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+				detail="Unable to generate report PDF.",
+			) from exc
+
+		return _pdf_download_response(job_id, pdf_bytes, report_tier)
+
+	# Legacy GET fallback for older API clients or during rollout.
+	try:
+		snapshot = get_report_content(job_id, current_user.uid)
+	except Exception as exc:
+		logger.exception("Failed to read report content for download: job_id=%s", job_id)
+		raise HTTPException(
+			status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+			detail="Unable to read report content from PostgreSQL.",
+		) from exc
+
+	if snapshot is None:
+		raise HTTPException(
+			status_code=status.HTTP_404_NOT_FOUND,
+			detail=f"Unknown job_id '{job_id}'.",
+		)
+
+	report_json = snapshot.get("report_json")
+	if not isinstance(report_json, dict) or not report_json:
+		raise HTTPException(
+			status_code=status.HTTP_409_CONFLICT,
+			detail="Report content is not available yet for this job.",
+		)
+
+	source_documents = snapshot.get("source_documents")
+	if source_documents is not None and not isinstance(source_documents, dict):
+		source_documents = None
+
+	try:
+		pdf_bytes = generate_report_pdf_bytes(
+			job_id=job_id,
+			status=str(snapshot.get("status", "unknown")),
+			stage=str(snapshot.get("stage", "unknown")),
+			report_json=report_json,
+			access=pdf_access,
+			source_documents=source_documents,
+		)
+	except Exception as exc:
+		logger.exception("Failed to generate legacy report PDF: job_id=%s", job_id)
+		raise HTTPException(
+			status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+			detail="Unable to generate report PDF.",
+		) from exc
+
+	return _pdf_download_response(job_id, pdf_bytes, report_tier)
 
 
 @router.get("/{job_id}/resume-file")

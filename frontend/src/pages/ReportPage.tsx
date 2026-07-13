@@ -1381,7 +1381,7 @@ export function ReportPage() {
         isAdminPreviewing && adminPreviewTier
           ? `?preview_tier=${encodeURIComponent(adminPreviewTier)}`
           : '';
-      const response = await authenticatedApiFetch(
+      let response = await authenticatedApiFetch(
         `/report/${encodeURIComponent(activeJobId)}/download${previewQuery}`,
         {
           method: 'POST',
@@ -1391,6 +1391,10 @@ export function ReportPage() {
           body: JSON.stringify({ html }),
         },
       );
+
+      if (response.status === 405) {
+        response = await authenticatedApiFetch(`/report/${encodeURIComponent(activeJobId)}/download${previewQuery}`);
+      }
       if (!response.ok) {
         const body = (await readJsonResponse(response)) as { detail?: string } | null;
         const detail =
