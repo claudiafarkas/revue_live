@@ -3157,3 +3157,240 @@ main {
     flex: 1 1 100%;
   }
 }
+
+.admin-report-tier-dropdown {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(228, 235, 226, 0.72);
+  border: 1px solid rgba(93, 119, 103, 0.2);
+}
+
+.admin-report-tier-dropdown__label {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #4d5d56;
+}
+
+.admin-report-tier-dropdown__select {
+  border: 1px solid rgba(29, 42, 38, 0.14);
+  border-radius: 999px;
+  padding: 6px 12px;
+  background: #fffdf8;
+  font: inherit;
+  font-size: 0.88rem;
+}
+
+.admin-report-tier-dropdown__reset,
+.admin-report-tier-dropdown__badge {
+  font-size: 0.78rem;
+  color: #4d5d56;
+}
+
+.admin-report-tier-dropdown__reset {
+  border: 0;
+  background: transparent;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.report-meta__preview {
+  color: #6d7b73;
+  font-style: italic;
+}
+
+.report-conclusion__snapshot {
+  margin-top: 12px;
+  padding: 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.58);
+  border: 1px solid rgba(122, 109, 86, 0.18);
+}
+
+.report-conclusion__role-line {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+.report-conclusion__tab-links {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(29, 42, 38, 0.1);
+}
+
+.report-conclusion__tab-links-title {
+  margin: 0 0 12px;
+  font-size: 0.92rem;
+  color: var(--muted);
+}
+
+.report-conclusion__tab-links-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.report-conclusion__tab-link {
+  display: grid;
+  gap: 4px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(93, 119, 103, 0.18);
+  background: rgba(228, 235, 226, 0.35);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.report-conclusion__tab-link strong {
+  font-size: 0.95rem;
+}
+
+.report-conclusion__tab-link span {
+  font-size: 0.84rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.report-premium-block {
+  margin-top: 22px;
+  display: grid;
+  gap: 10px;
+}
+
+.report-premium-block__eyebrow {
+  margin: 0;
+  font-size: 0.78rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #6a624d;
+  font-weight: 600;
+}
+
+.report-premium-block__body {
+  margin: 0;
+  line-height: 1.65;
+  color: #2a3632;
+}
+
+.report-pivot-plan,
+.report-tailored-tips {
+  display: grid;
+  gap: 12px;
+}
+
+.report-pivot-plan__card,
+.report-tailored-tips__card {
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(29, 42, 38, 0.1);
+  background: rgba(255, 255, 255, 0.62);
+}
+
+.report-pivot-plan__header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.report-pivot-plan__focus {
+  margin: 0 0 8px;
+  color: #3d4b46;
+}
+
+.report-pivot-plan__card ul,
+.report-ats-notes {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 8px;
+}
+
+.report-tailored-tips__area {
+  margin: 0 0 6px;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #5b6662;
+}
+
+.report-tailored-tips__tip {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.report-tailored-tips__prompt {
+  margin: 10px 0 0;
+  font-size: 0.9rem;
+  color: #3d4b46;
+}
+
+.report-recruiter-glance {
+  display: grid;
+  gap: 14px;
+}
+
+.report-recruiter-glance__score {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.report-recruiter-glance__score strong {
+  font-size: 2.4rem;
+  line-height: 1;
+}
+
+.report-recruiter-glance__signals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.report-recruiter-glance__signal {
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.62);
+  border: 1px solid rgba(29, 42, 38, 0.1);
+}
+
+.report-recruiter-glance__signal-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.report-recruiter-deep-dive {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.report-recruiter-deep-dive__section h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+.report-ats-resume {
+  margin: 0;
+  padding: 16px;
+  border-radius: 14px;
+  background: #fbf8f2;
+  border: 1px solid rgba(29, 42, 38, 0.1);
+  white-space: pre-wrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  max-height: 420px;
+  overflow: auto;
+}
+
+.report-ats-keywords {
+  margin: 0;
+  font-size: 0.9rem;
+}

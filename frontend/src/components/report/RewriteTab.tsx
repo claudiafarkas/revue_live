@@ -1,6 +1,8 @@
+import { useMemo, useState } from 'react';
 import { LockedSection } from '../LockedSection';
 import type { PaidReportTier, ReportTier } from '../../types/credits';
 import type { TabAccessLevel } from '../../types/report';
+import { buildAtsResumeResult } from '../../utils/atsResume';
 import { nextTierForFeature, upgradeCreditDelta } from '../../utils/reportUpgrade';
 
 export type RewriteEntry = {
@@ -14,6 +16,11 @@ type RewriteTabProps = {
   accessLevel: TabAccessLevel;
   rewrites: RewriteEntry[];
   currentTier: ReportTier;
+  resumeText: string;
+  matchedKeywords: string[];
+  missingKeywords: string[];
+  primaryRole: string | null;
+  fitLabel: string;
   onUpgrade: (tier: PaidReportTier) => void;
   upgrading?: boolean;
 };
@@ -38,6 +45,113 @@ function RewriteWorkspace({ rewrites }: { rewrites: RewriteEntry[] }) {
   );
 }
 
+function RecruiterReviewPanel({
+  resumeText,
+  rewrites,
+  matchedKeywords,
+  missingKeywords,
+  primaryRole,
+  fitLabel,
+}: {
+  resumeText: string;
+  rewrites: RewriteEntry[];
+  matchedKeywords: string[];
+  missingKeywords: string[];
+  primaryRole: string | null;
+  fitLabel: string;
+}) {
+  const [showDeepDive, setShowDeepDive] = useState(false);
+  const atsResult = useMemo(
+    () =>
+      buildAtsResumeResult({
+        resumeText,
+        rewrites,
+        matchedKeywords,
+        missingKeywords,
+        primaryRole,
+        fitLabel,
+      }),
+    [resumeText, rewrites, matchedKeywords, missingKeywords, primaryRole, fitLabel],
+  );
+
+  if (!atsResult) {
+    return (
+      <section className="report-premium-block">
+        <p className="report-premium-block__eyebrow">ATS-friendly resume</p>
+        <p className="report-premium-block__body">Upload resume text is required to generate an ATS-friendly draft.</p>
+      </section>
+    );
+  }
+
+  return (
+    <div className="report-premium-rewrite">
+      <section className="report-premium-block">
+        <p className="report-premium-block__eyebrow">Recruiter glance review</p>
+        <div className="report-recruiter-glance">
+          <div className="report-recruiter-glance__score">
+            <strong>{atsResult.glance.overall}</strong>
+            <span>{atsResult.glance.label}</span>
+          </div>
+          <p className="report-recruiter-glance__headline">{atsResult.glance.headline}</p>
+          <div className="report-recruiter-glance__signals">
+            {atsResult.glance.signals.map((signal) => (
+              <article key={signal.label} className="report-recruiter-glance__signal">
+                <div className="report-recruiter-glance__signal-top">
+                  <span>{signal.label}</span>
+                  <strong>{signal.score}</strong>
+                </div>
+                <p>{signal.note}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+        <button
+          type="button"
+          className="button button--ghost report-recruiter-glance__toggle"
+          onClick={() => setShowDeepDive((value) => !value)}
+        >
+          {showDeepDive ? 'Hide deeper recruiter read' : 'Show deeper recruiter read'}
+        </button>
+        {showDeepDive ? (
+          <div className="report-recruiter-deep-dive">
+            <p>{atsResult.deepDive.summary}</p>
+            {atsResult.deepDive.sections.map((section) => (
+              <article key={section.title} className="report-recruiter-deep-dive__section">
+                <h3>{section.title}</h3>
+                <p>
+                  <strong>Assessment:</strong> {section.assessment}
+                </p>
+                <p>
+                  <strong>Fix:</strong> {section.fix}
+                </p>
+              </article>
+            ))}
+          </div>
+        ) : null}
+      </section>
+
+      <section className="report-premium-block">
+        <p className="report-premium-block__eyebrow">ATS-friendly resume draft</p>
+        <p className="report-premium-block__body">
+          Generated from your uploaded resume, premium rewrites, and posting keyword gaps. Copy this into a plain-text or
+          DOCX template for ATS submission.
+        </p>
+        <ul className="report-ats-notes">
+          {atsResult.formattingNotes.map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+        </ul>
+        {atsResult.keywordsAdded.length ? (
+          <p className="report-ats-keywords">
+            <strong>Keywords to surface explicitly:</strong> {atsResult.keywordsAdded.join(', ')}
+          </p>
+        ) : null}
+        <pre className="report-ats-resume">{atsResult.atsResumeText}</pre>
+      </section>
+    </div>
+  );
+}
+
 const SAMPLE_REWRITE: RewriteEntry = {
   key: 'preview',
   before: 'Built dashboards and reports for stakeholders across multiple business units.',
@@ -50,6 +164,11 @@ export function RewriteTab({
   accessLevel,
   rewrites,
   currentTier,
+  resumeText,
+  matchedKeywords,
+  missingKeywords,
+  primaryRole,
+  fitLabel,
   onUpgrade,
   upgrading = false,
 }: RewriteTabProps) {
@@ -62,7 +181,7 @@ export function RewriteTab({
         <p className="eyebrow report-card__label">Rewrite</p>
         <h2 className="report-card__title">Resume rewrite workspace</h2>
         <p className="report-card__body report-card__body--lede">
-          Get before/after bullet rewrites grounded in your uploaded resume and target posting gaps.
+          Get before/after bullet rewrites, recruiter scoring, and an ATS-friendly resume draft grounded in your upload.
         </p>
         <LockedSection
           title="Quick-win rewrite tip"
@@ -98,13 +217,23 @@ export function RewriteTab({
       </h2>
       <p className="report-card__body report-card__body--lede">
         {accessLevel === 'one_tip'
-          ? 'One grounded rewrite to strengthen alignment fast. Upgrade to Premium for the full workspace.'
-          : 'Before/after bullet rewrites grounded in your resume and posting gaps.'}
+          ? 'One grounded rewrite to strengthen alignment fast. Upgrade to Premium for every rewrite, recruiter scoring, and an ATS draft.'
+          : 'Every rewrite suggestion in one workspace, plus recruiter review and an ATS-friendly resume draft.'}
       </p>
       <RewriteWorkspace rewrites={visibleRewrites} />
+      {accessLevel === 'full' ? (
+        <RecruiterReviewPanel
+          resumeText={resumeText}
+          rewrites={visibleRewrites}
+          matchedKeywords={matchedKeywords}
+          missingKeywords={missingKeywords}
+          primaryRole={primaryRole}
+          fitLabel={fitLabel}
+        />
+      ) : null}
       {accessLevel === 'one_tip' ? (
         <div className="report-tab-panel__inline-upgrade">
-          <p>Want every rewrite suggestion in one workspace?</p>
+          <p>Want every rewrite, recruiter scoring, and an ATS-friendly resume draft?</p>
           <button
             type="button"
             className="button button--secondary"

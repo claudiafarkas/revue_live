@@ -11,8 +11,11 @@ import { StepShell } from '../components/StepShell';
 import { UsageCounter } from '../components/UsageCounter';
 import { useCredits } from '../context/CreditsContext';
 import { useRevue } from '../context/RevueContext';
+import { useAdminReportTierPreview } from '../hooks/useAdminReportTierPreview';
 import type { PaidReportTier } from '../types/credits';
 import type { ReportAccessResponse, ReportShareResponse, ReportTabId, ReportUpgradeResponse } from '../types/report';
+import { setAdminReportActualTier } from '../utils/adminReportPreview';
+import { applyReportTierPreview } from '../utils/reportAccess';
 import { authenticatedApiFetch, readJsonResponse } from '../utils/api';
 import { getUpgradePaths, upgradeCreditDelta } from '../utils/reportUpgrade';
 import { formatPipelineStatus } from '../utils/status';
@@ -1190,6 +1193,7 @@ export function ReportPage() {
   const router = useRouter();
   const { jobId, resetWorkflow } = useRevue();
   const { credits, loading: creditsLoading, refreshCredits } = useCredits();
+  const { previewTier: adminPreviewTier } = useAdminReportTierPreview();
   const [reportContent, setReportContent] = useState<ReportContent | null>(null);
   const [reportAccess, setReportAccess] = useState<ReportAccessResponse | null>(null);
   const [activeTab, setActiveTab] = useState<ReportTabId>('overview');
@@ -1267,6 +1271,7 @@ export function ReportPage() {
         setReportContent(content);
         if (accessResponse.ok && accessBody && 'report_tier' in accessBody) {
           setReportAccess(accessBody);
+          setAdminReportActualTier(accessBody.report_tier);
         } else {
           setReportAccess(null);
         }
@@ -1306,6 +1311,19 @@ export function ReportPage() {
   const coreSections = reportSections.filter((section) => section.title !== 'Recommended Next Steps');
   const roleGuidance = inferRoleGuidance(reportContent);
   const groupedRecommendations = splitRecommendations(recommendationSection?.items || [], reportContent?.source_documents?.resume_text || '');
+  const effectiveReportAccess = useMemo(() => {
+    if (!reportAccess) {
+      return null;
+    }
+
+    if (credits?.is_admin && adminPreviewTier) {
+      return applyReportTierPreview(reportAccess, adminPreviewTier);
+    }
+
+    return reportAccess;
+  }, [reportAccess, credits?.is_admin, adminPreviewTier]);
+
+  const matchedKeywords = filterReportKeywords(reportContent?.report_json.highlights?.matched_keywords || []);
   const missingKeywords = filterReportKeywords(reportContent?.report_json.highlights?.missing_keywords || []);
   const rewriteRecommendations = groupedRecommendations.rewrites.length
     ? groupedRecommendations.rewrites
@@ -1316,8 +1334,9 @@ export function ReportPage() {
     primaryRole: roleGuidance?.primaryRole,
     recommendations: recommendationSection?.items || [],
   });
-  const upgradePaths = getUpgradePaths(reportAccess?.report_tier || 'trial');
-  const canDownloadPdf = Boolean(reportAccess?.pdf_download);
+  const upgradePaths = getUpgradePaths(effectiveReportAccess?.report_tier || 'trial');
+  const canDownloadPdf = Boolean(effectiveReportAccess?.pdf_download);
+  const isAdminPreviewing = Boolean(credits?.is_admin && adminPreviewTier);
 
   async function handleDownloadPdf() {
     if (!reportContent || !canDownloadPdf) {
@@ -1453,9 +1472,10 @@ export function ReportPage() {
                   ? 'Loading generated report...'
                   : 'No report available.'}
             </p>
-            {reportAccess ? (
+            {effectiveReportAccess ? (
               <p className="report-meta__tier">
-                Report tier: <strong>{reportAccess.report_tier}</strong>
+                Report tier: <strong>{effectiveReportAccess.report_tier}</strong>
+                {isAdminPreviewing ? <span className="report-meta__preview"> · admin preview</span> : null}
               </p>
             ) : null}
           </div>
@@ -1486,7 +1506,7 @@ export function ReportPage() {
                   disabled={!reportContent || isUpgrading}
                   onClick={() => void handleUpgradeReport('basic')}
                 >
-                  Unlock PDF · +{upgradeCreditDelta(reportAccess?.report_tier || 'trial', 'basic')} credit
+                  Unlock PDF · +{upgradeCreditDelta(effectiveReportAccess?.report_tier || 'trial', 'basic')} credit
                 </button>
               </div>
             )}
@@ -1502,7 +1522,7 @@ export function ReportPage() {
         </section>
 
         {shareMessage ? <p className="field-group__message">{shareMessage}</p> : null}
-        {upgradePaths.length ? (
+        {upgradePaths.length > 0 && !isAdminPreviewing ? (
           <div className="report-inline-upgrades">
             {upgradePaths.map((path) => (
               <ReportUpgradeButton
@@ -1630,58 +1650,21 @@ export function ReportPage() {
             <article className="report-conclusion">
               <p className="eyebrow report-card__label">Conclusion</p>
               <h2 className="report-card__title report-card__title--conclusion">{recommendationSection.title}</h2>
-              {roleGuidance ? (
-                <section className="report-role-guidance">
-                  <p className="report-role-guidance__eyebrow">Role Positioning</p>
-                  {roleGuidance.primaryRole ? (
-                    <>
-                      <p className="report-role-guidance__label">Identified role family</p>
-                      <p className="report-role-guidance__primary"><strong>{roleGuidance.primaryRole}</strong></p>
-                    </>
+              {roleGuidance?.primaryRole || roleGuidance?.currentResumeRead ? (
+                <section className="report-conclusion__snapshot">
+                  <p className="report-role-guidance__eyebrow">At a glance</p>
+                  {roleGuidance?.primaryRole ? (
+                    <p className="report-conclusion__role-line">
+                      Current read: <strong>{roleGuidance.primaryRole}</strong>
+                    </p>
                   ) : null}
-                  <p className="report-role-guidance__lead">{roleGuidance.currentResumeRead}</p>
-                  {roleGuidance.betterFitRoles.length ? (
-                    <>
-                      <p className="report-role-guidance__label">Top 3 adjacent roles right now</p>
-                      <div className="report-role-guidance__roles">
-                        {roleGuidance.betterFitRoles.map((role) => (
-                          <span key={role} className="report-role-guidance__role">{role}</span>
-                        ))}
-                      </div>
-                    </>
-                  ) : null}
-                  <p className="report-role-guidance__summary">{roleGuidance.pivotSummary}</p>
-                  {roleGuidance.pivotTips.length ? (
-                    <ul className="report-role-guidance__tips">
-                      {roleGuidance.pivotTips.map((tip) => (
-                        <li key={tip}>{tip}</li>
-                      ))}
-                    </ul>
+                  {roleGuidance?.currentResumeRead ? (
+                    <p className="report-card__body">{roleGuidance.currentResumeRead}</p>
                   ) : null}
                 </section>
               ) : null}
-              {recommendationSection.items?.length ? (
+              {groupedRecommendations.others.length ? (
                 <ul className="report-recommendations">
-                  {rewriteRecommendations.length ? (
-                    <li className="report-recommendation report-recommendation--rewrite">
-                      <p className="report-recommendation__label">Rewrite suggestions</p>
-                      <div className="report-recommendation__group">
-                        {rewriteRecommendations.map((parsed) => (
-                          <div key={parsed.key} className="report-recommendation__entry">
-                            <p className="report-recommendation__line">
-                              <span className="report-recommendation__tag">Current</span>
-                              <span className="report-recommendation__quote">{parsed.before}</span>
-                            </p>
-                            <p className="report-recommendation__line">
-                              <span className="report-recommendation__tag report-recommendation__tag--next">Updated</span>
-                              <span className="report-recommendation__quote report-recommendation__quote--after">{parsed.after}</span>
-                            </p>
-                            <p className="report-recommendation__why">Why this helps: {parsed.why}</p>
-                          </div>
-                        ))}
-                      </div>
-                    </li>
-                  ) : null}
                   {groupedRecommendations.others.map((item) => (
                     <li key={item} className="report-recommendation">{item}</li>
                   ))}
@@ -1689,6 +1672,23 @@ export function ReportPage() {
               ) : recommendationSection.body ? (
                 <p className="report-card__body">{recommendationSection.body}</p>
               ) : null}
+              <div className="report-conclusion__tab-links">
+                <p className="report-conclusion__tab-links-title">Go deeper in dedicated tabs</p>
+                <div className="report-conclusion__tab-links-grid">
+                  <button type="button" className="report-conclusion__tab-link" onClick={() => setActiveTab('target-role')}>
+                    <strong>Target Role</strong>
+                    <span>Pivot plan and tailored tips in Premium</span>
+                  </button>
+                  <button type="button" className="report-conclusion__tab-link" onClick={() => setActiveTab('rewrite')}>
+                    <strong>Rewrite</strong>
+                    <span>Full workspace, recruiter scoring, and ATS draft in Premium</span>
+                  </button>
+                  <button type="button" className="report-conclusion__tab-link" onClick={() => setActiveTab('interview')}>
+                    <strong>Interview Prep</strong>
+                    <span>Rehearsal prompts based on your gaps</span>
+                  </button>
+                </div>
+              </div>
             </article>
           ) : null}
         </section>
@@ -1697,9 +1697,11 @@ export function ReportPage() {
 
         {activeTab === 'target-role' ? (
           <TargetRoleTab
-            accessLevel={reportAccess?.target_role_tab || 'teaser'}
+            accessLevel={effectiveReportAccess?.target_role_tab || 'teaser'}
             roleGuidance={roleGuidance}
-            currentTier={reportAccess?.report_tier || 'trial'}
+            currentTier={effectiveReportAccess?.report_tier || 'trial'}
+            missingKeywords={missingKeywords}
+            fitLabel={reportSummary.fitLabel}
             onUpgrade={(tier) => void handleUpgradeReport(tier)}
             upgrading={isUpgrading}
           />
@@ -1707,9 +1709,14 @@ export function ReportPage() {
 
         {activeTab === 'rewrite' ? (
           <RewriteTab
-            accessLevel={reportAccess?.rewrite_tab || 'teaser'}
+            accessLevel={effectiveReportAccess?.rewrite_tab || 'teaser'}
             rewrites={rewriteRecommendations}
-            currentTier={reportAccess?.report_tier || 'trial'}
+            currentTier={effectiveReportAccess?.report_tier || 'trial'}
+            resumeText={reportContent?.source_documents?.resume_text || ''}
+            matchedKeywords={matchedKeywords}
+            missingKeywords={missingKeywords}
+            primaryRole={roleGuidance?.primaryRole || null}
+            fitLabel={reportSummary.fitLabel}
             onUpgrade={(tier) => void handleUpgradeReport(tier)}
             upgrading={isUpgrading}
           />
@@ -1717,17 +1724,17 @@ export function ReportPage() {
 
         {activeTab === 'interview' ? (
           <InterviewPrepTab
-            accessLevel={reportAccess?.interview_tab || 'teaser'}
+            accessLevel={effectiveReportAccess?.interview_tab || 'teaser'}
             interviewPrep={interviewPrep}
-            currentTier={reportAccess?.report_tier || 'trial'}
+            currentTier={effectiveReportAccess?.report_tier || 'trial'}
             onUpgrade={(tier) => void handleUpgradeReport(tier)}
             upgrading={isUpgrading}
           />
         ) : null}
 
-        {reportAccess ? (
+        {effectiveReportAccess && !isAdminPreviewing ? (
           <ReportUpsellCards
-            currentTier={reportAccess.report_tier}
+            currentTier={effectiveReportAccess.report_tier}
             onUpgrade={(tier) => void handleUpgradeReport(tier)}
             upgrading={isUpgrading}
           />
