@@ -20,6 +20,7 @@ import { buildExpandedInterviewPrep } from '../utils/interviewPrep';
 import { authenticatedApiFetch, readJsonResponse } from '../utils/api';
 import { getUpgradePaths, upgradeCreditDelta } from '../utils/reportUpgrade';
 import { formatPipelineStatus } from '../utils/status';
+import { buildMergedReportPdfHtml } from '../utils/reportPdfHtml';
 import { workflowLog } from '../utils/workflowLogger';
 
 const REPORT_STOPWORDS = new Set([
@@ -1347,7 +1348,7 @@ export function ReportPage() {
   const isAdminPreviewing = Boolean(credits?.is_admin && adminPreviewTier);
 
   async function handleDownloadPdf() {
-    if (!reportContent || !canDownloadPdf || !activeJobId) {
+    if (!reportContent || !canDownloadPdf || !activeJobId || !effectiveReportAccess) {
       return;
     }
 
@@ -1355,12 +1356,40 @@ export function ReportPage() {
     setDownloadMessage('');
 
     try {
+      const html = buildMergedReportPdfHtml({
+        jobId: reportContent.job_id,
+        status: reportContent.status,
+        stage: reportContent.stage,
+        access: effectiveReportAccess,
+        reportSummary,
+        coreSections,
+        recommendationSection,
+        roleGuidance,
+        groupedRecommendations,
+        matchedKeywords,
+        missingKeywords,
+        rewriteRecommendations,
+        interviewPrep,
+        resumeText: reportContent.source_documents?.resume_text || '',
+        legendGuidance,
+        activeFitBand,
+        matchBand,
+        embeddingBand,
+      });
+
       const previewQuery =
         isAdminPreviewing && adminPreviewTier
           ? `?preview_tier=${encodeURIComponent(adminPreviewTier)}`
           : '';
       const response = await authenticatedApiFetch(
         `/report/${encodeURIComponent(activeJobId)}/download${previewQuery}`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ html }),
+        },
       );
       if (!response.ok) {
         const body = (await readJsonResponse(response)) as { detail?: string } | null;

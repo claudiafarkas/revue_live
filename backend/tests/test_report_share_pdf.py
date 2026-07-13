@@ -1,10 +1,9 @@
-"""Tests for shared report sanitization and PDF export."""
+"""Tests for shared report sanitization and PDF rendering."""
 
 from __future__ import annotations
 
-from api.services.report_pdf import build_report_pdf_html, render_report_pdf
+from api.services.report_pdf import render_report_pdf
 from api.services.report_share import build_shared_overview
-from api.services.tiers import build_access_map
 
 
 def _sample_report_json() -> dict:
@@ -50,80 +49,10 @@ def test_build_shared_overview_strips_premium_fields() -> None:
     assert overview["recommendations"][0].startswith("Add one quantified")
 
 
-def test_build_report_pdf_html_includes_tier_appendix_for_premium() -> None:
-    html = build_report_pdf_html(
-        job_id="job-123",
-        status="completed",
-        stage="report_ready",
-        report_json=_sample_report_json(),
-        access=build_access_map("premium"),
-        source_documents={"resume_text": "Built dashboards with SQL.", "postings": ["Data Analyst role"]},
-    )
-
-    assert "Target Role" in html
-    assert "Rewrite workspace" in html
-    assert "Interview Prep" in html
-    assert "Uploaded Resume Text" in html
-
-
-def test_build_report_pdf_html_basic_is_overview_only() -> None:
-    html = build_report_pdf_html(
-        job_id="job-123",
-        status="completed",
-        stage="report_ready",
-        report_json=_sample_report_json(),
-        access=build_access_map("basic"),
-    )
-
-    assert "Overall Assessment" in html
-    assert "Target Role" not in html
-    assert "Quick-win rewrite" not in html
-    assert "Rewrite workspace" not in html
-    assert "Interview Prep" not in html
-
-
-def test_build_report_pdf_html_mid_includes_snapshot_and_one_tip() -> None:
-    html = build_report_pdf_html(
-        job_id="job-123",
-        status="completed",
-        stage="report_ready",
-        report_json=_sample_report_json(),
-        access=build_access_map("mid"),
-    )
-
-    assert "Target Role — Snapshot" in html
-    assert "Quick-win rewrite tip" in html
-    assert "Rewrite workspace" not in html
-    assert "Interview Prep" not in html
-
-
-def test_build_report_pdf_html_basic_filters_action_recommendations() -> None:
-    html = build_report_pdf_html(
-        job_id="job-123",
-        status="completed",
-        stage="report_ready",
-        report_json={
-            **_sample_report_json(),
-            "recommendations": [
-                'Add bullet under Professional Experience: "Defined metrics library." | Why: Addresses governance.',
-                "Keep this general recommendation.",
-            ],
-        },
-        access=build_access_map("basic"),
-    )
-
-    assert "Keep this general recommendation." in html
-    assert "Defined metrics library." not in html
-
-
 def test_render_report_pdf_returns_bytes() -> None:
-    html = build_report_pdf_html(
-        job_id="job-123",
-        status="completed",
-        stage="report_ready",
-        report_json=_sample_report_json(),
-        access=build_access_map("basic"),
-    )
+    html = """<!doctype html>
+<html><head><meta charset="utf-8"><title>Test</title></head>
+<body><h1>Overview tab</h1><p>Section content</p></body></html>"""
     pdf_bytes = render_report_pdf(html)
 
     assert isinstance(pdf_bytes, bytes)

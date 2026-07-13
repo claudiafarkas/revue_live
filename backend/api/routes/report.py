@@ -11,7 +11,7 @@ from api.schemas.credits import (
     ReportUpgradeRequest,
     ReportUpgradeResponse,
 )
-from api.schemas.report import ReportContentResponse, ReportStatusResponse, WorkflowHistoryResponse
+from api.schemas.report import ReportContentResponse, ReportPdfRenderRequest, ReportStatusResponse, WorkflowHistoryResponse
 from api.services.auth import AuthenticatedUser, get_current_user
 from api.services.admin import is_admin_user
 from api.services.credits import (
@@ -23,7 +23,7 @@ from api.services.credits import (
 )
 from api.services.tiers import build_access_map, normalize_report_tier
 from api.services.database import get_report_content, get_report_snapshot, get_resume_file, list_workflow_history
-from api.services.report_pdf import generate_report_pdf_bytes
+from api.services.report_pdf import render_report_pdf
 
 router = APIRouter(prefix="/report", tags=["report"])
 logger = logging.getLogger(__name__)
@@ -237,13 +237,14 @@ def get_report_content_route(
 	)
 
 
-@router.get("/{job_id}/download")
+@router.post("/{job_id}/download")
 def download_report(
 	job_id: str,
+	payload: ReportPdfRenderRequest,
 	preview_tier: str | None = Query(default=None),
 	current_user: AuthenticatedUser = Depends(get_current_user),
 ) -> Response:
-	"""Return a formatted PDF export for tiers with pdf_download enabled."""
+	"""Convert client-built report HTML into a formatted PDF export."""
 	logger.info(
 		"Report PDF download requested: job_id=%s uid=%s preview_tier=%s",
 		job_id,
@@ -295,42 +296,9 @@ def download_report(
 		)
 
 	try:
-		snapshot = get_report_content(job_id, current_user.uid)
+		pdf_bytes = render_report_pdf(payload.html)
 	except Exception as exc:
-		logger.exception("Failed to read report content for download: job_id=%s", job_id)
-		raise HTTPException(
-			status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-			detail="Unable to read report content from PostgreSQL.",
-		) from exc
-
-	if snapshot is None:
-		raise HTTPException(
-			status_code=status.HTTP_404_NOT_FOUND,
-			detail=f"Unknown job_id '{job_id}'.",
-		)
-
-	report_json = snapshot.get("report_json")
-	if not isinstance(report_json, dict) or not report_json:
-		raise HTTPException(
-			status_code=status.HTTP_409_CONFLICT,
-			detail="Report content is not available yet for this job.",
-		)
-
-	source_documents = snapshot.get("source_documents")
-	if source_documents is not None and not isinstance(source_documents, dict):
-		source_documents = None
-
-	try:
-		pdf_bytes = generate_report_pdf_bytes(
-			job_id=job_id,
-			status=str(snapshot.get("status", "unknown")),
-			stage=str(snapshot.get("stage", "unknown")),
-			report_json=report_json,
-			access=pdf_access,
-			source_documents=source_documents,
-		)
-	except Exception as exc:
-		logger.exception("Failed to generate report PDF: job_id=%s", job_id)
+		logger.exception("Failed to render report PDF: job_id=%s", job_id)
 		raise HTTPException(
 			status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
 			detail="Unable to generate report PDF.",
