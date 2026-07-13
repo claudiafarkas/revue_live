@@ -3,7 +3,7 @@
 import logging
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
 from api.schemas.credits import (
     ReportAccessResponse,
@@ -13,6 +13,7 @@ from api.schemas.credits import (
 )
 from api.schemas.report import ReportContentResponse, ReportStatusResponse, WorkflowHistoryResponse
 from api.services.auth import AuthenticatedUser, get_current_user
+from api.services.admin import is_admin_user
 from api.services.credits import (
     ReportShareError,
     ReportUpgradeError,
@@ -20,6 +21,7 @@ from api.services.credits import (
     get_report_access,
     upgrade_report_tier,
 )
+from api.services.tiers import build_access_map, normalize_report_tier
 from api.services.database import get_report_content, get_report_snapshot, get_resume_file, list_workflow_history
 from api.services.report_pdf import generate_report_pdf_bytes
 
@@ -238,10 +240,16 @@ def get_report_content_route(
 @router.get("/{job_id}/download")
 def download_report(
 	job_id: str,
+	preview_tier: str | None = Query(default=None),
 	current_user: AuthenticatedUser = Depends(get_current_user),
 ) -> Response:
 	"""Return a formatted PDF export for tiers with pdf_download enabled."""
-	logger.info("Report PDF download requested: job_id=%s uid=%s", job_id, current_user.uid)
+	logger.info(
+		"Report PDF download requested: job_id=%s uid=%s preview_tier=%s",
+		job_id,
+		current_user.uid,
+		preview_tier,
+	)
 	try:
 		access = get_report_access(job_id, current_user.uid)
 	except Exception as exc:
@@ -257,7 +265,22 @@ def download_report(
 			detail=f"Unknown job_id '{job_id}'.",
 		)
 
-	if access.get("expired"):
+	pdf_access = access
+	if preview_tier and is_admin_user(current_user.uid, current_user.email):
+		try:
+			normalized_preview = normalize_report_tier(preview_tier)
+		except ValueError as exc:
+			raise HTTPException(
+				status_code=status.HTTP_400_BAD_REQUEST,
+				detail=str(exc),
+			) from exc
+		pdf_access = {
+			**access,
+			**build_access_map(normalized_preview),
+			"report_tier": normalized_preview,
+		}
+
+	if pdf_access.get("expired"):
 		expires_at = access.get("expires_at")
 		expires_label = expires_at if isinstance(expires_at, str) else "unknown"
 		raise HTTPException(
@@ -265,7 +288,7 @@ def download_report(
 			detail=f"This report expired on {expires_label}. Generate a new report to continue.",
 		)
 
-	if not access.get("pdf_download"):
+	if not pdf_access.get("pdf_download"):
 		raise HTTPException(
 			status_code=status.HTTP_402_PAYMENT_REQUIRED,
 			detail="PDF download requires Basic tier or above. Browser print (Cmd+P) breaks layout — upgrade for a formatted PDF.",
@@ -303,7 +326,7 @@ def download_report(
 			status=str(snapshot.get("status", "unknown")),
 			stage=str(snapshot.get("stage", "unknown")),
 			report_json=report_json,
-			report_tier=access.get("report_tier"),
+			access=pdf_access,
 			source_documents=source_documents,
 		)
 	except Exception as exc:
@@ -320,6 +343,7 @@ def download_report(
 		media_type="application/pdf",
 		headers={
 			"Content-Disposition": f'attachment; filename*=UTF-8\'\'{encoded_filename}',
+			"X-Report-Tier": str(pdf_access.get("report_tier", "unknown")),
 		},
 	)
 

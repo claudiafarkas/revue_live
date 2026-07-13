@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from api.services.report_pdf import build_report_pdf_html, render_report_pdf
 from api.services.report_share import build_shared_overview
+from api.services.tiers import build_access_map
 
 
 def _sample_report_json() -> dict:
@@ -55,7 +56,7 @@ def test_build_report_pdf_html_includes_tier_appendix_for_premium() -> None:
         status="completed",
         stage="report_ready",
         report_json=_sample_report_json(),
-        report_tier="premium",
+        access=build_access_map("premium"),
         source_documents={"resume_text": "Built dashboards with SQL.", "postings": ["Data Analyst role"]},
     )
 
@@ -71,13 +72,48 @@ def test_build_report_pdf_html_basic_is_overview_only() -> None:
         status="completed",
         stage="report_ready",
         report_json=_sample_report_json(),
-        report_tier="basic",
+        access=build_access_map("basic"),
     )
 
     assert "Overall Assessment" in html
     assert "Target Role" not in html
+    assert "Quick-win rewrite" not in html
     assert "Rewrite workspace" not in html
     assert "Interview Prep" not in html
+
+
+def test_build_report_pdf_html_mid_includes_snapshot_and_one_tip() -> None:
+    html = build_report_pdf_html(
+        job_id="job-123",
+        status="completed",
+        stage="report_ready",
+        report_json=_sample_report_json(),
+        access=build_access_map("mid"),
+    )
+
+    assert "Target Role — Snapshot" in html
+    assert "Quick-win rewrite tip" in html
+    assert "Rewrite workspace" not in html
+    assert "Interview Prep" not in html
+
+
+def test_build_report_pdf_html_basic_filters_action_recommendations() -> None:
+    html = build_report_pdf_html(
+        job_id="job-123",
+        status="completed",
+        stage="report_ready",
+        report_json={
+            **_sample_report_json(),
+            "recommendations": [
+                'Add bullet under Professional Experience: "Defined metrics library." | Why: Addresses governance.',
+                "Keep this general recommendation.",
+            ],
+        },
+        access=build_access_map("basic"),
+    )
+
+    assert "Keep this general recommendation." in html
+    assert "Defined metrics library." not in html
 
 
 def test_render_report_pdf_returns_bytes() -> None:
@@ -86,7 +122,7 @@ def test_render_report_pdf_returns_bytes() -> None:
         status="completed",
         stage="report_ready",
         report_json=_sample_report_json(),
-        report_tier="basic",
+        access=build_access_map("basic"),
     )
     pdf_bytes = render_report_pdf(html)
 

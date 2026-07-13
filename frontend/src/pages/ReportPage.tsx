@@ -1355,7 +1355,13 @@ export function ReportPage() {
     setDownloadMessage('');
 
     try {
-      const response = await authenticatedApiFetch(`/report/${encodeURIComponent(activeJobId)}/download`);
+      const previewQuery =
+        isAdminPreviewing && adminPreviewTier
+          ? `?preview_tier=${encodeURIComponent(adminPreviewTier)}`
+          : '';
+      const response = await authenticatedApiFetch(
+        `/report/${encodeURIComponent(activeJobId)}/download${previewQuery}`,
+      );
       if (!response.ok) {
         const body = (await readJsonResponse(response)) as { detail?: string } | null;
         const detail =
@@ -1374,7 +1380,8 @@ export function ReportPage() {
       link.download = `revue-report-${activeJobId}.pdf`;
       link.click();
       URL.revokeObjectURL(objectUrl);
-      setDownloadMessage('PDF downloaded.');
+      const tierLabel = response.headers.get('X-Report-Tier');
+      setDownloadMessage(tierLabel ? `PDF downloaded (${tierLabel} tier).` : 'PDF downloaded.');
     } catch (downloadError) {
       const message = downloadError instanceof Error ? downloadError.message : 'Unable to download report PDF.';
       setDownloadMessage(message);
