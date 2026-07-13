@@ -131,6 +131,9 @@ def check_workflow_eligibility(
             )
         return snapshot
 
+    if admin:
+        return snapshot
+
     if snapshot.credit_balance < required_credits:
         raise WorkflowEligibilityError(
             f"Insufficient credits for a {workflow_tier} report. "
@@ -246,40 +249,48 @@ def consume_workflow_credits(user_uid: str, job_id: str, *, email: str | None = 
                     )
             else:
                 required_credits = TIER_CREDIT_COST[workflow_tier]
-                cur.execute(
-                    """
-                    UPDATE user_credits
-                    SET
-                        credit_balance = credit_balance - %s,
-                        updated_at = NOW()
-                    WHERE user_uid = %s
-                      AND credit_balance >= %s
-                    RETURNING credit_balance;
-                    """,
-                    (required_credits, user_uid, required_credits),
-                )
-                updated = cur.fetchone()
-                if updated is None:
-                    raise CreditConsumptionError(
-                        f"Insufficient credits for a {workflow_tier} report.",
-                    )
-                amount = -required_credits
-                transaction_type = "spend"
-                description = f"{workflow_tier} report consumed for {job_id}"
-
-                cur.execute(
-                    """
-                    INSERT INTO credit_transactions (
+                if admin:
+                    logger.info(
+                        "Admin override: skipping paid credit deduction uid=%s job_id=%s workflow_tier=%s",
                         user_uid,
-                        amount,
-                        transaction_type,
-                        report_job_id,
-                        description
+                        job_id,
+                        workflow_tier,
                     )
-                    VALUES (%s, %s, %s, %s, %s);
-                    """,
-                    (user_uid, amount, transaction_type, job_id, description),
-                )
+                else:
+                    cur.execute(
+                        """
+                        UPDATE user_credits
+                        SET
+                            credit_balance = credit_balance - %s,
+                            updated_at = NOW()
+                        WHERE user_uid = %s
+                          AND credit_balance >= %s
+                        RETURNING credit_balance;
+                        """,
+                        (required_credits, user_uid, required_credits),
+                    )
+                    updated = cur.fetchone()
+                    if updated is None:
+                        raise CreditConsumptionError(
+                            f"Insufficient credits for a {workflow_tier} report.",
+                        )
+                    amount = -required_credits
+                    transaction_type = "spend"
+                    description = f"{workflow_tier} report consumed for {job_id}"
+
+                    cur.execute(
+                        """
+                        INSERT INTO credit_transactions (
+                            user_uid,
+                            amount,
+                            transaction_type,
+                            report_job_id,
+                            description
+                        )
+                        VALUES (%s, %s, %s, %s, %s);
+                        """,
+                        (user_uid, amount, transaction_type, job_id, description),
+                    )
 
             expires_at = compute_expires_at(workflow_tier)
             cur.execute(

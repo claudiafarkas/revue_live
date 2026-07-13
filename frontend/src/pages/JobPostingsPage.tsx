@@ -6,6 +6,7 @@ import { TierPickerModal } from '../components/TierPickerModal';
 import { UsageCounter } from '../components/UsageCounter';
 import { useCredits } from '../context/CreditsContext';
 import { useRevue } from '../context/RevueContext';
+import { useAdminTierPreview } from '../hooks/useAdminTierPreview';
 import type { PaidReportTier, ReportTier } from '../types/credits';
 import { TIER_CREDIT_COST } from '../types/credits';
 import { authenticatedApiFetch, readJsonResponse } from '../utils/api';
@@ -66,6 +67,8 @@ export function JobPostingsPage() {
   const [tierModalRequired, setTierModalRequired] = useState(false);
   const [showUpgradeNote, setShowUpgradeNote] = useState(false);
   const [targetPostingManual, setTargetPostingManual] = useState(false);
+
+  useAdminTierPreview();
 
   const messages = useMemo(() => postings.map((posting) => getValidationMessage(posting)), [postings]);
 

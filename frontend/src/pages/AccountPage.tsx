@@ -1,6 +1,7 @@
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 import { buildPreviewHtml, type ReportContent } from './ReportPage';
+import { AdminTierSwitcher } from '../components/AdminTierSwitcher';
 import { PricingPlansPanel } from '../components/PricingPlansPanel';
 import { StepShell } from '../components/StepShell';
 import { UsageCounter } from '../components/UsageCounter';
@@ -270,6 +271,8 @@ export function AccountPage() {
               <span className="account-kv__label">Session Status</span>
               <p>Signed in</p>
             </div>
+
+            <AdminTierSwitcher />
           </section>
         ) : activeTab === 'history' ? (
           <section className="account-view account-history" aria-label="Workflow history">
