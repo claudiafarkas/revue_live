@@ -12,6 +12,7 @@ class UserCreditsResponse(BaseModel):
     credit_balance: int
     trial_reports_included: int = 3
     trial_reports_used: int
+    is_admin: bool = False
 
 
 class CreditBundleResponse(BaseModel):

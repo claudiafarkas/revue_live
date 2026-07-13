@@ -1537,7 +1537,7 @@ export function ReportPage() {
       </div>
 
       <div className="report-footer">
-        {(credits?.free_reports_remaining ?? 0) <= 1 ? (
+        {(credits?.free_reports_remaining ?? 0) <= 1 && !credits?.is_admin ? (
           <UsageCounter
             credits={credits}
             loading={creditsLoading}

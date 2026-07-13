@@ -5,6 +5,7 @@ export type UserCreditsResponse = {
   credit_balance: number;
   trial_reports_included: number;
   trial_reports_used: number;
+  is_admin?: boolean;
 };
 
 export type WorkflowStartResponse = {

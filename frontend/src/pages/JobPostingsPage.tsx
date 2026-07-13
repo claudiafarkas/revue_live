@@ -68,8 +68,8 @@ export function JobPostingsPage() {
     postings.slice(0, postingMin).every((posting) => posting.trim()) &&
     messages.slice(0, postingMin).every((message) => !message);
 
-  const trialExhausted = (credits?.free_reports_remaining ?? 0) === 0;
-  const hasTrialCredits = (credits?.free_reports_remaining ?? 0) > 0;
+  const trialExhausted = !credits?.is_admin && (credits?.free_reports_remaining ?? 0) === 0;
+  const hasTrialCredits = Boolean(credits?.is_admin) || (credits?.free_reports_remaining ?? 0) > 0;
 
   useEffect(() => {
     if (creditsLoading || !credits) {

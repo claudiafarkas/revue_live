@@ -10,6 +10,7 @@ from typing import Any
 import psycopg
 
 from api.services.database import connection_string
+from api.services.admin import is_admin_user
 from api.services.tiers import (
     TRIAL_REPORTS_INCLUDED,
     ReportTier,
@@ -93,18 +94,38 @@ def ensure_user_credits_row(user_uid: str) -> UserCreditsSnapshot:
     )
 
 
-def get_user_credits_snapshot(user_uid: str) -> UserCreditsSnapshot:
+def apply_admin_trial_override(snapshot: UserCreditsSnapshot, *, enabled: bool) -> UserCreditsSnapshot:
+    """Restore full trial allowance for admin users without mutating stored credits."""
+    if not enabled:
+        return snapshot
+
+    return UserCreditsSnapshot(
+        user_uid=snapshot.user_uid,
+        free_reports_remaining=snapshot.trial_reports_included,
+        credit_balance=snapshot.credit_balance,
+        trial_reports_included=TRIAL_REPORTS_INCLUDED,
+    )
+
+
+def get_user_credits_snapshot(user_uid: str, *, email: str | None = None) -> UserCreditsSnapshot:
     """Return credits snapshot, creating the default row when needed."""
-    return ensure_user_credits_row(user_uid)
-
-
-def check_workflow_eligibility(user_uid: str, workflow_tier: ReportTier) -> UserCreditsSnapshot:
-    """Validate that a user can start a workflow at the requested tier."""
     snapshot = ensure_user_credits_row(user_uid)
+    return apply_admin_trial_override(snapshot, enabled=is_admin_user(user_uid, email))
+
+
+def check_workflow_eligibility(
+    user_uid: str,
+    workflow_tier: ReportTier,
+    *,
+    email: str | None = None,
+) -> UserCreditsSnapshot:
+    """Validate that a user can start a workflow at the requested tier."""
+    snapshot = get_user_credits_snapshot(user_uid, email=email)
     required_credits = TIER_CREDIT_COST[workflow_tier]
+    admin = is_admin_user(user_uid, email)
 
     if workflow_tier == "trial":
-        if snapshot.free_reports_remaining <= 0:
+        if snapshot.free_reports_remaining <= 0 and not admin:
             raise WorkflowEligibilityError(
                 "You have used all free trial reports. Choose Basic, Mid, or Premium to continue.",
             )
@@ -119,9 +140,14 @@ def check_workflow_eligibility(user_uid: str, workflow_tier: ReportTier) -> User
     return snapshot
 
 
-def build_workflow_start_payload(user_uid: str, workflow_tier: ReportTier) -> dict[str, Any]:
+def build_workflow_start_payload(
+    user_uid: str,
+    workflow_tier: ReportTier,
+    *,
+    email: str | None = None,
+) -> dict[str, Any]:
     """Return workflow start response fields after eligibility checks."""
-    snapshot = check_workflow_eligibility(user_uid, workflow_tier)
+    snapshot = check_workflow_eligibility(user_uid, workflow_tier, email=email)
     limits = get_posting_limits(workflow_tier)
     return {
         "workflow_tier": workflow_tier,
@@ -134,8 +160,10 @@ def build_workflow_start_payload(user_uid: str, workflow_tier: ReportTier) -> di
     }
 
 
-def consume_workflow_credits(user_uid: str, job_id: str) -> ReportTier:
+def consume_workflow_credits(user_uid: str, job_id: str, *, email: str | None = None) -> ReportTier:
     """Consume credits for a workflow once, setting report tier and expiry metadata."""
+    admin = is_admin_user(user_uid, email)
+
     with psycopg.connect(connection_string()) as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -176,26 +204,46 @@ def consume_workflow_credits(user_uid: str, job_id: str) -> ReportTier:
             )
 
             if workflow_tier == "trial":
-                cur.execute(
-                    """
-                    UPDATE user_credits
-                    SET
-                        free_reports_remaining = free_reports_remaining - 1,
-                        updated_at = NOW()
-                    WHERE user_uid = %s
-                      AND free_reports_remaining > 0
-                    RETURNING free_reports_remaining;
-                    """,
-                    (user_uid,),
-                )
-                updated = cur.fetchone()
-                if updated is None:
-                    raise CreditConsumptionError(
-                        "No free trial reports remaining. Choose a paid report type to continue.",
+                if admin:
+                    logger.info(
+                        "Admin trial override: skipping free report decrement uid=%s job_id=%s",
+                        user_uid,
+                        job_id,
                     )
-                amount = -1
-                transaction_type = "spend"
-                description = f"Trial report consumed for {job_id}"
+                else:
+                    cur.execute(
+                        """
+                        UPDATE user_credits
+                        SET
+                            free_reports_remaining = free_reports_remaining - 1,
+                            updated_at = NOW()
+                        WHERE user_uid = %s
+                          AND free_reports_remaining > 0
+                        RETURNING free_reports_remaining;
+                        """,
+                        (user_uid,),
+                    )
+                    updated = cur.fetchone()
+                    if updated is None:
+                        raise CreditConsumptionError(
+                            "No free trial reports remaining. Choose a paid report type to continue.",
+                        )
+                    amount = -1
+                    transaction_type = "spend"
+                    description = f"Trial report consumed for {job_id}"
+                    cur.execute(
+                        """
+                        INSERT INTO credit_transactions (
+                            user_uid,
+                            amount,
+                            transaction_type,
+                            report_job_id,
+                            description
+                        )
+                        VALUES (%s, %s, %s, %s, %s);
+                        """,
+                        (user_uid, amount, transaction_type, job_id, description),
+                    )
             else:
                 required_credits = TIER_CREDIT_COST[workflow_tier]
                 cur.execute(
@@ -219,19 +267,19 @@ def consume_workflow_credits(user_uid: str, job_id: str) -> ReportTier:
                 transaction_type = "spend"
                 description = f"{workflow_tier} report consumed for {job_id}"
 
-            cur.execute(
-                """
-                INSERT INTO credit_transactions (
-                    user_uid,
-                    amount,
-                    transaction_type,
-                    report_job_id,
-                    description
+                cur.execute(
+                    """
+                    INSERT INTO credit_transactions (
+                        user_uid,
+                        amount,
+                        transaction_type,
+                        report_job_id,
+                        description
+                    )
+                    VALUES (%s, %s, %s, %s, %s);
+                    """,
+                    (user_uid, amount, transaction_type, job_id, description),
                 )
-                VALUES (%s, %s, %s, %s, %s);
-                """,
-                (user_uid, amount, transaction_type, job_id, description),
-            )
 
             expires_at = compute_expires_at(workflow_tier)
             cur.execute(

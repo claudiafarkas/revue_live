@@ -79,12 +79,15 @@ export function CreditsProvider({ children }: PropsWithChildren) {
       throw new Error(detail);
     }
 
-    setCredits({
+    setCredits((current) => ({
       free_reports_remaining: body.free_reports_remaining,
       credit_balance: body.credit_balance,
       trial_reports_included: body.trial_reports_included,
-      trial_reports_used: Math.max(0, body.trial_reports_included - body.free_reports_remaining),
-    });
+      trial_reports_used: current?.is_admin
+        ? 0
+        : Math.max(0, body.trial_reports_included - body.free_reports_remaining),
+      is_admin: current?.is_admin,
+    }));
 
     return body;
   }, []);

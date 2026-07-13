@@ -9,6 +9,10 @@ type UsageCounterProps = {
 };
 
 function formatUsageLabel(credits: UserCreditsResponse) {
+  if (credits.is_admin) {
+    return 'Admin · unlimited trial reports';
+  }
+
   if (credits.free_reports_remaining > 0) {
     return `${credits.trial_reports_used}/${credits.trial_reports_included} free reports used`;
   }
@@ -31,13 +35,13 @@ export function UsageCounter({
     return null;
   }
 
-  const onTrial = credits.free_reports_remaining > 0;
-  const lowTrialCredits = credits.free_reports_remaining <= 1;
+  const onTrial = credits.is_admin || credits.free_reports_remaining > 0;
+  const lowTrialCredits = !credits.is_admin && credits.free_reports_remaining <= 1;
 
   return (
-    <div className={`usage-counter usage-counter--${variant}${lowTrialCredits ? ' usage-counter--warning' : ''}`}>
+    <div className={`usage-counter usage-counter--${variant}${lowTrialCredits ? ' usage-counter--warning' : ''}${credits.is_admin ? ' usage-counter--admin' : ''}`}>
       <span className="usage-counter__label">{formatUsageLabel(credits)}</span>
-      {showUpgradeLink && onTrial ? (
+      {showUpgradeLink && onTrial && !credits.is_admin ? (
         <Link href="/account?tab=plans" className="usage-counter__upgrade">
           Upgrade
         </Link>

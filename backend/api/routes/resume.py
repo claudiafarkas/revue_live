@@ -84,7 +84,7 @@ async def upload_resume(
         )
 
     try:
-        report_tier = consume_workflow_credits(current_user.uid, job_id)
+        report_tier = consume_workflow_credits(current_user.uid, job_id, email=current_user.email)
         logger.info("Workflow credits consumed: job_id=%s uid=%s report_tier=%s", job_id, current_user.uid, report_tier)
     except CreditConsumptionError as exc:
         logger.warning("Credit consumption failed: job_id=%s uid=%s reason=%s", job_id, current_user.uid, exc)

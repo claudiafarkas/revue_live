@@ -11,6 +11,7 @@ from api.schemas.credits import (
     WorkflowStartResponse,
 )
 from api.services.auth import AuthenticatedUser, get_current_user
+from api.services.admin import is_admin_user
 from api.services.credits import (
     WorkflowEligibilityError,
     build_workflow_start_payload,
@@ -27,13 +28,15 @@ def get_user_credits_route(
     current_user: AuthenticatedUser = Depends(get_current_user),
 ) -> UserCreditsResponse:
     """Return trial credits remaining and paid credit balance."""
-    snapshot = get_user_credits_snapshot(current_user.uid)
-    trial_reports_used = max(0, snapshot.trial_reports_included - snapshot.free_reports_remaining)
+    snapshot = get_user_credits_snapshot(current_user.uid, email=current_user.email)
+    admin = is_admin_user(current_user.uid, current_user.email)
+    trial_reports_used = 0 if admin else max(0, snapshot.trial_reports_included - snapshot.free_reports_remaining)
     return UserCreditsResponse(
         free_reports_remaining=snapshot.free_reports_remaining,
         credit_balance=snapshot.credit_balance,
         trial_reports_included=snapshot.trial_reports_included,
         trial_reports_used=trial_reports_used,
+        is_admin=admin,
     )
 
 
@@ -62,7 +65,11 @@ def start_workflow_route(
     """Validate tier eligibility and return posting limits before job postings."""
     try:
         workflow_tier = normalize_report_tier(payload.workflow_tier)
-        start_payload = build_workflow_start_payload(current_user.uid, workflow_tier)
+        start_payload = build_workflow_start_payload(
+            current_user.uid,
+            workflow_tier,
+            email=current_user.email,
+        )
     except WorkflowEligibilityError as exc:
         logger.info(
             "Workflow start rejected: uid=%s tier=%s reason=%s",

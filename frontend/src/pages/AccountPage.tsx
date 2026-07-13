@@ -52,9 +52,14 @@ function formatPlanStatus(credits: {
   free_reports_remaining: number;
   credit_balance: number;
   trial_reports_included: number;
+  is_admin?: boolean;
 } | null) {
   if (!credits) {
     return 'Loading...';
+  }
+
+  if (credits.is_admin) {
+    return 'Admin — unlimited trial reports';
   }
 
   if (credits.free_reports_remaining > 0) {
@@ -330,12 +335,16 @@ export function AccountPage() {
               <div>
                 <p className="eyebrow">Free trial</p>
                 <h2>
-                  {credits && credits.free_reports_remaining > 0
+                  {credits?.is_admin
+                    ? 'Admin access — unlimited trial reports'
+                    : credits && credits.free_reports_remaining > 0
                     ? `${credits.free_reports_remaining} free report${credits.free_reports_remaining === 1 ? '' : 's'} left`
                     : 'Trial complete — buy credits to continue'}
                 </h2>
                 <p className="lede">
-                  {credits && credits.free_reports_remaining > 0
+                  {credits?.is_admin
+                    ? 'Your account is on the dev admin allowlist. Trial usage is not decremented while you build and test the site.'
+                    : credits && credits.free_reports_remaining > 0
                     ? 'Every trial report includes the full Revue Report experience — same content as Basic — with up to 3 job postings per report.'
                     : 'You have used all free trial reports. Choose Basic, Mid, or Premium when you start your next workflow, or buy a credit bundle below.'}
                 </p>

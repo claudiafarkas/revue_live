@@ -22,7 +22,7 @@ def create_job_postings(
 	"""Accept job postings and persist them with a tracking identifier."""
 	try:
 		workflow_tier = normalize_report_tier(payload.workflow_tier)
-		check_workflow_eligibility(current_user.uid, workflow_tier)
+		check_workflow_eligibility(current_user.uid, workflow_tier, email=current_user.email)
 	except WorkflowEligibilityError as exc:
 		raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 	except ValueError as exc:

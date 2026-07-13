@@ -156,6 +156,11 @@ p {
   background: rgba(255, 246, 232, 0.92);
 }
 
+.usage-counter--admin {
+  border-color: rgba(63, 93, 82, 0.42);
+  background: rgba(232, 242, 236, 0.95);
+}
+
 .usage-counter__label {
   font-weight: 500;
 }
