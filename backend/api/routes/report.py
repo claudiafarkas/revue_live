@@ -21,6 +21,7 @@ from api.services.credits import (
     upgrade_report_tier,
 )
 from api.services.database import get_report_content, get_report_snapshot, get_resume_file, list_workflow_history
+from api.services.report_pdf import generate_report_pdf_bytes
 
 router = APIRouter(prefix="/report", tags=["report"])
 logger = logging.getLogger(__name__)
@@ -235,14 +236,91 @@ def get_report_content_route(
 
 
 @router.get("/{job_id}/download")
-def download_report(job_id: str) -> None:
-	"""Reserve the final report download route without implementing storage yet."""
-	raise HTTPException(
-		status_code=status.HTTP_501_NOT_IMPLEMENTED,
-		detail=(
-			f"Report download for '{job_id}' is not available yet. "
-			"PDF generation and storage will be implemented later."
-		),
+def download_report(
+	job_id: str,
+	current_user: AuthenticatedUser = Depends(get_current_user),
+) -> Response:
+	"""Return a formatted PDF export for tiers with pdf_download enabled."""
+	logger.info("Report PDF download requested: job_id=%s uid=%s", job_id, current_user.uid)
+	try:
+		access = get_report_access(job_id, current_user.uid)
+	except Exception as exc:
+		logger.exception("Failed to load report access for download: job_id=%s", job_id)
+		raise HTTPException(
+			status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+			detail="Unable to read report access metadata from PostgreSQL.",
+		) from exc
+
+	if access is None:
+		raise HTTPException(
+			status_code=status.HTTP_404_NOT_FOUND,
+			detail=f"Unknown job_id '{job_id}'.",
+		)
+
+	if access.get("expired"):
+		expires_at = access.get("expires_at")
+		expires_label = expires_at if isinstance(expires_at, str) else "unknown"
+		raise HTTPException(
+			status_code=status.HTTP_410_GONE,
+			detail=f"This report expired on {expires_label}. Generate a new report to continue.",
+		)
+
+	if not access.get("pdf_download"):
+		raise HTTPException(
+			status_code=status.HTTP_402_PAYMENT_REQUIRED,
+			detail="PDF download requires Basic tier or above. Browser print (Cmd+P) breaks layout — upgrade for a formatted PDF.",
+		)
+
+	try:
+		snapshot = get_report_content(job_id, current_user.uid)
+	except Exception as exc:
+		logger.exception("Failed to read report content for download: job_id=%s", job_id)
+		raise HTTPException(
+			status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+			detail="Unable to read report content from PostgreSQL.",
+		) from exc
+
+	if snapshot is None:
+		raise HTTPException(
+			status_code=status.HTTP_404_NOT_FOUND,
+			detail=f"Unknown job_id '{job_id}'.",
+		)
+
+	report_json = snapshot.get("report_json")
+	if not isinstance(report_json, dict) or not report_json:
+		raise HTTPException(
+			status_code=status.HTTP_409_CONFLICT,
+			detail="Report content is not available yet for this job.",
+		)
+
+	source_documents = snapshot.get("source_documents")
+	if source_documents is not None and not isinstance(source_documents, dict):
+		source_documents = None
+
+	try:
+		pdf_bytes = generate_report_pdf_bytes(
+			job_id=job_id,
+			status=str(snapshot.get("status", "unknown")),
+			stage=str(snapshot.get("stage", "unknown")),
+			report_json=report_json,
+			report_tier=access.get("report_tier"),
+			source_documents=source_documents,
+		)
+	except Exception as exc:
+		logger.exception("Failed to generate report PDF: job_id=%s", job_id)
+		raise HTTPException(
+			status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+			detail="Unable to generate report PDF.",
+		) from exc
+
+	filename = f"revue-report-{job_id}.pdf"
+	encoded_filename = quote(filename)
+	return Response(
+		content=pdf_bytes,
+		media_type="application/pdf",
+		headers={
+			"Content-Disposition": f'attachment; filename*=UTF-8\'\'{encoded_filename}',
+		},
 	)
 
 

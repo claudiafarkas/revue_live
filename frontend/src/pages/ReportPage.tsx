@@ -1201,8 +1201,10 @@ export function ReportPage() {
   const [activeTab, setActiveTab] = useState<ReportTabId>('overview');
   const [error, setError] = useState('');
   const [shareMessage, setShareMessage] = useState('');
+  const [downloadMessage, setDownloadMessage] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isSharing, setIsSharing] = useState(false);
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [isUpgrading, setIsUpgrading] = useState(false);
   const [showFitLegend, setShowFitLegend] = useState(false);
 
@@ -1345,40 +1347,40 @@ export function ReportPage() {
   const isAdminPreviewing = Boolean(credits?.is_admin && adminPreviewTier);
 
   async function handleDownloadPdf() {
-    if (!reportContent || !canDownloadPdf) {
+    if (!reportContent || !canDownloadPdf || !activeJobId) {
       return;
     }
 
-    const win = window.open('', '_blank', 'width=900,height=700');
-    if (!win) return;
+    setIsDownloadingPdf(true);
+    setDownloadMessage('');
 
-    let resumePdfObjectUrl: string | undefined;
     try {
-      const response = await authenticatedApiFetch(`/report/${encodeURIComponent(reportContent.job_id)}/resume-file`);
-      if (response.ok) {
-        const blob = await response.blob();
-        if (blob.size > 0) {
-          resumePdfObjectUrl = URL.createObjectURL(blob);
-        }
+      const response = await authenticatedApiFetch(`/report/${encodeURIComponent(activeJobId)}/download`);
+      if (!response.ok) {
+        const body = (await readJsonResponse(response)) as { detail?: string } | null;
+        const detail =
+          body && 'detail' in body && typeof body.detail === 'string' ? body.detail : 'Unable to download report PDF.';
+        throw new Error(detail);
       }
-    } catch {
-      // Keep PDF export functional even when resume-file fetch fails.
+
+      const blob = await response.blob();
+      if (!blob.size) {
+        throw new Error('Downloaded PDF was empty. Please retry.');
+      }
+
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = `revue-report-${activeJobId}.pdf`;
+      link.click();
+      URL.revokeObjectURL(objectUrl);
+      setDownloadMessage('PDF downloaded.');
+    } catch (downloadError) {
+      const message = downloadError instanceof Error ? downloadError.message : 'Unable to download report PDF.';
+      setDownloadMessage(message);
+    } finally {
+      setIsDownloadingPdf(false);
     }
-
-    const html = buildPreviewHtml(reportContent, resumePdfObjectUrl);
-    win.document.write(html);
-    win.document.close();
-
-    if (resumePdfObjectUrl) {
-      win.addEventListener('beforeunload', () => {
-        URL.revokeObjectURL(resumePdfObjectUrl as string);
-      });
-    }
-
-    win.onload = () => {
-      win.focus();
-      win.print();
-    };
   }
 
   async function handleShareReport() {
@@ -1490,13 +1492,13 @@ export function ReportPage() {
               <button
                 type="button"
                 className="button button--primary report-toolbar__download"
-                disabled={!reportContent}
+                disabled={!reportContent || isDownloadingPdf}
                 onClick={() => void handleDownloadPdf()}
               >
                 <span className="report-toolbar__icon" aria-hidden="true">
                   ↓
                 </span>
-                <span>Download PDF</span>
+                <span>{isDownloadingPdf ? 'Preparing PDF...' : 'Download PDF'}</span>
               </button>
             ) : (
               <div className="report-toolbar__locked">
@@ -1506,6 +1508,10 @@ export function ReportPage() {
                   </span>
                   <span>Download PDF</span>
                 </button>
+                <p className="report-toolbar__pdf-note">
+                  Browser print (Cmd+P) breaks layout and cuts off sections. Upgrade to Basic for a formatted PDF built
+                  for mentors and recruiters.
+                </p>
                 <button
                   type="button"
                   className="button button--secondary report-toolbar__unlock"
@@ -1528,6 +1534,7 @@ export function ReportPage() {
         </section>
 
         {shareMessage ? <p className="field-group__message">{shareMessage}</p> : null}
+        {downloadMessage ? <p className="field-group__message">{downloadMessage}</p> : null}
         {upgradePaths.length > 0 && !isAdminPreviewing ? (
           <div className="report-inline-upgrades">
             {upgradePaths.map((path) => (

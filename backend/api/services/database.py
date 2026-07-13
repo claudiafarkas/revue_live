@@ -628,3 +628,36 @@ def list_workflow_history(user_uid: str, *, limit: int = 50) -> list[dict[str, A
 
     logger.info("Loaded workflow history rows: user_uid=%s count=%d", user_uid, len(history_items))
     return history_items
+
+
+def get_shared_report_by_token(share_token: str) -> dict[str, Any] | None:
+    """Return report metadata and content for a public share token."""
+    logger.info("Loading shared report by token")
+    with psycopg.connect(connection_string()) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT job_id, status, stage, report_json, expires_at
+                FROM reports
+                WHERE share_token = %s;
+                """,
+                (share_token,),
+            )
+            row = cur.fetchone()
+
+    if row is None:
+        logger.info("Shared report not found for token")
+        return None
+
+    expires_at = row[4]
+    expired = bool(expires_at and expires_at <= datetime.now(timezone.utc))
+    report_json = row[3] if isinstance(row[3], dict) else None
+
+    return {
+        "job_id": row[0],
+        "status": row[1],
+        "stage": row[2],
+        "report_json": report_json,
+        "expired": expired,
+        "expires_at": expires_at,
+    }

@@ -9,3 +9,4 @@ PyJWT
 python-dotenv
 sentry-sdk[fastapi]
 google-genai
+xhtml2pdf

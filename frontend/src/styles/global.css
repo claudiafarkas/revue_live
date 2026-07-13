@@ -2984,7 +2984,8 @@ main {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
 }
 
 .report-toolbar__share {
@@ -3503,4 +3504,44 @@ main {
 .report-interview-personalized {
   display: grid;
   gap: 20px;
+}
+
+.report-toolbar__pdf-note {
+  margin: 0;
+  max-width: 320px;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.share-report__cta {
+  margin-top: 28px;
+  padding: 28px;
+  border-radius: 20px;
+  border: 1px solid rgba(93, 119, 103, 0.18);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(240, 247, 242, 0.88));
+}
+
+.share-report__cta-eyebrow {
+  margin: 0 0 8px;
+  font-size: 0.78rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.share-report__cta h2 {
+  margin: 0 0 10px;
+  font-size: 1.5rem;
+}
+
+.share-report__cta-copy {
+  margin: 0 0 18px;
+  max-width: 56ch;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.share-report__meta {
+  margin-bottom: 8px;
 }
