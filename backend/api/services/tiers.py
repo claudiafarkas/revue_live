@@ -140,10 +140,8 @@ def build_access_map(report_tier: ReportTier) -> dict[str, str | bool | int | No
 
     if rank >= tier_rank("premium"):
         interview_tab = "full"
-    elif rank >= tier_rank("mid"):
-        interview_tab = "teaser"
     else:
-        interview_tab = "none"
+        interview_tab = "teaser"
 
     version_compare = "none"
     if rank >= tier_rank("basic"):

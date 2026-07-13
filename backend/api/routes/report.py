@@ -5,10 +5,21 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 
-from api.schemas.credits import ReportAccessResponse
+from api.schemas.credits import (
+    ReportAccessResponse,
+    ReportShareResponse,
+    ReportUpgradeRequest,
+    ReportUpgradeResponse,
+)
 from api.schemas.report import ReportContentResponse, ReportStatusResponse, WorkflowHistoryResponse
 from api.services.auth import AuthenticatedUser, get_current_user
-from api.services.credits import get_report_access
+from api.services.credits import (
+    ReportShareError,
+    ReportUpgradeError,
+    generate_report_share_token,
+    get_report_access,
+    upgrade_report_tier,
+)
 from api.services.database import get_report_content, get_report_snapshot, get_resume_file, list_workflow_history
 
 router = APIRouter(prefix="/report", tags=["report"])
@@ -56,6 +67,79 @@ def get_report_access_route(
 		)
 
 	return ReportAccessResponse(**access)
+
+
+@router.post("/{job_id}/upgrade", response_model=ReportUpgradeResponse)
+def upgrade_report_route(
+	job_id: str,
+	payload: ReportUpgradeRequest,
+	current_user: AuthenticatedUser = Depends(get_current_user),
+) -> ReportUpgradeResponse:
+	"""Upgrade an existing report to a higher tier."""
+	logger.info(
+		"Report upgrade requested: job_id=%s uid=%s target_tier=%s",
+		job_id,
+		current_user.uid,
+		payload.target_tier,
+	)
+	try:
+		result = upgrade_report_tier(
+			job_id,
+			current_user.uid,
+			payload.target_tier,
+			email=current_user.email,
+		)
+	except ReportUpgradeError as exc:
+		logger.info(
+			"Report upgrade rejected: job_id=%s uid=%s reason=%s",
+			job_id,
+			current_user.uid,
+			exc,
+		)
+		raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+	except Exception as exc:
+		logger.exception("Failed to upgrade report: job_id=%s", job_id)
+		raise HTTPException(
+			status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+			detail="Unable to upgrade report tier.",
+		) from exc
+
+	access = ReportAccessResponse(**result["access"])
+	return ReportUpgradeResponse(
+		job_id=result["job_id"],
+		previous_tier=result["previous_tier"],
+		report_tier=result["report_tier"],
+		credits_spent=result["credits_spent"],
+		credit_balance=result["credit_balance"],
+		access=access,
+	)
+
+
+@router.post("/{job_id}/share", response_model=ReportShareResponse)
+def share_report_route(
+	job_id: str,
+	current_user: AuthenticatedUser = Depends(get_current_user),
+) -> ReportShareResponse:
+	"""Generate or return a share token for a report."""
+	logger.info("Report share requested: job_id=%s uid=%s", job_id, current_user.uid)
+	try:
+		result = generate_report_share_token(job_id, current_user.uid)
+	except ReportShareError as exc:
+		logger.info(
+			"Report share rejected: job_id=%s uid=%s reason=%s",
+			job_id,
+			current_user.uid,
+			exc,
+		)
+		raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+	except Exception as exc:
+		logger.exception("Failed to generate share token: job_id=%s", job_id)
+		raise HTTPException(
+			status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+			detail="Unable to generate share link.",
+		) from exc
+
+	return ReportShareResponse(**result)
 
 
 @router.get("/{job_id}", response_model=ReportStatusResponse)

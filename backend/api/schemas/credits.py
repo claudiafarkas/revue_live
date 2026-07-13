@@ -63,3 +63,30 @@ class ReportAccessResponse(BaseModel):
     version_compare: str = "none"
     storage_days: int | None = None
     posting_max: int = Field(..., ge=1)
+
+
+class ReportUpgradeRequest(BaseModel):
+    """Upgrade an existing report to a higher tier."""
+
+    target_tier: ReportTier
+
+
+class ReportUpgradeResponse(BaseModel):
+    """Result of a report tier upgrade."""
+
+    job_id: str
+    previous_tier: ReportTier
+    report_tier: ReportTier
+    credits_spent: int
+    credit_balance: int
+    access: ReportAccessResponse
+    detail: str = "Report upgraded successfully."
+
+
+class ReportShareResponse(BaseModel):
+    """Share token for a generated report."""
+
+    job_id: str
+    share_token: str
+    share_path: str
+    detail: str = "Share link ready."

@@ -1,11 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import { ReportTabBar } from '../components/ReportTabBar';
+import { ReportUpgradeButton } from '../components/ReportUpgradeButton';
+import { ReportUpsellCards } from '../components/ReportUpsellCards';
+import { buildInterviewPrep, InterviewPrepTab } from '../components/report/InterviewPrepTab';
+import { RewriteTab } from '../components/report/RewriteTab';
+import { TargetRoleTab } from '../components/report/TargetRoleTab';
 import { StepShell } from '../components/StepShell';
 import { UsageCounter } from '../components/UsageCounter';
 import { useCredits } from '../context/CreditsContext';
 import { useRevue } from '../context/RevueContext';
+import type { PaidReportTier } from '../types/credits';
+import type { ReportAccessResponse, ReportShareResponse, ReportTabId, ReportUpgradeResponse } from '../types/report';
 import { authenticatedApiFetch, readJsonResponse } from '../utils/api';
+import { getUpgradePaths, upgradeCreditDelta } from '../utils/reportUpgrade';
 import { formatPipelineStatus } from '../utils/status';
 import { workflowLog } from '../utils/workflowLogger';
 
@@ -1180,10 +1189,15 @@ export function buildPreviewHtml(content: ReportContent | null, resumePdfObjectU
 export function ReportPage() {
   const router = useRouter();
   const { jobId, resetWorkflow } = useRevue();
-  const { credits, loading: creditsLoading } = useCredits();
+  const { credits, loading: creditsLoading, refreshCredits } = useCredits();
   const [reportContent, setReportContent] = useState<ReportContent | null>(null);
+  const [reportAccess, setReportAccess] = useState<ReportAccessResponse | null>(null);
+  const [activeTab, setActiveTab] = useState<ReportTabId>('overview');
   const [error, setError] = useState('');
+  const [shareMessage, setShareMessage] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const [isSharing, setIsSharing] = useState(false);
+  const [isUpgrading, setIsUpgrading] = useState(false);
   const [showFitLegend, setShowFitLegend] = useState(false);
 
   const activeJobId = useMemo(() => {
@@ -1210,10 +1224,14 @@ export function ReportPage() {
       setIsLoading(true);
       workflowLog.info('report', 'Loading report content', { jobId: activeJobId, attempt });
       try {
-        const response = await authenticatedApiFetch(`/report/${encodeURIComponent(activeJobId)}/content`);
-        const body = (await readJsonResponse(response)) as ReportContent | { detail?: string } | null;
+        const [contentResponse, accessResponse] = await Promise.all([
+          authenticatedApiFetch(`/report/${encodeURIComponent(activeJobId)}/content`),
+          authenticatedApiFetch(`/report/${encodeURIComponent(activeJobId)}/access`),
+        ]);
+        const body = (await readJsonResponse(contentResponse)) as ReportContent | { detail?: string } | null;
+        const accessBody = (await readJsonResponse(accessResponse)) as ReportAccessResponse | { detail?: string } | null;
 
-        if (response.status === 409) {
+        if (contentResponse.status === 409) {
           const maxAttempts = 12;
           const retryDelayMs = 2500;
           if (!cancelled && attempt < maxAttempts) {
@@ -1230,11 +1248,11 @@ export function ReportPage() {
           }
         }
 
-        if (!response.ok) {
+        if (!contentResponse.ok) {
           const detail = body && 'detail' in body && typeof body.detail === 'string' ? body.detail : 'Unable to load generated report.';
           workflowLog.error('report', 'Failed to load report content', {
             jobId: activeJobId,
-            status: response.status,
+            status: contentResponse.status,
             detail,
             attempt,
           });
@@ -1247,6 +1265,11 @@ export function ReportPage() {
 
         const content = body as ReportContent;
         setReportContent(content);
+        if (accessResponse.ok && accessBody && 'report_tier' in accessBody) {
+          setReportAccess(accessBody);
+        } else {
+          setReportAccess(null);
+        }
         setError('');
         workflowLog.reportDiagnostics(activeJobId, content.report_json as Record<string, unknown> | undefined);
       } catch (loadError) {
@@ -1287,6 +1310,122 @@ export function ReportPage() {
   const rewriteRecommendations = groupedRecommendations.rewrites.length
     ? groupedRecommendations.rewrites
     : buildFallbackRewrites(reportContent?.source_documents?.resume_text || '', missingKeywords);
+  const interviewPrep = buildInterviewPrep({
+    strengths: reportContent?.report_json.highlights?.section_three_strengths || [],
+    missingKeywords,
+    primaryRole: roleGuidance?.primaryRole,
+    recommendations: recommendationSection?.items || [],
+  });
+  const upgradePaths = getUpgradePaths(reportAccess?.report_tier || 'trial');
+  const canDownloadPdf = Boolean(reportAccess?.pdf_download);
+
+  async function handleDownloadPdf() {
+    if (!reportContent || !canDownloadPdf) {
+      return;
+    }
+
+    const win = window.open('', '_blank', 'width=900,height=700');
+    if (!win) return;
+
+    let resumePdfObjectUrl: string | undefined;
+    try {
+      const response = await authenticatedApiFetch(`/report/${encodeURIComponent(reportContent.job_id)}/resume-file`);
+      if (response.ok) {
+        const blob = await response.blob();
+        if (blob.size > 0) {
+          resumePdfObjectUrl = URL.createObjectURL(blob);
+        }
+      }
+    } catch {
+      // Keep PDF export functional even when resume-file fetch fails.
+    }
+
+    const html = buildPreviewHtml(reportContent, resumePdfObjectUrl);
+    win.document.write(html);
+    win.document.close();
+
+    if (resumePdfObjectUrl) {
+      win.addEventListener('beforeunload', () => {
+        URL.revokeObjectURL(resumePdfObjectUrl as string);
+      });
+    }
+
+    win.onload = () => {
+      win.focus();
+      win.print();
+    };
+  }
+
+  async function handleShareReport() {
+    if (!activeJobId) {
+      return;
+    }
+
+    setIsSharing(true);
+    setShareMessage('');
+
+    try {
+      const response = await authenticatedApiFetch(`/report/${encodeURIComponent(activeJobId)}/share`, {
+        method: 'POST',
+      });
+      const body = (await readJsonResponse(response)) as ReportShareResponse | { detail?: string } | null;
+
+      if (!response.ok || !body || !('share_path' in body)) {
+        const detail =
+          body && 'detail' in body && typeof body.detail === 'string' ? body.detail : 'Unable to create share link.';
+        throw new Error(detail);
+      }
+
+      const shareUrl = `${window.location.origin}${body.share_path}`;
+      await navigator.clipboard.writeText(shareUrl);
+      setShareMessage('Share link copied to clipboard.');
+    } catch (shareError) {
+      const message = shareError instanceof Error ? shareError.message : 'Unable to create share link.';
+      setShareMessage(message);
+    } finally {
+      setIsSharing(false);
+    }
+  }
+
+  async function handleUpgradeReport(targetTier: PaidReportTier) {
+    if (!activeJobId) {
+      return;
+    }
+
+    setIsUpgrading(true);
+    setError('');
+
+    try {
+      const response = await authenticatedApiFetch(`/report/${encodeURIComponent(activeJobId)}/upgrade`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ target_tier: targetTier }),
+      });
+      const body = (await readJsonResponse(response)) as ReportUpgradeResponse | { detail?: string } | null;
+
+      if (!response.ok || !body || !('access' in body)) {
+        const detail =
+          body && 'detail' in body && typeof body.detail === 'string' ? body.detail : 'Unable to upgrade report.';
+        throw new Error(detail);
+      }
+
+      setReportAccess(body.access);
+      await refreshCredits();
+      workflowLog.info('report', 'Report upgraded', {
+        jobId: activeJobId,
+        previousTier: body.previous_tier,
+        reportTier: body.report_tier,
+        creditsSpent: body.credits_spent,
+      });
+    } catch (upgradeError) {
+      const message = upgradeError instanceof Error ? upgradeError.message : 'Unable to upgrade report.';
+      setError(message);
+    } finally {
+      setIsUpgrading(false);
+    }
+  }
 
   async function handleStartNewRevue() {
     resetWorkflow({ preservePostings: true });
@@ -1314,57 +1453,76 @@ export function ReportPage() {
                   ? 'Loading generated report...'
                   : 'No report available.'}
             </p>
+            {reportAccess ? (
+              <p className="report-meta__tier">
+                Report tier: <strong>{reportAccess.report_tier}</strong>
+              </p>
+            ) : null}
           </div>
-          <button
-            type="button"
-            className="button button--primary report-toolbar__download"
-            disabled={!reportContent}
-            onClick={async () => {
-              if (!reportContent) {
-                return;
-              }
-
-              const win = window.open('', '_blank', 'width=900,height=700');
-              if (!win) return;
-
-              let resumePdfObjectUrl: string | undefined;
-              try {
-                const response = await authenticatedApiFetch(`/report/${encodeURIComponent(reportContent.job_id)}/resume-file`);
-                if (response.ok) {
-                  const blob = await response.blob();
-                  if (blob.size > 0) {
-                    resumePdfObjectUrl = URL.createObjectURL(blob);
-                  }
-                }
-              } catch {
-                // Keep PDF export functional even when resume-file fetch fails.
-              }
-
-              const html = buildPreviewHtml(reportContent, resumePdfObjectUrl);
-              win.document.write(html);
-              win.document.close();
-
-              if (resumePdfObjectUrl) {
-                win.addEventListener('beforeunload', () => {
-                  URL.revokeObjectURL(resumePdfObjectUrl as string);
-                });
-              }
-
-              win.onload = () => {
-                win.focus();
-                win.print();
-              };
-            }}
-          >
-            <span className="report-toolbar__icon" aria-hidden="true">
-              ↓
-            </span>
-            <span>Download PDF</span>
-          </button>
+          <div className="report-toolbar">
+            {canDownloadPdf ? (
+              <button
+                type="button"
+                className="button button--primary report-toolbar__download"
+                disabled={!reportContent}
+                onClick={() => void handleDownloadPdf()}
+              >
+                <span className="report-toolbar__icon" aria-hidden="true">
+                  ↓
+                </span>
+                <span>Download PDF</span>
+              </button>
+            ) : (
+              <div className="report-toolbar__locked">
+                <button type="button" className="button button--primary report-toolbar__download" disabled>
+                  <span className="report-toolbar__icon" aria-hidden="true">
+                    ↓
+                  </span>
+                  <span>Download PDF</span>
+                </button>
+                <button
+                  type="button"
+                  className="button button--secondary report-toolbar__unlock"
+                  disabled={!reportContent || isUpgrading}
+                  onClick={() => void handleUpgradeReport('basic')}
+                >
+                  Unlock PDF · +{upgradeCreditDelta(reportAccess?.report_tier || 'trial', 'basic')} credit
+                </button>
+              </div>
+            )}
+            <button
+              type="button"
+              className="button button--secondary report-toolbar__share"
+              disabled={!reportContent || isSharing}
+              onClick={() => void handleShareReport()}
+            >
+              {isSharing ? 'Creating link...' : 'Share link'}
+            </button>
+          </div>
         </section>
+
+        {shareMessage ? <p className="field-group__message">{shareMessage}</p> : null}
+        {upgradePaths.length ? (
+          <div className="report-inline-upgrades">
+            {upgradePaths.map((path) => (
+              <ReportUpgradeButton
+                key={path.targetTier}
+                label={path.label}
+                creditCost={path.creditCost}
+                targetTier={path.targetTier}
+                onUpgrade={(tier) => void handleUpgradeReport(tier)}
+                disabled={isUpgrading}
+              />
+            ))}
+          </div>
+        ) : null}
+
+        <ReportTabBar activeTab={activeTab} onTabChange={setActiveTab} />
 
         {error ? <p className="field-group__message field-group__message--error">{error}</p> : null}
 
+        {activeTab === 'overview' ? (
+          <>
         <section className="report-fit-overview">
           <p className="eyebrow report-fit-overview__label">Fit Overview</p>
           <div className="report-fit-overview__cards">
@@ -1534,6 +1692,46 @@ export function ReportPage() {
             </article>
           ) : null}
         </section>
+          </>
+        ) : null}
+
+        {activeTab === 'target-role' ? (
+          <TargetRoleTab
+            accessLevel={reportAccess?.target_role_tab || 'teaser'}
+            roleGuidance={roleGuidance}
+            currentTier={reportAccess?.report_tier || 'trial'}
+            onUpgrade={(tier) => void handleUpgradeReport(tier)}
+            upgrading={isUpgrading}
+          />
+        ) : null}
+
+        {activeTab === 'rewrite' ? (
+          <RewriteTab
+            accessLevel={reportAccess?.rewrite_tab || 'teaser'}
+            rewrites={rewriteRecommendations}
+            currentTier={reportAccess?.report_tier || 'trial'}
+            onUpgrade={(tier) => void handleUpgradeReport(tier)}
+            upgrading={isUpgrading}
+          />
+        ) : null}
+
+        {activeTab === 'interview' ? (
+          <InterviewPrepTab
+            accessLevel={reportAccess?.interview_tab || 'teaser'}
+            interviewPrep={interviewPrep}
+            currentTier={reportAccess?.report_tier || 'trial'}
+            onUpgrade={(tier) => void handleUpgradeReport(tier)}
+            upgrading={isUpgrading}
+          />
+        ) : null}
+
+        {reportAccess ? (
+          <ReportUpsellCards
+            currentTier={reportAccess.report_tier}
+            onUpgrade={(tier) => void handleUpgradeReport(tier)}
+            upgrading={isUpgrading}
+          />
+        ) : null}
       </div>
 
       <div className="report-footer">

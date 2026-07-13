@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -11,6 +12,7 @@ import psycopg
 
 from api.services.database import connection_string
 from api.services.admin import is_admin_user
+from api.services.on_demand_llm import trigger_on_demand_llm
 from api.services.tiers import (
     TRIAL_REPORTS_INCLUDED,
     ReportTier,
@@ -18,6 +20,8 @@ from api.services.tiers import (
     build_access_map,
     get_posting_limits,
     normalize_report_tier,
+    tier_rank,
+    upgrade_credit_delta,
     validate_posting_count,
 )
 
@@ -36,6 +40,22 @@ class CreditConsumptionError(Exception):
     """Raised when credits cannot be consumed for a workflow."""
 
     def __init__(self, message: str, *, status_code: int = 402) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
+
+class ReportUpgradeError(Exception):
+    """Raised when a report cannot be upgraded."""
+
+    def __init__(self, message: str, *, status_code: int = 402) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
+
+class ReportShareError(Exception):
+    """Raised when a share link cannot be generated."""
+
+    def __init__(self, message: str, *, status_code: int = 400) -> None:
         super().__init__(message)
         self.status_code = status_code
 
@@ -354,6 +374,199 @@ def get_report_access(job_id: str, user_uid: str) -> dict[str, Any] | None:
         }
     )
     return access
+
+
+def upgrade_report_tier(
+    job_id: str,
+    user_uid: str,
+    target_tier: ReportTier,
+    *,
+    email: str | None = None,
+) -> dict[str, Any]:
+    """Upgrade an existing report tier, deducting the credit difference."""
+    admin = is_admin_user(user_uid, email)
+    normalized_target = normalize_report_tier(target_tier)
+
+    with psycopg.connect(connection_string()) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT report_tier, expires_at, status
+                FROM reports
+                WHERE job_id = %s AND user_uid = %s;
+                """,
+                (job_id, user_uid),
+            )
+            row = cur.fetchone()
+            if row is None:
+                raise ReportUpgradeError("Unknown report for current user.", status_code=404)
+
+            current_tier = normalize_report_tier(row[0])
+            status = row[2]
+            expires_at = row[1]
+            if expires_at and expires_at <= _utc_now():
+                raise ReportUpgradeError(
+                    "This report has expired. Generate a new report to continue.",
+                    status_code=410,
+                )
+
+            if tier_rank(normalized_target) <= tier_rank(current_tier):
+                raise ReportUpgradeError(
+                    f"Cannot upgrade from {current_tier} to {normalized_target}. Choose a higher tier.",
+                    status_code=400,
+                )
+
+            credits_required = upgrade_credit_delta(current_tier, normalized_target)
+
+            cur.execute(
+                """
+                INSERT INTO user_credits (user_uid)
+                VALUES (%s)
+                ON CONFLICT (user_uid) DO NOTHING;
+                """,
+                (user_uid,),
+            )
+
+            if admin:
+                logger.info(
+                    "Admin override: skipping upgrade credit deduction uid=%s job_id=%s target_tier=%s",
+                    user_uid,
+                    job_id,
+                    normalized_target,
+                )
+                credit_balance = None
+            else:
+                cur.execute(
+                    """
+                    UPDATE user_credits
+                    SET
+                        credit_balance = credit_balance - %s,
+                        updated_at = NOW()
+                    WHERE user_uid = %s
+                      AND credit_balance >= %s
+                    RETURNING credit_balance;
+                    """,
+                    (credits_required, user_uid, credits_required),
+                )
+                updated = cur.fetchone()
+                if updated is None:
+                    raise ReportUpgradeError(
+                        f"Insufficient credits to upgrade to {normalized_target}. "
+                        f"Requires {credits_required} additional credit(s).",
+                    )
+                credit_balance = int(updated[0])
+
+                cur.execute(
+                    """
+                    INSERT INTO credit_transactions (
+                        user_uid,
+                        amount,
+                        transaction_type,
+                        report_job_id,
+                        description
+                    )
+                    VALUES (%s, %s, %s, %s, %s);
+                    """,
+                    (
+                        user_uid,
+                        -credits_required,
+                        "upgrade",
+                        job_id,
+                        f"Upgraded report {job_id} from {current_tier} to {normalized_target}",
+                    ),
+                )
+
+            new_expires_at = compute_expires_at(normalized_target)
+            cur.execute(
+                """
+                UPDATE reports
+                SET
+                    report_tier = %s,
+                    expires_at = %s,
+                    updated_at = NOW()
+                WHERE job_id = %s AND user_uid = %s;
+                """,
+                (normalized_target, new_expires_at, job_id, user_uid),
+            )
+
+    if credit_balance is None:
+        snapshot = get_user_credits_snapshot(user_uid, email=email)
+        credit_balance = snapshot.credit_balance
+
+    trigger_on_demand_llm(job_id, current_tier, normalized_target)
+
+    access = build_access_map(normalized_target)
+    access.update(
+        {
+            "job_id": job_id,
+            "status": status,
+            "expires_at": new_expires_at.isoformat() if new_expires_at else None,
+            "expired": False,
+        }
+    )
+
+    logger.info(
+        "Upgraded report tier: job_id=%s user_uid=%s from=%s to=%s credits_spent=%s",
+        job_id,
+        user_uid,
+        current_tier,
+        normalized_target,
+        credits_required,
+    )
+
+    return {
+        "job_id": job_id,
+        "previous_tier": current_tier,
+        "report_tier": normalized_target,
+        "credits_spent": credits_required,
+        "credit_balance": credit_balance,
+        "access": access,
+    }
+
+
+def generate_report_share_token(job_id: str, user_uid: str) -> dict[str, str]:
+    """Return an existing or newly created share token for a report."""
+    with psycopg.connect(connection_string()) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT share_token, expires_at
+                FROM reports
+                WHERE job_id = %s AND user_uid = %s;
+                """,
+                (job_id, user_uid),
+            )
+            row = cur.fetchone()
+            if row is None:
+                raise ReportShareError("Unknown report for current user.", status_code=404)
+
+            share_token = row[0]
+            expires_at = row[1]
+            if expires_at and expires_at <= _utc_now():
+                raise ReportShareError(
+                    "This report has expired. Generate a new report to share.",
+                    status_code=410,
+                )
+
+            if share_token is None:
+                share_token = uuid.uuid4()
+                cur.execute(
+                    """
+                    UPDATE reports
+                    SET
+                        share_token = %s,
+                        updated_at = NOW()
+                    WHERE job_id = %s AND user_uid = %s;
+                    """,
+                    (share_token, job_id, user_uid),
+                )
+
+    token_str = str(share_token)
+    return {
+        "job_id": job_id,
+        "share_token": token_str,
+        "share_path": f"/share/{token_str}",
+    }
 
 
 def assert_posting_submission_allowed(workflow_tier: ReportTier, posting_count: int) -> None:
