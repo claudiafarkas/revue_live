@@ -12,6 +12,7 @@ from api.routes.user import router as user_router
 from api.routes.auth import router as auth_router
 from api.routes.job_postings import router as job_postings_router
 from api.routes.report import router as report_router
+from api.routes.resume import router as resume_router
 from api.routes.share import router as share_router
 from api.services.database import check_database_ready, initialize_database
 from api.services.logging_utils import configure_logging
