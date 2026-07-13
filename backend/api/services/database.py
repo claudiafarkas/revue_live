@@ -425,6 +425,7 @@ def get_report_content(job_id: str, user_uid: str) -> dict[str, Any] | None:
 
             postings: list[str] = []
             resume_text: str | None = None
+            target_posting_index: int | None = None
             if row is not None:
                 cur.execute(
                     """
@@ -436,6 +437,18 @@ def get_report_content(job_id: str, user_uid: str) -> dict[str, Any] | None:
                     (job_id,),
                 )
                 postings = [posting_row[0] for posting_row in cur.fetchall() if isinstance(posting_row[0], str)]
+
+                cur.execute(
+                    """
+                    SELECT target_posting_index
+                    FROM job_batches
+                    WHERE job_id = %s AND user_uid = %s;
+                    """,
+                    (job_id, user_uid),
+                )
+                target_row = cur.fetchone()
+                if target_row is not None and isinstance(target_row[0], int):
+                    target_posting_index = target_row[0]
 
                 cur.execute(
                     """
@@ -471,6 +484,7 @@ def get_report_content(job_id: str, user_uid: str) -> dict[str, Any] | None:
             "source_documents": {
                 "resume_text": resume_text,
                 "postings": postings,
+                "target_posting_index": target_posting_index,
             },
         }
 
@@ -491,6 +505,7 @@ def get_report_content(job_id: str, user_uid: str) -> dict[str, Any] | None:
         "source_documents": {
             "resume_text": resume_text,
             "postings": postings,
+            "target_posting_index": target_posting_index,
         },
     }
 

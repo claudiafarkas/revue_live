@@ -20,6 +20,7 @@ class ReportSourceDocuments(BaseModel):
 
     resume_text: str | None = None
     postings: list[str] = []
+    target_posting_index: int | None = None
 
 
 class ReportContentResponse(BaseModel):

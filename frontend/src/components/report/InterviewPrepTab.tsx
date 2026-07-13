@@ -1,110 +1,105 @@
 import { LockedSection } from '../LockedSection';
 import type { PaidReportTier, ReportTier } from '../../types/credits';
 import type { TabAccessLevel } from '../../types/report';
+import type { ExpandedInterviewPrep } from '../../utils/interviewPrep';
 import { nextTierForFeature, upgradeCreditDelta } from '../../utils/reportUpgrade';
-
-export type InterviewPrep = {
-  strengths: string[];
-  gapQuestions: string[];
-  behavioralPrompts: string[];
-  talkingPoints: string[];
-};
 
 type InterviewPrepTabProps = {
   accessLevel: TabAccessLevel;
-  interviewPrep: InterviewPrep;
+  interviewPrep: ExpandedInterviewPrep;
   currentTier: ReportTier;
   onUpgrade: (tier: PaidReportTier) => void;
   upgrading?: boolean;
 };
 
-function InterviewPrepContent({ interviewPrep, variant }: { interviewPrep: InterviewPrep; variant: 'teaser' | 'full' }) {
-  const strengths = variant === 'full' ? interviewPrep.strengths : interviewPrep.strengths.slice(0, 2);
-  const gapQuestions = variant === 'full' ? interviewPrep.gapQuestions : interviewPrep.gapQuestions.slice(0, 2);
-  const behavioralPrompts =
-    variant === 'full' ? interviewPrep.behavioralPrompts : interviewPrep.behavioralPrompts.slice(0, 2);
+function QuestionList({ title, items, limit }: { title: string; items: string[]; limit?: number }) {
+  const visibleItems = typeof limit === 'number' ? items.slice(0, limit) : items;
 
   return (
-    <div className="report-interview-prep">
-      <section className="report-interview-prep__section">
-        <h3>Lead with these strengths</h3>
-        <ul>
-          {strengths.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-      </section>
-      <section className="report-interview-prep__section">
-        <h3>Prepare for gap-focused questions</h3>
-        <ul>
-          {gapQuestions.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-      </section>
-      <section className="report-interview-prep__section">
-        <h3>Behavioral prompts to rehearse</h3>
-        <ul>
-          {behavioralPrompts.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-      </section>
-      {variant === 'full' && interviewPrep.talkingPoints.length ? (
-        <section className="report-interview-prep__section">
-          <h3>Talking points for your target role</h3>
-          <ul>
-            {interviewPrep.talkingPoints.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-    </div>
+    <section className="report-interview-prep__section">
+      <h3>{title}</h3>
+      <ul>
+        {visibleItems.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
-export function buildInterviewPrep(input: {
-  strengths?: string[];
-  missingKeywords?: string[];
-  primaryRole?: string | null;
-  recommendations?: string[];
-}): InterviewPrep {
-  const strengths = (input.strengths || []).filter(Boolean).slice(0, 5);
-  const gaps = (input.missingKeywords || []).filter(Boolean).slice(0, 5);
-  const roleLabel = input.primaryRole || 'this role';
+function InterviewPrepContent({
+  interviewPrep,
+  variant,
+}: {
+  interviewPrep: ExpandedInterviewPrep;
+  variant: 'teaser' | 'full';
+}) {
+  const limit = variant === 'full' ? undefined : 2;
 
-  const gapQuestions = gaps.map(
-    (gap) => `Tell me about a time you used ${gap} in a production or stakeholder-facing context.`,
+  return (
+    <div className="report-interview-prep">
+      <section className="report-interview-jd">
+        <p className="report-interview-jd__eyebrow">
+          {interviewPrep.chosenJd.explicitlyChosen
+            ? 'Based on your chosen JD from the postings page'
+            : 'Based on your primary posting for this report'}
+        </p>
+        <p className="report-interview-jd__label">
+          {interviewPrep.chosenJd.roleTitle || interviewPrep.chosenJd.postingLabel}
+        </p>
+        <pre className="report-interview-jd__preview">{interviewPrep.chosenJd.preview}</pre>
+        {!interviewPrep.chosenJd.explicitlyChosen ? (
+          <p className="report-interview-jd__note">
+            Premium lets you choose a target posting on the JD page for fully personalized interview prep.
+          </p>
+        ) : null}
+      </section>
+
+      <section className="report-interview-track">
+        <span className="report-interview-track__badge">{interviewPrep.fieldTrackLabel}</span>
+        <p>
+          Interview paths are split by field type so you can rehearse both domain-depth and non-technical questions.
+        </p>
+      </section>
+
+      <div className="report-interview-paths">
+        <article className="report-interview-paths__card">
+          <QuestionList
+            title={interviewPrep.paths.primaryLabel}
+            items={interviewPrep.paths.primaryQuestions}
+            limit={limit}
+          />
+        </article>
+        <article className="report-interview-paths__card">
+          <QuestionList
+            title={interviewPrep.paths.secondaryLabel}
+            items={interviewPrep.paths.secondaryQuestions}
+            limit={limit}
+          />
+        </article>
+      </div>
+
+      <section className="report-interview-personalized">
+        <p className="report-premium-block__eyebrow">Personalized for this role + your resume</p>
+        <QuestionList title="Lead with these strengths" items={interviewPrep.personalized.strengths} limit={limit} />
+        <QuestionList
+          title="Gap-focused questions to rehearse"
+          items={interviewPrep.personalized.gapQuestions}
+          limit={limit}
+        />
+        {interviewPrep.personalized.jdSpecificQuestions.length ? (
+          <QuestionList
+            title="Questions mapped to this JD"
+            items={interviewPrep.personalized.jdSpecificQuestions}
+            limit={limit}
+          />
+        ) : null}
+        {variant === 'full' && interviewPrep.personalized.talkingPoints.length ? (
+          <QuestionList title="Talking points from your report" items={interviewPrep.personalized.talkingPoints} />
+        ) : null}
+      </section>
+    </div>
   );
-  const behavioralPrompts = [
-    `Describe a project where you improved a metric that matters for ${roleLabel}.`,
-    'Walk me through how you prioritize competing requests from multiple stakeholders.',
-    'Tell me about a time you had to learn a new tool quickly to deliver on a deadline.',
-    'Describe a situation where your analysis changed a team decision.',
-  ];
-  const talkingPoints = (input.recommendations || []).slice(0, 4);
-
-  if (!gapQuestions.length) {
-    gapQuestions.push(
-      'How do you translate ambiguous business questions into measurable analysis plans?',
-      'Tell me about a time you improved a reporting or analytics workflow end to end.',
-    );
-  }
-
-  if (!strengths.length) {
-    strengths.push(
-      'Clear evidence of cross-functional collaboration and stakeholder communication.',
-      'Hands-on experience with the core tools repeated across your target postings.',
-    );
-  }
-
-  return {
-    strengths,
-    gapQuestions,
-    behavioralPrompts,
-    talkingPoints,
-  };
 }
 
 export function InterviewPrepTab({
@@ -122,11 +117,11 @@ export function InterviewPrepTab({
         <p className="eyebrow report-card__label">Interview Prep</p>
         <h2 className="report-card__title">Interview preparation</h2>
         <p className="report-card__body report-card__body--lede">
-          Turn report gaps into rehearsed stories, likely questions, and role-specific talking points.
+          Rehearse technical and non-technical paths personalized to your chosen JD and uploaded resume.
         </p>
         <LockedSection
           title="Full interview prep"
-          description="Unlock strength-led talking points, gap-focused questions, and behavioral prompts tailored to this report."
+          description="Unlock JD-personalized questions, STEM vs non-technical interview paths, and resume-backed talking points."
           unlockTier={unlockTier}
           creditCost={upgradeCreditDelta(currentTier, unlockTier)}
           onUpgrade={onUpgrade}
@@ -143,12 +138,12 @@ export function InterviewPrepTab({
       <p className="eyebrow report-card__label">Interview Prep</p>
       <h2 className="report-card__title">Interview preparation</h2>
       <p className="report-card__body report-card__body--lede">
-        Rehearse likely questions and talking points based on your report strengths and gaps.
+        Practice technical and non-technical interview paths built from your chosen posting and resume signals.
       </p>
       <InterviewPrepContent interviewPrep={interviewPrep} variant={accessLevel === 'full' ? 'full' : 'teaser'} />
       {accessLevel !== 'full' ? (
         <div className="report-tab-panel__inline-upgrade">
-          <p>Want the complete interview prep pack?</p>
+          <p>Want the complete JD-personalized interview pack?</p>
           <button
             type="button"
             className="button button--secondary"

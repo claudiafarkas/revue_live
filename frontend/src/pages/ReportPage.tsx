@@ -4,7 +4,7 @@ import { useRouter } from 'next/router';
 import { ReportTabBar } from '../components/ReportTabBar';
 import { ReportUpgradeButton } from '../components/ReportUpgradeButton';
 import { ReportUpsellCards } from '../components/ReportUpsellCards';
-import { buildInterviewPrep, InterviewPrepTab } from '../components/report/InterviewPrepTab';
+import { InterviewPrepTab } from '../components/report/InterviewPrepTab';
 import { RewriteTab } from '../components/report/RewriteTab';
 import { TargetRoleTab } from '../components/report/TargetRoleTab';
 import { StepShell } from '../components/StepShell';
@@ -16,6 +16,7 @@ import type { PaidReportTier } from '../types/credits';
 import type { ReportAccessResponse, ReportShareResponse, ReportTabId, ReportUpgradeResponse } from '../types/report';
 import { setAdminReportActualTier } from '../utils/adminReportPreview';
 import { applyReportTierPreview } from '../utils/reportAccess';
+import { buildExpandedInterviewPrep } from '../utils/interviewPrep';
 import { authenticatedApiFetch, readJsonResponse } from '../utils/api';
 import { getUpgradePaths, upgradeCreditDelta } from '../utils/reportUpgrade';
 import { formatPipelineStatus } from '../utils/status';
@@ -405,6 +406,7 @@ export type ReportContent = {
   source_documents?: {
     resume_text?: string | null;
     postings?: string[];
+    target_posting_index?: number | null;
   };
   report_json: {
     summary?: {
@@ -1328,11 +1330,15 @@ export function ReportPage() {
   const rewriteRecommendations = groupedRecommendations.rewrites.length
     ? groupedRecommendations.rewrites
     : buildFallbackRewrites(reportContent?.source_documents?.resume_text || '', missingKeywords);
-  const interviewPrep = buildInterviewPrep({
+  const interviewPrep = buildExpandedInterviewPrep({
     strengths: reportContent?.report_json.highlights?.section_three_strengths || [],
     missingKeywords,
+    matchedKeywords,
+    resumeKeywords: reportContent?.report_json.highlights?.resume_keywords || [],
     primaryRole: roleGuidance?.primaryRole,
     recommendations: recommendationSection?.items || [],
+    postings: reportContent?.source_documents?.postings || [],
+    targetPostingIndex: reportContent?.source_documents?.target_posting_index,
   });
   const upgradePaths = getUpgradePaths(effectiveReportAccess?.report_tier || 'trial');
   const canDownloadPdf = Boolean(effectiveReportAccess?.pdf_download);
@@ -1685,7 +1691,7 @@ export function ReportPage() {
                   </button>
                   <button type="button" className="report-conclusion__tab-link" onClick={() => setActiveTab('interview')}>
                     <strong>Interview Prep</strong>
-                    <span>Rehearsal prompts based on your gaps</span>
+                    <span>JD-personalized technical and behavioral paths</span>
                   </button>
                 </div>
               </div>
