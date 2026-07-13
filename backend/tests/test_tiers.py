@@ -39,10 +39,15 @@ def test_access_map_unlocks_features_by_tier() -> None:
     assert trial["pdf_download"] is False
     assert basic["pdf_download"] is True
     assert trial["target_role_tab"] == "teaser"
+    assert basic["target_role_tab"] == "teaser"
     assert mid["target_role_tab"] == "snapshot"
     assert premium["target_role_tab"] == "full"
+    assert trial["rewrite_tab"] == "teaser"
+    assert basic["rewrite_tab"] == "teaser"
     assert mid["rewrite_tab"] == "one_tip"
     assert premium["rewrite_tab"] == "full"
+    assert trial["interview_tab"] == "none"
+    assert basic["interview_tab"] == "none"
     assert mid["interview_tab"] == "teaser"
     assert premium["interview_tab"] == "full"
     assert basic["version_compare"] == "score_delta"

@@ -36,7 +36,7 @@ export const PAID_TIER_OPTIONS: TierOption[] = [
     creditCost: 1,
     postingMax: 5,
     badge: 'Take it with you',
-    description: 'Full report, PDF download, and shareable link.',
+    description: 'Full report, PDF download, and Mid feature previews.',
   },
   {
     tier: 'mid',
@@ -44,7 +44,7 @@ export const PAID_TIER_OPTIONS: TierOption[] = [
     creditCost: 2,
     postingMax: 8,
     badge: 'Most Popular',
-    description: 'Target role snapshot plus a quick-win rewrite tip.',
+    description: 'Target role snapshot, rewrite tip, and Premium previews.',
   },
   {
     tier: 'premium',

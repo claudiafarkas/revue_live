@@ -1,4 +1,4 @@
-import { creditBundles, pricingComparisonRows, pricingPlans } from '../data/pricing';
+import { creditBundles, pricingComparisonRows, pricingPlans, SEQUENTIAL_UPGRADE_NOTE } from '../data/pricing';
 
 type PricingPlansPanelProps = {
   showSectionIntro?: boolean;
@@ -75,24 +75,25 @@ export function PricingPlansPanel({
         </table>
       </div>
 
-      <p className="premium-unlock-note">
-        <strong>Premium unlocks</strong> target role deep-dive, full rewrite workspace, and interview prep. Trial and
-        Basic show blurred previews of those sections — upgrade when you are ready to apply, not before.
-      </p>
+      <p className="premium-unlock-note">{SEQUENTIAL_UPGRADE_NOTE}</p>
 
       {showBundles ? (
         <>
           <div className="section-intro account-plans__bundles-intro">
             <p className="eyebrow">Credit bundles</p>
             <h2>Save when you are searching actively</h2>
-            <p className="lede">Most job seekers need 5–10 reports during a search. Bundles lower the per-report cost.</p>
+            <p className="lede">
+              Basic-tier credit packs with a clean discount curve — 10 credits at ~15% off, 20 credits at ~25% off the
+              $1.99 solo rate.
+            </p>
           </div>
-          <div className="bundle-grid">
+          <div className="bundle-grid bundle-grid--two">
             {creditBundles.map((bundle) => (
               <article key={bundle.name} className="bundle-card">
                 <h3>{bundle.name}</h3>
                 <p className="bundle-card__credits">{bundle.credits}</p>
                 <p className="bundle-card__price">{bundle.price}</p>
+                <p className="bundle-card__savings">{bundle.savings}</p>
                 <p className="bundle-card__description">{bundle.description}</p>
               </article>
             ))}

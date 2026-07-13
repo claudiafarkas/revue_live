@@ -2449,8 +2449,12 @@ main {
 
 .bundle-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
+}
+
+.bundle-grid--two {
+  max-width: 720px;
 }
 
 .bundle-card {
@@ -2472,9 +2476,16 @@ main {
 }
 
 .bundle-card__price {
-  margin: 4px 0 10px;
+  margin: 4px 0 4px;
   font-size: 1.35rem;
   font-weight: 700;
+}
+
+.bundle-card__savings {
+  margin: 0 0 10px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #3f5d52;
 }
 
 .bundle-card__description {
@@ -2485,10 +2496,6 @@ main {
 }
 
 @media (max-width: 980px) {
-  .bundle-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .pricing-trial-banner {
     flex-direction: column;
     align-items: flex-start;

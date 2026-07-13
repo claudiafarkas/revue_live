@@ -62,36 +62,20 @@ class CreditBundle:
 
 CREDIT_BUNDLES: tuple[CreditBundle, ...] = (
     CreditBundle(
-        bundle_id="starter_pack",
-        name="Starter Pack",
-        credits=5,
-        bonus_credits=0,
-        price_cents=900,
-        description="Five credits to use on any report type.",
-    ),
-    CreditBundle(
         bundle_id="job_search",
         name="Job Search Bundle",
-        credits=8,
-        bonus_credits=2,
-        price_cents=1500,
-        description="Ten credits total for an active search cycle.",
-    ),
-    CreditBundle(
-        bundle_id="premium_focus",
-        name="Premium Focus",
-        credits=15,
+        credits=10,
         bonus_credits=0,
-        price_cents=2000,
-        description="Fifteen credits for five premium-depth reports.",
+        price_cents=1699,
+        description="Ten Basic-tier credits for an active search (~15% off solo rate).",
     ),
     CreditBundle(
-        bundle_id="career_sprint",
-        name="Career Sprint",
-        credits=9,
-        bonus_credits=1,
-        price_cents=1300,
-        description="Ten credits with a balanced basic, mid, and premium mix.",
+        bundle_id="full_search",
+        name="Full Search Bundle",
+        credits=20,
+        bonus_credits=0,
+        price_cents=2999,
+        description="Twenty Basic-tier credits for a full search cycle (~25% off solo rate).",
     ),
 )
 
@@ -129,24 +113,37 @@ def tier_rank(tier: ReportTier) -> int:
 
 
 def build_access_map(report_tier: ReportTier) -> dict[str, str | bool | int | None]:
-    """Return feature unlock map used by the frontend to gate report views."""
+    """Return feature unlock map used by the frontend to gate report views.
+
+    Sequential upgrade funnel: each tier teases only the tier directly above it.
+    Trial/Basic preview Mid features; Mid previews Premium features only.
+    """
     rank = tier_rank(report_tier)
 
-    target_role_tab = "teaser"
-    if rank >= tier_rank("mid"):
-        target_role_tab = "snapshot"
     if rank >= tier_rank("premium"):
         target_role_tab = "full"
+    elif rank >= tier_rank("mid"):
+        target_role_tab = "snapshot"
+    elif rank >= tier_rank("trial"):
+        target_role_tab = "teaser"
+    else:
+        target_role_tab = "none"
 
-    rewrite_tab = "teaser"
-    if rank >= tier_rank("mid"):
-        rewrite_tab = "one_tip"
     if rank >= tier_rank("premium"):
         rewrite_tab = "full"
+    elif rank >= tier_rank("mid"):
+        rewrite_tab = "one_tip"
+    elif rank >= tier_rank("trial"):
+        rewrite_tab = "teaser"
+    else:
+        rewrite_tab = "none"
 
-    interview_tab = "teaser"
     if rank >= tier_rank("premium"):
         interview_tab = "full"
+    elif rank >= tier_rank("mid"):
+        interview_tab = "teaser"
+    else:
+        interview_tab = "none"
 
     version_compare = "none"
     if rank >= tier_rank("basic"):

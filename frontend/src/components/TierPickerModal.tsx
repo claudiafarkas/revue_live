@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { useState } from 'react';
+import { TIER_PRICES } from '../data/pricing';
 import type { PaidReportTier, TierOption, UserCreditsResponse } from '../types/credits';
 import { PAID_TIER_OPTIONS } from '../types/credits';
 
@@ -43,7 +44,7 @@ function TierCard({
       <span className="tier-picker-modal__badge">{option.badge}</span>
       <span className="tier-picker-modal__name">{option.name}</span>
       <span className="tier-picker-modal__cost">
-        {option.creditCost} credit{option.creditCost === 1 ? '' : 's'}
+        {option.creditCost} credit{option.creditCost === 1 ? '' : 's'} · {TIER_PRICES[option.tier]}
       </span>
       <span className="tier-picker-modal__meta">Up to {option.postingMax} job postings</span>
       <span className="tier-picker-modal__description">{option.description}</span>

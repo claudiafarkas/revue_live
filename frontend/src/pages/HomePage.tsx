@@ -29,7 +29,7 @@ const faqs = [
   {
     question: 'How do credits work?',
     answer:
-      'You start with 3 free trial reports — no credit card required. After that, you buy credits and spend them per report: Basic costs 1 credit ($2), Mid costs 2 credits ($3), and Premium costs 3 credits ($5). Credits do not expire.',
+      'You start with 3 free trial reports — no credit card required. After that, you buy credits and spend them per report: Basic costs 1 credit ($1.99), Mid costs 2 credits ($3.99), and Premium costs 3 credits ($6.99). Credits do not expire.',
   },
   {
     question: 'What counts as one report?',
@@ -50,6 +50,11 @@ const faqs = [
     question: 'Can I upgrade a report after it is generated?',
     answer:
       'Yes. If you run a Basic or Mid report, you can upgrade that same report to a higher tier for the credit difference — without re-running the full pipeline.',
+  },
+  {
+    question: 'Why does each tier only preview the next one?',
+    answer:
+      'Basic previews Mid features (target role snapshot, rewrite tip). Mid previews Premium features (interview prep, full rewrite). Each step has one clear upgrade path — no skipping ahead to Premium before Mid makes sense.',
   },
   {
     question: 'How is scoring calculated?',
@@ -79,7 +84,7 @@ const usecases = [
     goal: 'Updating your resume',
     description:
       'Stop guessing what to change. Revue tells you what employers in your target roles actually ask for — and whether your resume shows it.',
-    points: ['Strengths backed by posting overlap', 'Under-emphasized skills and keywords', 'Mid and Premium tiers add rewrite suggestions'],
+    points: ['Strengths backed by posting overlap', 'Under-emphasized skills and keywords', 'Mid adds rewrite tips; Premium adds the full workspace'],
   },
   {
     goal: 'Preparing for interviews',
