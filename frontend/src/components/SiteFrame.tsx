@@ -1,3 +1,5 @@
+import { useCredits } from '../context/CreditsContext';
+import { UsageCounter } from './UsageCounter';
 import Link from 'next/link';
 import type { PropsWithChildren } from 'react';
 import { useRouter } from 'next/router';
@@ -5,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 
 export function SiteFrame({ children }: PropsWithChildren) {
   const { user, signOutUser } = useAuth();
+  const { credits, loading } = useCredits();
   const router = useRouter();
 
   return (
@@ -22,6 +25,7 @@ export function SiteFrame({ children }: PropsWithChildren) {
         <div className="topbar__actions">
           {user ? (
             <>
+              <UsageCounter credits={credits} loading={loading} variant="compact" />
               <Link href="/account" className="button button--ghost topbar__button">
                 Account
               </Link>

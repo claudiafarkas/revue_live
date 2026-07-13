@@ -127,6 +127,206 @@ p {
   padding: 0 14px;
 }
 
+.usage-counter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(29, 42, 38, 0.12);
+  background: rgba(255, 255, 255, 0.72);
+  color: #2a3834;
+  font-size: 0.84rem;
+  line-height: 1.2;
+}
+
+.usage-counter--compact {
+  max-width: 220px;
+}
+
+.usage-counter--inline {
+  width: 100%;
+  justify-content: space-between;
+  border-radius: 14px;
+  padding: 10px 14px;
+}
+
+.usage-counter--warning {
+  border-color: rgba(180, 120, 60, 0.42);
+  background: rgba(255, 246, 232, 0.92);
+}
+
+.usage-counter__label {
+  font-weight: 500;
+}
+
+.usage-counter__upgrade {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #3f5d52;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.postings-usage {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.postings-usage__tier {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.postings-usage__change-tier {
+  margin-left: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #3f5d52;
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.tier-picker-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+}
+
+.tier-picker-modal__backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  background: rgba(21, 28, 25, 0.44);
+  cursor: pointer;
+}
+
+.tier-picker-modal__panel {
+  position: relative;
+  z-index: 1;
+  max-width: 860px;
+  max-height: 88vh;
+  overflow: auto;
+  margin: 6vh auto 0;
+  padding: 24px;
+  border-radius: 22px;
+  border: 1px solid rgba(29, 42, 38, 0.2);
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: 0 24px 54px rgba(19, 28, 24, 0.24);
+  display: grid;
+  gap: 16px;
+}
+
+.tier-picker-modal__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.tier-picker-modal__header h2 {
+  margin: 4px 0 0;
+  font-size: 1.45rem;
+}
+
+.tier-picker-modal__intro,
+.tier-picker-modal__balance,
+.tier-picker-modal__notice {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.tier-picker-modal__buy-link {
+  color: #3f5d52;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.tier-picker-modal__options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.tier-picker-modal__card {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(29, 42, 38, 0.14);
+  background: rgba(255, 255, 255, 0.86);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.tier-picker-modal__card:hover:not(:disabled) {
+  border-color: rgba(63, 93, 82, 0.42);
+}
+
+.tier-picker-modal__card--selected {
+  border-color: rgba(63, 93, 82, 0.62);
+  box-shadow: 0 0 0 2px rgba(63, 93, 82, 0.14);
+}
+
+.tier-picker-modal__card:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.tier-picker-modal__card--basic {
+  background: linear-gradient(165deg, rgba(255, 248, 240, 0.98), rgba(250, 235, 220, 0.88));
+}
+
+.tier-picker-modal__card--mid {
+  background: rgba(223, 233, 227, 0.72);
+}
+
+.tier-picker-modal__card--premium {
+  background: rgba(197, 214, 236, 0.4);
+}
+
+.tier-picker-modal__badge {
+  width: fit-content;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(29, 42, 38, 0.14);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.tier-picker-modal__name {
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+
+.tier-picker-modal__cost {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #1c2925;
+}
+
+.tier-picker-modal__meta,
+.tier-picker-modal__description {
+  font-size: 0.84rem;
+  color: #4d5d57;
+}
+
+.tier-picker-modal__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
 .brandmark {
   display: flex;
   align-items: center;
@@ -769,6 +969,14 @@ main {
 
 .form-actions--report {
   justify-content: flex-end;
+  gap: 14px;
+  padding-top: 0;
+  border-top: 0;
+  margin-top: 0;
+}
+
+.report-footer {
+  display: grid;
   gap: 14px;
   padding-top: 24px;
   border-top: 1px solid rgba(29, 42, 38, 0.08);
@@ -2422,6 +2630,25 @@ main {
 
   .form-actions--report .button {
     width: 100%;
+  }
+
+  .tier-picker-modal__options {
+    grid-template-columns: 1fr;
+  }
+
+  .tier-picker-modal__panel {
+    margin: 5vh 12px 0;
+    max-width: none;
+  }
+
+  .tier-picker-modal__actions {
+    flex-direction: column;
+  }
+
+  .usage-counter--compact {
+    max-width: none;
+    width: 100%;
+    justify-content: center;
   }
 }
 

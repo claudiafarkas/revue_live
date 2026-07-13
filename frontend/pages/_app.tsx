@@ -2,6 +2,7 @@ import type { AppProps } from 'next/app';
 import { useEffect } from 'react';
 import { RevueProvider } from '../src/context/RevueContext';
 import { AuthProvider } from '../src/context/AuthContext';
+import { CreditsProvider } from '../src/context/CreditsContext';
 import { SiteFrame } from '../src/components/SiteFrame';
 import { workflowLog } from '../src/utils/workflowLogger';
 import '../src/styles/global.css';
@@ -13,11 +14,13 @@ export default function RevueApp({ Component, pageProps }: AppProps) {
 
   return (
     <AuthProvider>
-      <RevueProvider>
-        <SiteFrame>
-          <Component {...pageProps} />
-        </SiteFrame>
-      </RevueProvider>
+      <CreditsProvider>
+        <RevueProvider>
+          <SiteFrame>
+            <Component {...pageProps} />
+          </SiteFrame>
+        </RevueProvider>
+      </CreditsProvider>
     </AuthProvider>
   );
 }

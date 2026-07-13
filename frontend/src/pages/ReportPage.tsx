@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { StepShell } from '../components/StepShell';
+import { UsageCounter } from '../components/UsageCounter';
+import { useCredits } from '../context/CreditsContext';
 import { useRevue } from '../context/RevueContext';
 import { authenticatedApiFetch, readJsonResponse } from '../utils/api';
 import { formatPipelineStatus } from '../utils/status';
@@ -1178,6 +1180,7 @@ export function buildPreviewHtml(content: ReportContent | null, resumePdfObjectU
 export function ReportPage() {
   const router = useRouter();
   const { jobId, resetWorkflow } = useRevue();
+  const { credits, loading: creditsLoading } = useCredits();
   const [reportContent, setReportContent] = useState<ReportContent | null>(null);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(true);
@@ -1533,13 +1536,23 @@ export function ReportPage() {
         </section>
       </div>
 
-      <div className="form-actions form-actions--report">
-        <Link href="/resume" className="button button--ghost">
-          Back
-        </Link>
-        <button type="button" className="button button--secondary" onClick={() => void handleStartNewRevue()}>
-          Save & Start a new Revue
-        </button>
+      <div className="report-footer">
+        {(credits?.free_reports_remaining ?? 0) <= 1 ? (
+          <UsageCounter
+            credits={credits}
+            loading={creditsLoading}
+            showUpgradeLink
+            variant="inline"
+          />
+        ) : null}
+        <div className="form-actions form-actions--report">
+          <Link href="/resume" className="button button--ghost">
+            Back
+          </Link>
+          <button type="button" className="button button--secondary" onClick={() => void handleStartNewRevue()}>
+            Save & Start a new Revue
+          </button>
+        </div>
       </div>
     </StepShell>
   );

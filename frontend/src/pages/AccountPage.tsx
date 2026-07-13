@@ -49,6 +49,13 @@ export function AccountPage() {
   const router = useRouter();
   const { user, loading } = useAuth();
   const [activeTab, setActiveTab] = useState<'profile' | 'history' | 'plans'>('profile');
+
+  useEffect(() => {
+    const tab = router.query.tab;
+    if (tab === 'plans' || tab === 'history' || tab === 'profile') {
+      setActiveTab(tab);
+    }
+  }, [router.query.tab]);
   const [historyItems, setHistoryItems] = useState<HistoryItem[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState('');
