@@ -63,16 +63,18 @@ function PremiumTargetRoleDeepDive({
   const premium = buildPremiumTargetRoleContent({ roleGuidance, missingKeywords, fitLabel });
 
   return (
-    <div className="report-premium-target-role">
-      <RoleSnapshot roleGuidance={roleGuidance} />
-
-      <section className="report-premium-block">
-        <p className="report-premium-block__eyebrow">Positioning narrative</p>
-        <p className="report-premium-block__body">{premium.positioningStatement}</p>
+    <div className="report-tab-body report-premium-target-role">
+      <section className="report-tab-section report-tab-section--first">
+        <RoleSnapshot roleGuidance={roleGuidance} />
       </section>
 
-      <section className="report-premium-block">
-        <p className="report-premium-block__eyebrow">4-week pivot plan</p>
+      <section className="report-tab-section">
+        <h3 className="report-tab-section__title">Positioning narrative</h3>
+        <p className="report-tab-section__body">{premium.positioningStatement}</p>
+      </section>
+
+      <section className="report-tab-section">
+        <h3 className="report-tab-section__title">4-week pivot plan</h3>
         <div className="report-pivot-plan">
           {premium.pivotPlan.map((milestone) => (
             <article key={milestone.phase} className="report-pivot-plan__card">
@@ -91,8 +93,8 @@ function PremiumTargetRoleDeepDive({
         </div>
       </section>
 
-      <section className="report-premium-block">
-        <p className="report-premium-block__eyebrow">Tailored tips</p>
+      <section className="report-tab-section">
+        <h3 className="report-tab-section__title">Tailored tips</h3>
         <div className="report-tailored-tips">
           {premium.tailoredTips.map((item) => (
             <article key={`${item.area}-${item.tip}`} className="report-tailored-tips__card">
@@ -185,7 +187,11 @@ export function TargetRoleTab({
           <p className="report-card__body report-card__body--lede">
             A quick read on your current role family and adjacent matches. Upgrade to Premium for the full pivot plan and tailored tips.
           </p>
-          <RoleSnapshot roleGuidance={roleGuidance} />
+          <div className="report-tab-body">
+            <section className="report-tab-section report-tab-section--first">
+              <RoleSnapshot roleGuidance={roleGuidance} />
+            </section>
+          </div>
           <div className="report-tab-panel__inline-upgrade">
             <p>Want the 4-week pivot plan and tailored tips?</p>
             <button

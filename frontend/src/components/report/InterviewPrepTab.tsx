@@ -16,14 +16,14 @@ function QuestionList({ title, items, limit }: { title: string; items: string[];
   const visibleItems = typeof limit === 'number' ? items.slice(0, limit) : items;
 
   return (
-    <section className="report-interview-prep__section">
-      <h3>{title}</h3>
+    <div className="report-interview-prep__block">
+      <h4 className="report-interview-prep__subtitle">{title}</h4>
       <ul>
         {visibleItems.map((item) => (
           <li key={item}>{item}</li>
         ))}
       </ul>
-    </section>
+    </div>
   );
 }
 
@@ -37,13 +37,13 @@ function InterviewPrepContent({
   const limit = variant === 'full' ? undefined : 2;
 
   return (
-    <div className="report-interview-prep">
-      <section className="report-interview-jd">
-        <p className="report-interview-jd__eyebrow">
+    <div className="report-tab-body">
+      <section className="report-tab-section report-tab-section--first report-interview-jd">
+        <h3 className="report-tab-section__title">
           {interviewPrep.chosenJd.explicitlyChosen
             ? 'Based on your chosen JD from the postings page'
             : 'Based on your primary posting for this report'}
-        </p>
+        </h3>
         <p className="report-interview-jd__label">
           {interviewPrep.chosenJd.roleTitle || interviewPrep.chosenJd.postingLabel}
         </p>
@@ -55,32 +55,31 @@ function InterviewPrepContent({
         ) : null}
       </section>
 
-      <section className="report-interview-track">
-        <span className="report-interview-track__badge">{interviewPrep.fieldTrackLabel}</span>
-        <p>
-          Interview paths are split by field type so you can rehearse both domain-depth and non-technical questions.
+      <section className="report-tab-section">
+        <h3 className="report-tab-section__title">Interview paths</h3>
+        <p className="report-tab-section__body">
+          Rehearse both domain-depth and behavioral questions tailored to this role and your resume.
         </p>
+        <div className="report-interview-paths">
+          <article className="report-interview-paths__card">
+            <QuestionList
+              title={interviewPrep.paths.primaryLabel}
+              items={interviewPrep.paths.primaryQuestions}
+              limit={limit}
+            />
+          </article>
+          <article className="report-interview-paths__card">
+            <QuestionList
+              title={interviewPrep.paths.secondaryLabel}
+              items={interviewPrep.paths.secondaryQuestions}
+              limit={limit}
+            />
+          </article>
+        </div>
       </section>
 
-      <div className="report-interview-paths">
-        <article className="report-interview-paths__card">
-          <QuestionList
-            title={interviewPrep.paths.primaryLabel}
-            items={interviewPrep.paths.primaryQuestions}
-            limit={limit}
-          />
-        </article>
-        <article className="report-interview-paths__card">
-          <QuestionList
-            title={interviewPrep.paths.secondaryLabel}
-            items={interviewPrep.paths.secondaryQuestions}
-            limit={limit}
-          />
-        </article>
-      </div>
-
-      <section className="report-interview-personalized">
-        <p className="report-premium-block__eyebrow">Personalized for this role + your resume</p>
+      <section className="report-tab-section report-interview-personalized">
+        <h3 className="report-tab-section__title">Personalized for this role + your resume</h3>
         <QuestionList title="Lead with these strengths" items={interviewPrep.personalized.strengths} limit={limit} />
         <QuestionList
           title="Gap-focused questions to rehearse"
@@ -121,7 +120,7 @@ export function InterviewPrepTab({
         </p>
         <LockedSection
           title="Full interview prep"
-          description="Unlock JD-personalized questions, STEM vs non-technical interview paths, and resume-backed talking points."
+          description="Unlock JD-personalized questions, technical and behavioral interview paths, and resume-backed talking points."
           unlockTier={unlockTier}
           creditCost={upgradeCreditDelta(currentTier, unlockTier)}
           onUpgrade={onUpgrade}

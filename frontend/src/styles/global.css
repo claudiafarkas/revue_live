@@ -2235,9 +2235,22 @@ main {
   gap: 14px;
 }
 
+.report-recommendation__group--spaced {
+  gap: 22px;
+}
+
 .report-recommendation__entry {
   display: grid;
   gap: 0;
+  padding-bottom: 10px;
+}
+
+.report-recommendation__why {
+  margin: 10px 0 0;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed rgba(29, 42, 38, 0.14);
+  font-size: 0.9rem;
+  color: #3b4f49;
 }
 
 .report-recommendation__line {
@@ -2287,12 +2300,10 @@ main {
   font-style: normal;
 }
 
-.report-recommendation__why {
-  margin: 10px 0 0;
-  padding-bottom: 8px;
-  border-bottom: 1px dashed rgba(29, 42, 38, 0.14);
-  font-size: 0.9rem;
-  color: #3b4f49;
+.report-recruiter-deep-dive__section h4 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  font-weight: 600;
 }
 
 .report-preview-pane {
@@ -3031,14 +3042,49 @@ main {
 }
 
 .report-tab-panel {
-  margin-top: 4px;
+  margin-top: 8px;
+}
+
+.report-tab-body {
+  display: grid;
+  gap: 0;
+  margin-top: 24px;
+}
+
+.report-tab-section {
+  margin-top: 0;
+  padding-top: 32px;
+  margin-bottom: 8px;
+  border-top: 1px dashed rgba(29, 42, 38, 0.2);
+  display: grid;
+  gap: 18px;
+}
+
+.report-tab-section--first {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.report-tab-section__title {
+  margin: 0;
+  font-size: 1.12rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #1d2a26;
+  font-weight: 600;
+}
+
+.report-tab-section__body {
+  margin: 0;
+  line-height: 1.65;
+  color: #2a3632;
 }
 
 .report-tab-panel__inline-upgrade {
   display: grid;
-  gap: 10px;
-  margin-top: 20px;
-  padding: 16px;
+  gap: 12px;
+  margin-top: 32px;
+  padding: 18px;
   border-radius: 16px;
   background: rgba(228, 235, 226, 0.45);
   border: 1px solid rgba(93, 119, 103, 0.16);
@@ -3123,21 +3169,28 @@ main {
 
 .report-interview-prep {
   display: grid;
-  gap: 18px;
+  gap: 0;
 }
 
-.report-interview-prep__section h3 {
-  margin: 0 0 8px;
-  font-size: 1rem;
-}
-
-.report-interview-prep__section ul {
-  margin: 0;
-  padding-left: 18px;
+.report-interview-prep__block {
   display: grid;
-  gap: 8px;
+  gap: 12px;
+}
+
+.report-interview-prep__subtitle {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #1f2a27;
+}
+
+.report-interview-prep__block ul {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 12px;
   color: #2f3f39;
-  line-height: 1.58;
+  line-height: 1.62;
 }
 
 @media (max-width: 760px) {
@@ -3235,38 +3288,40 @@ main {
 
 .report-conclusion__tab-link {
   display: grid;
-  gap: 4px;
-  padding: 14px;
+  gap: 6px;
+  padding: 16px;
   border-radius: 14px;
-  border: 1px solid rgba(93, 119, 103, 0.18);
-  background: rgba(228, 235, 226, 0.35);
+  border: 1px solid rgba(29, 42, 38, 0.12);
+  background: #ffffff;
+  color: #1d2a26;
   text-align: left;
   cursor: pointer;
   font: inherit;
 }
 
 .report-conclusion__tab-link strong {
-  font-size: 0.95rem;
+  font-size: 0.98rem;
+  color: #1d2a26;
 }
 
 .report-conclusion__tab-link span {
-  font-size: 0.84rem;
-  color: var(--muted);
-  line-height: 1.45;
+  font-size: 0.86rem;
+  color: #3d4b46;
+  line-height: 1.5;
 }
 
 .report-premium-block {
-  margin-top: 22px;
+  margin-top: 0;
   display: grid;
-  gap: 10px;
+  gap: 14px;
 }
 
 .report-premium-block__eyebrow {
   margin: 0;
-  font-size: 0.78rem;
-  letter-spacing: 0.09em;
+  font-size: 1.12rem;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: #6a624d;
+  color: #1d2a26;
   font-weight: 600;
 }
 
@@ -3279,15 +3334,15 @@ main {
 .report-pivot-plan,
 .report-tailored-tips {
   display: grid;
-  gap: 12px;
+  gap: 16px;
 }
 
 .report-pivot-plan__card,
 .report-tailored-tips__card {
-  padding: 16px;
+  padding: 18px;
   border-radius: 16px;
   border: 1px solid rgba(29, 42, 38, 0.1);
-  background: rgba(255, 255, 255, 0.62);
+  background: rgba(255, 255, 255, 0.72);
 }
 
 .report-pivot-plan__header {
@@ -3331,7 +3386,11 @@ main {
 
 .report-recruiter-glance {
   display: grid;
-  gap: 14px;
+  gap: 18px;
+  padding: 20px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(29, 42, 38, 0.1);
 }
 
 .report-recruiter-glance__score {
@@ -3396,40 +3455,27 @@ main {
 }
 
 .report-interview-jd {
-  padding: 16px;
-  border-radius: 16px;
-  background: rgba(228, 235, 226, 0.45);
-  border: 1px solid rgba(93, 119, 103, 0.18);
   display: grid;
-  gap: 8px;
-}
-
-.report-interview-jd__eyebrow {
-  margin: 0;
-  font-size: 0.78rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #5b6662;
-  font-weight: 600;
+  gap: 14px;
 }
 
 .report-interview-jd__label {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: 1.08rem;
   font-weight: 600;
   color: #1f2a27;
 }
 
 .report-interview-jd__preview {
   margin: 0;
-  padding: 12px;
+  padding: 16px;
   border-radius: 12px;
-  background: #fffdf8;
+  background: #ffffff;
   border: 1px solid rgba(29, 42, 38, 0.1);
   white-space: pre-wrap;
   font-family: inherit;
-  font-size: 0.88rem;
-  line-height: 1.55;
+  font-size: 0.9rem;
+  line-height: 1.6;
   color: #2f3f39;
   max-height: 180px;
   overflow: auto;
@@ -3437,43 +3483,24 @@ main {
 
 .report-interview-jd__note {
   margin: 0;
-  font-size: 0.86rem;
+  font-size: 0.88rem;
   color: var(--muted);
-}
-
-.report-interview-track {
-  display: grid;
-  gap: 8px;
-}
-
-.report-interview-track__badge {
-  display: inline-flex;
-  align-self: start;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(93, 119, 103, 0.2);
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: #31403a;
 }
 
 .report-interview-paths {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 18px;
 }
 
 .report-interview-paths__card {
-  padding: 14px;
+  padding: 20px;
   border-radius: 16px;
   border: 1px solid rgba(29, 42, 38, 0.1);
-  background: rgba(255, 255, 255, 0.62);
+  background: rgba(255, 255, 255, 0.78);
 }
 
 .report-interview-personalized {
   display: grid;
-  gap: 14px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(29, 42, 38, 0.08);
+  gap: 20px;
 }
