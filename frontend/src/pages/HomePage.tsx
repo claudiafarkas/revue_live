@@ -17,7 +17,7 @@ const workflowSteps = [
     alt: 'Revue resume upload step with drag-and-drop PDF upload area.',
   },
   {
-    title: 'Get your personalized Revue Report',
+    title: 'Get a personalized report',
     description: 'Receive a structured report that highlights fit, gaps, and priorities.',
     image: '/how-it-works/report.png',
     alt: 'Revue report showing fit overview, fit legend, and overall assessment.',
@@ -69,38 +69,26 @@ const faqs = [
 const usecases = [
   {
     goal: 'Applying to a specific role',
-    description:
-      'Paste the job posting, upload your resume, and see exactly how you fit — before you spend hours tailoring an application.',
     points: ['Match score and gap analysis for that role', 'Keywords you have vs. what is missing', 'Clear next steps to strengthen your application'],
   },
   {
     goal: 'Exploring a new career direction',
-    description:
-      'Add several job postings in the same field and see where your experience aligns across the board — and where the gaps repeat.',
     points: ['Patterns across multiple postings', 'Role positioning guidance', 'Priorities for what to learn or emphasize'],
   },
   {
     goal: 'Updating your resume',
-    description:
-      'Stop guessing what to change. Revue tells you what employers in your target roles actually ask for — and whether your resume shows it.',
     points: ['Strengths backed by posting overlap', 'Under-emphasized skills and keywords', 'Mid adds rewrite tips; Premium adds the full workspace'],
   },
   {
     goal: 'Preparing for interviews',
-    description:
-      'Walk in knowing the role language, your strongest proof points, and the gaps you should be ready to address.',
     points: ['Talking points from your report strengths', 'Premium: likely questions and gap scripts', 'Confidence from understanding the role deeply'],
   },
   {
     goal: 'Comparing how you fit across roles',
-    description:
-      'Not sure which path is the better bet? Run reports against different posting sets and compare where your resume reads strongest.',
     points: ['Side-by-side fit across role families', 'See which gaps are role-specific vs. recurring', 'Make a clearer call on where to focus your search'],
   },
   {
     goal: 'Getting a second opinion without the wait',
-    description:
-      'Share your report link with a mentor, coach, or friend — they see the same structured analysis you do, without you re-explaining everything.',
     points: ['Shareable link on every tier', 'PDF download on Basic and above', 'Structured format that is easy to discuss'],
   },
 ];
@@ -131,10 +119,6 @@ export function HomePage() {
         <div className="hero-panel__feature-card hero-panel__feature-card--mission">
           <p className="eyebrow">Why Revue</p>
           <h3 className="hero-panel__mission-title">Clarity over overwhelm—for your next chapter</h3>
-          <p className="hero-panel__mission-copy">
-            Career decisions should not come from guesswork. Revue reads your target roles, reviews your resume,
-            and shows you where you fit — so you can spend less time analyzing and more time applying with confidence.
-          </p>
           <ul className="hero-panel__mission-list">
             <li>One calm report instead of scattered notes and generic AI prompts</li>
             <li>Repeatable scoring you can compare across roles and resume versions</li>
@@ -171,7 +155,7 @@ export function HomePage() {
         <div className="section-intro">
           <p className="eyebrow">Use Cases</p>
           <h2>When Revue.ai helps most</h2>
-          <p className="lede usecases-intro">
+          <p className="lede lede--full-span usecases-intro">
             Whether you are applying to one dream role or exploring a new direction, Revue gives you a structured read
             on fit — not a generic chat response.
           </p>
@@ -180,7 +164,6 @@ export function HomePage() {
           {usecases.map((usecase) => (
             <article key={usecase.goal} className="usecase-card usecase-card--expanded">
               <h3>{usecase.goal}</h3>
-              <p>{usecase.description}</p>
               <ul className="usecase-card__points">
                 {usecase.points.map((point) => (
                   <li key={point}>{point}</li>

@@ -82,7 +82,7 @@ export function PricingPlansPanel({
           <div className="section-intro account-plans__bundles-intro">
             <p className="eyebrow">Credit bundles</p>
             <h2>Save when you are searching actively</h2>
-            <p className="lede">
+            <p className="lede lede--full-span">
               Basic-tier credit packs with a clean discount curve — 10 credits at ~15% off, 20 credits at ~25% off the
               $1.99 solo rate.
             </p>
