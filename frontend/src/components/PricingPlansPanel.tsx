@@ -42,6 +42,38 @@ export function PricingPlansPanel({
         ))}
       </div>
 
+      {showBundles ? (
+        <div className="pricing-bundles-offer">
+          <p className="pricing-bundles-offer__divider" aria-hidden="true">
+            <span>or</span>
+          </p>
+
+          <div className="section-intro pricing-bundles-offer__intro">
+            <p className="eyebrow">Credit bundles</p>
+            <h2>Save when you are searching actively</h2>
+            <p className="lede lede--full-span">
+              Basic-tier credit packs with a clean discount curve — 10 credits at ~15% off, 20 credits at ~25% off the
+              $1.99 solo rate.
+            </p>
+          </div>
+
+          <div className="bundle-grid bundle-grid--pricing">
+            {creditBundles.map((bundle) => (
+              <article key={bundle.name} className={bundle.cardClass} aria-label={`${bundle.name} bundle`}>
+                <p className="account-plan-card__badge">{bundle.badge}</p>
+                <div className="account-plan-card__header account-plan-card__header--bundle">
+                  <h3>{bundle.name}</h3>
+                  <p className="account-plan-card__price">{bundle.price}</p>
+                </div>
+                <p className="bundle-card__credits">{bundle.credits}</p>
+                <p className="bundle-card__savings">{bundle.savings}</p>
+                <p className="account-plan-card__note">{bundle.description}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
       <div className="pdf-download-callout" aria-label="PDF download benefit">
         <h3>Why PDF download beats browser print</h3>
         <p>
@@ -76,30 +108,6 @@ export function PricingPlansPanel({
       </div>
 
       <p className="premium-unlock-note">{SEQUENTIAL_UPGRADE_NOTE}</p>
-
-      {showBundles ? (
-        <>
-          <div className="section-intro account-plans__bundles-intro">
-            <p className="eyebrow">Credit bundles</p>
-            <h2>Save when you are searching actively</h2>
-            <p className="lede lede--full-span">
-              Basic-tier credit packs with a clean discount curve — 10 credits at ~15% off, 20 credits at ~25% off the
-              $1.99 solo rate.
-            </p>
-          </div>
-          <div className="bundle-grid bundle-grid--two">
-            {creditBundles.map((bundle) => (
-              <article key={bundle.name} className="bundle-card">
-                <h3>{bundle.name}</h3>
-                <p className="bundle-card__credits">{bundle.credits}</p>
-                <p className="bundle-card__price">{bundle.price}</p>
-                <p className="bundle-card__savings">{bundle.savings}</p>
-                <p className="bundle-card__description">{bundle.description}</p>
-              </article>
-            ))}
-          </div>
-        </>
-      ) : null}
     </div>
   );
 };

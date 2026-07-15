@@ -2385,13 +2385,19 @@ main {
   padding: 24px 28px;
 }
 
+.usecase-card--expanded h3 {
+  font-size: clamp(1.45rem, 2vw, 2rem);
+  line-height: 1.15;
+  color: var(--ink);
+}
+
 .usecase-card__points {
   margin: 0;
   padding-left: 18px;
   display: grid;
-  gap: 6px;
-  font-size: 0.9rem;
-  line-height: 1.45;
+  gap: 8px;
+  font-size: 1rem;
+  line-height: 1.5;
   color: #4f5d58;
 }
 
@@ -2415,6 +2421,68 @@ main {
   display: grid;
   grid-template-columns: 1.4fr 1fr;
   gap: 16px;
+  align-items: stretch;
+}
+
+.feedback-carousel {
+  display: grid;
+  gap: 0;
+  min-height: 100%;
+}
+
+.feedback-carousel__slide {
+  min-height: 100%;
+}
+
+.feedback-carousel__controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding-top: 14px;
+}
+
+.feedback-carousel__nav {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid rgba(29, 42, 38, 0.14);
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--ink);
+  font-size: 1.1rem;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.feedback-carousel__nav:hover {
+  background: rgba(248, 244, 236, 0.95);
+  border-color: rgba(93, 119, 103, 0.35);
+}
+
+.feedback-carousel__dots {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.feedback-carousel__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  border: none;
+  padding: 0;
+  background: rgba(29, 42, 38, 0.18);
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.feedback-carousel__dot--active {
+  background: var(--sage-strong);
+  transform: scale(1.15);
+}
+
+.social-proof-metrics {
+  align-self: stretch;
 }
 
 .social-proof-card,
@@ -2702,11 +2770,79 @@ main {
 .bundle-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: 18px;
 }
 
-.bundle-grid--two {
-  max-width: 720px;
+.bundle-grid--pricing {
+  max-width: 920px;
+  margin: 0 auto;
+}
+
+.pricing-bundles-offer {
+  display: grid;
+  gap: 20px;
+  margin-top: 8px;
+}
+
+.pricing-bundles-offer__divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin: 8px 0 4px;
+  color: #6a7772;
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pricing-bundles-offer__divider::before,
+.pricing-bundles-offer__divider::after {
+  content: '';
+  flex: 1;
+  max-width: 220px;
+  height: 1px;
+  background: rgba(29, 42, 38, 0.12);
+}
+
+.pricing-bundles-offer__intro {
+  text-align: center;
+  justify-items: center;
+}
+
+.account-plan-card--bundle {
+  min-height: 0;
+  padding: 18px 22px 20px;
+  min-height: 220px;
+}
+
+.account-plan-card--bundle-search {
+  background: linear-gradient(165deg, rgba(248, 244, 236, 0.98), rgba(236, 228, 214, 0.88));
+  border-color: rgba(150, 120, 80, 0.28);
+}
+
+.account-plan-card--bundle-full {
+  background: rgba(223, 233, 227, 0.78);
+  border-color: rgba(93, 119, 103, 0.34);
+}
+
+.account-plan-card__header--bundle {
+  min-height: 0;
+}
+
+.bundle-card__credits {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: #1d2a26;
+}
+
+.bundle-card__savings {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #3f5d52;
 }
 
 .bundle-card {
@@ -2721,23 +2857,10 @@ main {
   font-size: 1rem;
 }
 
-.bundle-card__credits {
-  margin: 0;
-  font-weight: 600;
-  color: #1d2a26;
-}
-
 .bundle-card__price {
   margin: 4px 0 4px;
   font-size: 1.35rem;
   font-weight: 700;
-}
-
-.bundle-card__savings {
-  margin: 0 0 10px;
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: #3f5d52;
 }
 
 .bundle-card__description {

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { FeedbackCarousel } from '../components/FeedbackCarousel';
 import { PricingPlansPanel } from '../components/PricingPlansPanel';
 
 const workflowSteps = [
@@ -90,6 +91,24 @@ const usecases = [
   {
     goal: 'Getting a second opinion without the wait',
     points: ['Shareable link on every tier', 'PDF download on Basic and above', 'Structured format that is easy to discuss'],
+  },
+];
+
+const testimonials = [
+  {
+    quote:
+      '"I stopped rewriting blindly. Revue showed exactly where I was strong and what to fix, and I landed two interviews in three weeks."',
+    author: 'Avery M. | Product Operations Candidate',
+  },
+  {
+    quote:
+      '"I ran three reports against different posting sets and finally understood which gaps were role-specific versus recurring across my search."',
+    author: 'Jordan L. | Data Analyst Candidate',
+  },
+  {
+    quote:
+      '"The fit overview and rewrite tip gave me a clear next step before I spent another weekend guessing what to change on my resume."',
+    author: 'Priya S. | Marketing Coordinator Candidate',
   },
 ];
 
@@ -211,13 +230,7 @@ export function HomePage() {
 
       <section className="magazine-grid">
         <div className="social-proof-grid">
-          <article className="social-proof-card">
-            <p className="eyebrow">Candidate feedback</p>
-            <blockquote>
-              "I stopped rewriting blindly. Revue showed exactly where I was strong and what to fix, and I landed two interviews in three weeks."
-            </blockquote>
-            <p className="social-proof-card__author">Avery M. | Product Operations Candidate</p>
-          </article>
+          <FeedbackCarousel testimonials={testimonials} />
           <article className="social-proof-metrics" aria-label="social proof metrics">
             <div>
               <strong>1,200+</strong>

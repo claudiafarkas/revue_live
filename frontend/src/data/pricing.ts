@@ -14,6 +14,8 @@ export type CreditBundle = {
   price: string;
   savings: string;
   description: string;
+  badge: string;
+  cardClass: string;
 };
 
 export type ComparisonRow = {
@@ -84,6 +86,8 @@ export const creditBundles: CreditBundle[] = [
     credits: '10 Basic credits',
     price: '$16.99',
     savings: '~15% off solo rate',
+    badge: 'Active search',
+    cardClass: 'account-plan-card account-plan-card--bundle account-plan-card--bundle-search',
     description: 'Ten Basic-tier credits for an active search week.',
   },
   {
@@ -91,6 +95,8 @@ export const creditBundles: CreditBundle[] = [
     credits: '20 Basic credits',
     price: '$29.99',
     savings: '~25% off solo rate',
+    badge: 'Best value',
+    cardClass: 'account-plan-card account-plan-card--bundle account-plan-card--bundle-full',
     description: 'Twenty Basic-tier credits for a full search cycle.',
   },
 ];
