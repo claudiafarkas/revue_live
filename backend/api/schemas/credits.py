@@ -10,7 +10,7 @@ class UserCreditsResponse(BaseModel):
 
     free_reports_remaining: int
     credit_balance: int
-    trial_reports_included: int = 3
+    trial_reports_included: int = 1
     trial_reports_used: int
     is_admin: bool = False
 

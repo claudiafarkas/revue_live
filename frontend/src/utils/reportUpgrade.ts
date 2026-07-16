@@ -67,8 +67,8 @@ export function getUpgradePaths(currentTier: ReportTier): UpgradePath[] {
 }
 
 export function nextTierForFeature(currentTier: ReportTier, feature: 'pdf' | 'rewrite' | 'target_role' | 'interview'): PaidReportTier {
-  if (feature === 'pdf' && currentTier === 'trial') {
-    return 'basic';
+  if (feature === 'pdf' && (currentTier === 'trial' || currentTier === 'basic')) {
+    return 'mid';
   }
   if (feature === 'rewrite' && (currentTier === 'trial' || currentTier === 'basic')) {
     return 'mid';

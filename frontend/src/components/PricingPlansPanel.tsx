@@ -52,8 +52,8 @@ export function PricingPlansPanel({
             <p className="eyebrow">Credit bundles</p>
             <h2>Save when you are searching actively</h2>
             <p className="lede lede--full-span">
-              Basic-tier credit packs with a clean discount curve — 10 credits at ~15% off, 20 credits at ~25% off the
-              $1.99 solo rate.
+              Premium report packs with a clean discount curve — 3 reports at ~13% off, 5 reports at ~24% off the $9.99
+              solo rate.
             </p>
           </div>
 
@@ -77,7 +77,7 @@ export function PricingPlansPanel({
       <div className="pdf-download-callout" aria-label="PDF download benefit">
         <h3>Why PDF download beats browser print</h3>
         <p>
-          Browser print breaks layout and cuts off sections. Basic and above include a formatted PDF — built for mentors,
+          Browser print breaks layout and cuts off sections. Mid and Premium include a formatted PDF — built for mentors,
           coaches, and your job search folder.
         </p>
       </div>

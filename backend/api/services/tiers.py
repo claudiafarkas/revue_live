@@ -20,12 +20,12 @@ POSTING_MIN = 3
 
 POSTING_MAX_BY_TIER: dict[ReportTier, int] = {
     "trial": 3,
-    "basic": 5,
-    "mid": 8,
+    "basic": 3,
+    "mid": 5,
     "premium": 10,
 }
 
-TRIAL_REPORTS_INCLUDED = 3
+TRIAL_REPORTS_INCLUDED = 1
 
 STORAGE_DAYS_BY_TIER: dict[ReportTier, int | None] = {
     "trial": None,
@@ -64,18 +64,18 @@ CREDIT_BUNDLES: tuple[CreditBundle, ...] = (
     CreditBundle(
         bundle_id="job_search",
         name="Job Search Bundle",
-        credits=10,
+        credits=9,
         bonus_credits=0,
-        price_cents=1699,
-        description="Ten Basic-tier credits for an active search (~15% off solo rate).",
+        price_cents=2599,
+        description="Three Premium reports (9 credits) for an active search (~13% off solo rate).",
     ),
     CreditBundle(
         bundle_id="full_search",
         name="Full Search Bundle",
-        credits=20,
+        credits=15,
         bonus_credits=0,
-        price_cents=2999,
-        description="Twenty Basic-tier credits for a full search cycle (~25% off solo rate).",
+        price_cents=3799,
+        description="Five Premium reports (15 credits) for a full search cycle (~24% off solo rate).",
     ),
 )
 
@@ -140,8 +140,10 @@ def build_access_map(report_tier: ReportTier) -> dict[str, str | bool | int | No
 
     if rank >= tier_rank("premium"):
         interview_tab = "full"
-    else:
+    elif rank >= tier_rank("mid"):
         interview_tab = "teaser"
+    else:
+        interview_tab = "none"
 
     version_compare = "none"
     if rank >= tier_rank("basic"):
@@ -154,7 +156,7 @@ def build_access_map(report_tier: ReportTier) -> dict[str, str | bool | int | No
     return {
         "report_tier": report_tier,
         "overview": "full",
-        "pdf_download": rank >= tier_rank("basic"),
+        "pdf_download": rank >= tier_rank("mid"),
         "share_link": True,
         "target_role_tab": target_role_tab,
         "rewrite_tab": rewrite_tab,

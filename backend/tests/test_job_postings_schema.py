@@ -28,8 +28,11 @@ def test_job_postings_schema_rejects_below_minimum() -> None:
 
 
 def test_job_postings_schema_accepts_tier_limits() -> None:
-    request = JobPostingsSubmissionRequest(workflow_tier="basic", postings=_postings(5))
-    assert len(request.postings) == 5
+    request = JobPostingsSubmissionRequest(workflow_tier="basic", postings=_postings(3))
+    assert len(request.postings) == 3
+
+    mid_request = JobPostingsSubmissionRequest(workflow_tier="mid", postings=_postings(5))
+    assert len(mid_request.postings) == 5
 
 
 def test_target_posting_index_only_allowed_for_premium() -> None:

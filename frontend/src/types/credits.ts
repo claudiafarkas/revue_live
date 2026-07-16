@@ -1,3 +1,5 @@
+import { POSTING_MAX_BY_TIER, TIER_PRICES } from '../data/pricing';
+
 export type ReportTier = 'trial' | 'basic' | 'mid' | 'premium';
 
 export type UserCreditsResponse = {
@@ -35,25 +37,25 @@ export const PAID_TIER_OPTIONS: TierOption[] = [
     tier: 'basic',
     name: 'Basic',
     creditCost: 1,
-    postingMax: 5,
+    postingMax: POSTING_MAX_BY_TIER.basic,
     badge: 'Take it with you',
-    description: 'Full report, PDF download, and Mid feature previews.',
+    description: `Full report and shareable link · ${TIER_PRICES.basic}`,
   },
   {
     tier: 'mid',
     name: 'Mid',
     creditCost: 2,
-    postingMax: 8,
+    postingMax: POSTING_MAX_BY_TIER.mid,
     badge: 'Most Popular',
-    description: 'Rewrite tip and Premium feature previews.',
+    description: `PDF download, rewrite tip · ${TIER_PRICES.mid}`,
   },
   {
     tier: 'premium',
     name: 'Premium',
     creditCost: 3,
-    postingMax: 10,
+    postingMax: POSTING_MAX_BY_TIER.premium,
     badge: 'Land the role',
-    description: 'Full rewrite workspace, interview prep, and permanent storage.',
+    description: `Full rewrite, interview prep · ${TIER_PRICES.premium}`,
   },
 ];
 

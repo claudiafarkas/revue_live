@@ -284,7 +284,7 @@ def _resolve_pdf_download_access(
 	if not pdf_access.get("pdf_download"):
 		raise HTTPException(
 			status_code=status.HTTP_402_PAYMENT_REQUIRED,
-			detail="PDF download requires Basic tier or above. Browser print (Cmd+P) breaks layout — upgrade for a formatted PDF.",
+			detail="PDF download requires Mid tier or above. Browser print (Cmd+P) breaks layout — upgrade for a formatted PDF.",
 		)
 
 	return pdf_access

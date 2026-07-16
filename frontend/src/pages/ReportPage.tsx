@@ -18,7 +18,7 @@ import { setAdminReportActualTier } from '../utils/adminReportPreview';
 import { applyReportTierPreview } from '../utils/reportAccess';
 import { buildExpandedInterviewPrep } from '../utils/interviewPrep';
 import { authenticatedApiFetch, readJsonResponse } from '../utils/api';
-import { getUpgradePaths, upgradeCreditDelta } from '../utils/reportUpgrade';
+import { getUpgradePaths, nextTierForFeature, upgradeCreditDelta } from '../utils/reportUpgrade';
 import { formatPipelineStatus } from '../utils/status';
 import { buildMergedReportPdfHtml } from '../utils/reportPdfHtml';
 import { workflowLog } from '../utils/workflowLogger';
@@ -1344,6 +1344,7 @@ export function ReportPage() {
     targetPostingIndex: reportContent?.source_documents?.target_posting_index,
   });
   const upgradePaths = getUpgradePaths(effectiveReportAccess?.report_tier || 'trial');
+  const pdfUnlockTier = nextTierForFeature(effectiveReportAccess?.report_tier || 'trial', 'pdf');
   const canDownloadPdf = Boolean(effectiveReportAccess?.pdf_download);
   const isAdminPreviewing = Boolean(credits?.is_admin && adminPreviewTier);
 
@@ -1549,16 +1550,17 @@ export function ReportPage() {
                   <span>Download PDF</span>
                 </button>
                 <p className="report-toolbar__pdf-note">
-                  Browser print (Cmd+P) breaks layout and cuts off sections. Upgrade to Basic for a formatted PDF built
+                  Browser print (Cmd+P) breaks layout and cuts off sections. Upgrade to Mid for a formatted PDF built
                   for mentors and recruiters.
                 </p>
                 <button
                   type="button"
                   className="button button--secondary report-toolbar__unlock"
                   disabled={!reportContent || isUpgrading}
-                  onClick={() => void handleUpgradeReport('basic')}
+                  onClick={() => void handleUpgradeReport(pdfUnlockTier)}
                 >
-                  Unlock PDF · +{upgradeCreditDelta(effectiveReportAccess?.report_tier || 'trial', 'basic')} credit
+                  Unlock PDF · +{upgradeCreditDelta(effectiveReportAccess?.report_tier || 'trial', pdfUnlockTier)} credit
+                  {upgradeCreditDelta(effectiveReportAccess?.report_tier || 'trial', pdfUnlockTier) === 1 ? '' : 's'}
                 </button>
               </div>
             )}

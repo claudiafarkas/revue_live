@@ -29,7 +29,7 @@ const faqs = [
   {
     question: 'How do credits work?',
     answer:
-      'You start with 3 free trial reports — no credit card required. After that, you buy credits and spend them per report: Basic costs 1 credit ($1.99), Mid costs 2 credits ($3.99), and Premium costs 3 credits ($6.99). Credits do not expire.',
+      'You start with 1 free trial report — no credit card required. After that, you buy credits and spend them per report: Basic costs 1 credit ($2.99), Mid costs 2 credits ($7.99), and Premium costs 3 credits ($9.99). Credits do not expire.',
   },
   {
     question: 'What counts as one report?',
@@ -39,12 +39,12 @@ const faqs = [
   {
     question: 'What is the difference between trial and Basic?',
     answer:
-      'The report content is the same. Basic adds a formatted PDF download, 30-day storage, and up to 5 job postings. Trial gives you 3 free reports with up to 3 postings each.',
+      'The report content is the same. Basic adds 30-day storage and up to 3 job postings. Mid adds PDF download and rewrite tips. Trial gives you 1 free report with up to 3 postings.',
   },
   {
     question: 'Why pay for PDF download instead of browser print?',
     answer:
-      'Browser print (Cmd+P) breaks page layout, cuts off sections, and looks unprofessional. A Basic report includes a properly formatted PDF built for sharing with mentors or saving in your job search folder.',
+      'Browser print (Cmd+P) breaks page layout, cuts off sections, and looks unprofessional. Mid and Premium include a formatted PDF built for sharing with mentors or saving in your job search folder.',
   },
   {
     question: 'Can I upgrade a report after it is generated?',
@@ -90,7 +90,7 @@ const usecases = [
   },
   {
     goal: 'Getting a second opinion without the wait',
-    points: ['Shareable link on every tier', 'PDF download on Basic and above', 'Structured format that is easy to discuss'],
+    points: ['Shareable link on every tier', 'PDF download on Mid and Premium', 'Structured format that is easy to discuss'],
   },
 ];
 
@@ -120,13 +120,13 @@ export function HomePage() {
           <h2 className="hero-panel__brand">Revue.ai</h2>
           <h1>Your Career, Thoughtfully Reviewed.</h1>
           <p className="lede">
-            Revue.ai turns scattered job descriptions and one resume into a calm,
+            Revue.ai turns scattered job descriptions and one resume into an organized,
             structured editorial report you can actually use.
           </p>
 
           <div className="hero-panel__actions">
             <Link href="/signup" className="button button--primary">
-              Start with 3 free reports
+              Start with a free report
             </Link>
             <a href="#pricing" className="button button--secondary">
               See pricing
@@ -139,7 +139,7 @@ export function HomePage() {
           <p className="eyebrow">Why Revue</p>
           <h3 className="hero-panel__mission-title">Clarity over overwhelm—for your next chapter</h3>
           <ul className="hero-panel__mission-list">
-            <li>One calm report instead of scattered notes and generic AI prompts</li>
+            <li>One organized report instead of scattered notes and generic AI prompts</li>
             <li>Repeatable scoring you can compare across roles and resume versions</li>
             <li>Clear priorities: what to fix first, not a wall of suggestions</li>
           </ul>
@@ -155,7 +155,7 @@ export function HomePage() {
           {workflowSteps.map((step, index) => (
             <article key={step.title} className={`editorial-card editorial-card--workflow editorial-card--section-${index + 1}`}>
               <div className="editorial-card__copy">
-                <p className="editorial-card__index">0{index + 1}</p>
+                <p className="editorial-card__index">Step 0{index + 1}</p>
                 <h3>{step.title}</h3>
                 <p>{step.description}</p>
               </div>
@@ -197,7 +197,7 @@ export function HomePage() {
         <div className="pricing-trial-banner" aria-label="Free trial offer">
           <div>
             <p className="eyebrow">Free trial</p>
-            <h2>Start with 3 free reports</h2>
+            <h2>Start with a free report</h2>
             <p className="lede">
               Every new account gets the full Revue Report experience — same content as Basic — with up to 3 job postings per report.
               No credit card. No commitment.
@@ -253,12 +253,12 @@ export function HomePage() {
           <p className="eyebrow">Ready When You Are</p>
           <h2>Your next role deserves a clearer read.</h2>
           <p className="lede">
-            Upload your resume, add your target roles, and get a report you can actually use — starting with 3 free, no card required.
+            Upload your resume, add your target roles, and get a report you can actually use — starting with one free, no card required.
           </p>
         </div>
         <div className="closing-cta__actions">
           <Link href="/signup" className="button button--primary">
-            Start with 3 free reports
+            Start with a free report
           </Link>
           <Link href="/login" className="button button--ghost">
             Sign in

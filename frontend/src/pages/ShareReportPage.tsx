@@ -265,7 +265,7 @@ export function ShareReportPage() {
 
         <section className="share-report__cta">
           <p className="share-report__cta-eyebrow">Want your own fit analysis?</p>
-          <h2>Create your own Revue report — 3 free</h2>
+          <h2>Create your own Revue report — 1 free</h2>
           <p className="share-report__cta-copy">
             Upload your resume, paste job postings, and get a structured strengths-and-gaps report with a shareable link on
             every tier.

@@ -29,12 +29,12 @@ def test_apply_admin_trial_override_restores_full_trial() -> None:
         user_uid="user-123",
         free_reports_remaining=0,
         credit_balance=4,
-        trial_reports_included=3,
+        trial_reports_included=1,
     )
 
     overridden = apply_admin_trial_override(snapshot, enabled=True)
 
-    assert overridden.free_reports_remaining == 3
+    assert overridden.free_reports_remaining == 1
     assert overridden.credit_balance == 4
 
 
@@ -44,9 +44,9 @@ def test_admin_can_start_paid_workflow_without_credits(monkeypatch: pytest.Monke
 
     snapshot = UserCreditsSnapshot(
         user_uid="admin-uid",
-        free_reports_remaining=3,
+        free_reports_remaining=1,
         credit_balance=0,
-        trial_reports_included=3,
+        trial_reports_included=1,
     )
 
     monkeypatch.setattr(
