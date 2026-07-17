@@ -127,6 +127,13 @@ export const pricingComparisonRows: ComparisonRow[] = [
     premium: '10',
   },
   {
+    feature: 'Report storage',
+    trial: 'Session',
+    basic: '30 days',
+    mid: '30 days',
+    premium: 'Permanent',
+  },
+  {
     feature: 'Full fit report',
     trial: CHECK,
     basic: CHECK,
@@ -146,13 +153,6 @@ export const pricingComparisonRows: ComparisonRow[] = [
     basic: DASH,
     mid: CHECK,
     premium: CHECK,
-  },
-  {
-    feature: 'Report storage',
-    trial: 'Session',
-    basic: '30 days',
-    mid: '30 days',
-    premium: 'Permanent',
   },
   {
     feature: 'Resume rewrite tips',

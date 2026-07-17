@@ -20,6 +20,13 @@ import { buildExpandedInterviewPrep } from '../utils/interviewPrep';
 import { authenticatedApiFetch, readJsonResponse } from '../utils/api';
 import { getUpgradePaths, nextTierForFeature, upgradeCreditDelta } from '../utils/reportUpgrade';
 import { formatPipelineStatus } from '../utils/status';
+import {
+  FIT_METRIC_SUBTITLES,
+  FIT_SCORE_GUIDE_BODY,
+  FIT_SCORE_GUIDE_TITLE,
+  averageFitScore,
+  formatAverageFitScore,
+} from '../utils/fitMetrics';
 import { buildMergedReportPdfHtml } from '../utils/reportPdfHtml';
 import { workflowLog } from '../utils/workflowLogger';
 
@@ -443,6 +450,7 @@ type RenderSection = {
 type ReportSummary = {
   matchScore: string;
   embeddingSimilarity: string;
+  combinedFitScore: string;
   fitLabel: string;
   analysisMode: string;
 };
@@ -1003,9 +1011,13 @@ function formatAnalysisMode(summary: ReportContent['report_json']['summary']) {
 
 function buildSummary(content: ReportContent | null): ReportSummary {
   const summary = content?.report_json.summary || {};
+  const matchRaw = summary.match_score;
+  const embeddingRaw = summary.embedding_similarity;
+  const hasNumericScores = typeof matchRaw === 'number' && typeof embeddingRaw === 'number';
   return {
-    matchScore: toPercent(summary.match_score),
-    embeddingSimilarity: toPercent(summary.embedding_similarity),
+    matchScore: toPercent(matchRaw),
+    embeddingSimilarity: toPercent(embeddingRaw),
+    combinedFitScore: hasNumericScores ? formatAverageFitScore(matchRaw, embeddingRaw) : 'n/a',
     fitLabel: summary.fit_label ? summary.fit_label.toUpperCase() : 'N/A',
     analysisMode: formatAnalysisMode(summary),
   };
@@ -1092,7 +1104,12 @@ function buildSignalInterpretation(matchScore: number, embeddingSimilarity: numb
     return `A ${matchPct}% Match Score alongside ${simPct}% Alignment Similarity suggests your experience context is close, but explicit requirement-language coverage is still thin. Review missing keywords and mirror exact requirement phrasing where it genuinely matches your background.`;
   }
   if (highMatch && highSimilarity) {
-    return `A ${matchPct}% Match Score and ${simPct}% Alignment Similarity is a strong result. You are matching both explicit requirements and broader role context. Focus on impact depth and quantified outcomes instead of adding more keywords.`;
+    const combinedPct = Math.round(averageFitScore(matchScore, embeddingSimilarity) * 100);
+    const overfitNote =
+      combinedPct >= 85
+        ? ' Combined scores above ~85% often mean heavy tailoring to one posting—make sure the resume still reads naturally for similar roles.'
+        : '';
+    return `A ${matchPct}% Match Score and ${simPct}% Alignment Similarity is a strong result. You are matching both explicit requirements and broader role context. Focus on impact depth and quantified outcomes instead of adding more keywords.${overfitNote}`;
   }
   if (highMatch && lowSimilarity) {
     return `A ${matchPct}% Match Score with only ${simPct}% Alignment Similarity means you hit many required terms, but supporting context is thin. Add stronger role-specific examples around those keywords to improve credibility.`;
@@ -1604,25 +1621,31 @@ export function ReportPage() {
             <article className="report-metric-card report-metric-card--score">
               <p>Match Score</p>
               <strong>{reportSummary.matchScore}</strong>
-              <span>Overlap with recurring posting keywords.</span>
+              <span>{FIT_METRIC_SUBTITLES.matchScore}</span>
             </article>
             <article className="report-metric-card report-metric-card--fit">
               <p>Fit Level</p>
               <strong>{reportSummary.fitLabel}</strong>
-              <span>Qualitative fit based on current resume signals.</span>
+              <span className="report-metric-card__combined">{reportSummary.combinedFitScore}</span>
+              <span>{FIT_METRIC_SUBTITLES.fitLevelCombined}</span>
             </article>
             <article className="report-metric-card report-metric-card--feature">
               <p>Alignment Similarity</p>
               <strong>{reportSummary.embeddingSimilarity}</strong>
-              <span>Blended similarity across requirement language and tool overlap.</span>
+              <span>{FIT_METRIC_SUBTITLES.alignmentSimilarity}</span>
             </article>
+          </div>
+          <div className="report-fit-overview__guide">
+            <p className="report-fit-overview__guide-title">{FIT_SCORE_GUIDE_TITLE}</p>
+            <p className="report-fit-overview__guide-body">{FIT_SCORE_GUIDE_BODY}</p>
           </div>
           <div className="report-fit-legend" aria-label="Fit scoring legend">
             <div className="report-fit-legend__header">
               <p className="eyebrow">Fit Legend</p>
               <div className="report-fit-legend__summary-row">
                 <p>
-                  Fit Level combines Match Score + Alignment Similarity.
+                  Fit Level is the band below when both metrics meet the thresholds. Your combined average is{' '}
+                  {reportSummary.combinedFitScore}.
                 </p>
                 <button
                   type="button"
@@ -1663,6 +1686,12 @@ export function ReportPage() {
                           <span>Alignment Similarity:</span>
                           <span>{Math.round(band.minEmbeddingSimilarity * 100)}%+</span>
                         </p>
+                        {isActive ? (
+                          <p className="report-fit-band__metric report-fit-band__metric--combined">
+                            <span>Your combined fit:</span>
+                            <span>{reportSummary.combinedFitScore}</span>
+                          </p>
+                        ) : null}
                       </article>
                     );
                   })}

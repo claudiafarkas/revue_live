@@ -5,6 +5,12 @@ import { StepShell } from '../components/StepShell';
 import type { SharedReportResponse } from '../types/share';
 import { publicApiFetch, readJsonResponse } from '../utils/publicApi';
 import { formatPipelineStatus } from '../utils/status';
+import {
+  FIT_METRIC_SUBTITLES,
+  FIT_SCORE_GUIDE_BODY,
+  FIT_SCORE_GUIDE_TITLE,
+  formatAverageFitScore,
+} from '../utils/fitMetrics';
 
 function toPercent(value: number | undefined): string {
   if (typeof value !== 'number' || Number.isNaN(value)) {
@@ -145,6 +151,10 @@ export function ShareReportPage() {
   const coreSections = sections.filter((section) => section.title !== 'Recommended Next Steps');
   const recommendationSection = sections.find((section) => section.title === 'Recommended Next Steps');
   const summary = sharedReport?.overview.summary || {};
+  const combinedFitScore =
+    typeof summary.match_score === 'number' && typeof summary.embedding_similarity === 'number'
+      ? formatAverageFitScore(summary.match_score, summary.embedding_similarity)
+      : 'n/a';
   const rolePositioning = sharedReport?.overview.narrative?.role_positioning;
   const primaryRole = extractPrimaryRole(rolePositioning?.current_resume_read);
 
@@ -183,18 +193,23 @@ export function ShareReportPage() {
                 <article className="report-metric-card report-metric-card--score">
                   <p>Match Score</p>
                   <strong>{toPercent(summary.match_score)}</strong>
-                  <span>Overlap with recurring posting keywords.</span>
+                  <span>{FIT_METRIC_SUBTITLES.matchScore}</span>
                 </article>
                 <article className="report-metric-card report-metric-card--fit">
                   <p>Fit Level</p>
                   <strong>{summary.fit_label ? summary.fit_label.toUpperCase() : 'N/A'}</strong>
-                  <span>Qualitative fit based on current resume signals.</span>
+                  <span className="report-metric-card__combined">{combinedFitScore}</span>
+                  <span>{FIT_METRIC_SUBTITLES.fitLevelCombined}</span>
                 </article>
                 <article className="report-metric-card report-metric-card--feature">
                   <p>Alignment Similarity</p>
                   <strong>{toPercent(summary.embedding_similarity)}</strong>
-                  <span>Blended similarity across requirement language and tool overlap.</span>
+                  <span>{FIT_METRIC_SUBTITLES.alignmentSimilarity}</span>
                 </article>
+              </div>
+              <div className="report-fit-overview__guide">
+                <p className="report-fit-overview__guide-title">{FIT_SCORE_GUIDE_TITLE}</p>
+                <p className="report-fit-overview__guide-body">{FIT_SCORE_GUIDE_BODY}</p>
               </div>
             </section>
 

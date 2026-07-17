@@ -1,6 +1,7 @@
 import type { RoleGuidance } from '../components/report/TargetRoleTab';
 import type { RewriteEntry } from '../components/report/RewriteTab';
 import type { ReportAccessResponse } from '../types/report';
+import { FIT_METRIC_SUBTITLES, FIT_SCORE_GUIDE_BODY, FIT_SCORE_GUIDE_TITLE } from './fitMetrics';
 import { buildAtsResumeResult } from './atsResume';
 import type { ExpandedInterviewPrep } from './interviewPrep';
 import { buildPremiumTargetRoleContent } from './premiumTargetRole';
@@ -15,6 +16,7 @@ type ReportSection = {
 type ReportSummary = {
   matchScore: string;
   embeddingSimilarity: string;
+  combinedFitScore: string;
   fitLabel: string;
   analysisMode: string;
 };
@@ -135,22 +137,27 @@ function buildOverviewTab(input: ReportPdfInput): string {
         <article class="metric-card">
           <p class="eyebrow">Match Score</p>
           <p class="metric-value">${escapeHtml(reportSummary.matchScore)}</p>
-          <p class="metric-note">Overlap with recurring posting keywords.</p>
+          <p class="metric-note">${escapeHtml(FIT_METRIC_SUBTITLES.matchScore)}</p>
         </article>
         <article class="metric-card">
           <p class="eyebrow">Fit Level</p>
           <p class="metric-value">${escapeHtml(reportSummary.fitLabel)}</p>
-          <p class="metric-note">Qualitative fit based on current resume signals.</p>
+          <p class="metric-value metric-value--secondary">${escapeHtml(reportSummary.combinedFitScore)}</p>
+          <p class="metric-note">${escapeHtml(FIT_METRIC_SUBTITLES.fitLevelCombined)}</p>
         </article>
         <article class="metric-card">
           <p class="eyebrow">Alignment Similarity</p>
           <p class="metric-value">${escapeHtml(reportSummary.embeddingSimilarity)}</p>
-          <p class="metric-note">Blended similarity across requirement language and tool overlap.</p>
+          <p class="metric-note">${escapeHtml(FIT_METRIC_SUBTITLES.alignmentSimilarity)}</p>
         </article>
       </div>
+      <section class="fit-guide">
+        <p class="eyebrow">${escapeHtml(FIT_SCORE_GUIDE_TITLE)}</p>
+        <p class="body">${escapeHtml(FIT_SCORE_GUIDE_BODY)}</p>
+      </section>
       <section class="fit-legend">
         <p class="eyebrow">Fit legend</p>
-        <p class="body">Fit Level combines Match Score + Alignment Similarity.</p>
+        <p class="body">Fit Level is the band below when both metrics meet the thresholds. Your combined average is ${escapeHtml(reportSummary.combinedFitScore)}.</p>
         <div class="fit-legend__grid">
           <p><span>Keyword track</span><strong>${escapeHtml(matchBand.label)}</strong></p>
           <p><span>Alignment track</span><strong>${escapeHtml(embeddingBand.label)}</strong></p>
@@ -498,12 +505,17 @@ const PDF_STYLES = `
     font-size: 20pt;
     font-weight: 700;
   }
+  .metric-value--secondary {
+    margin-top: 4px;
+    font-size: 16pt;
+    color: #2f4a3a;
+  }
   .metric-note {
     margin: 6px 0 0;
     font-size: 8.5pt;
     color: #6d7a74;
   }
-  .fit-legend, .report-card, .report-conclusion, .sub-section, .role-snapshot, .at-a-glance {
+  .fit-legend, .fit-guide, .report-card, .report-conclusion, .sub-section, .role-snapshot, .at-a-glance {
     margin-top: 16px;
     padding: 14px 16px;
     border: 1px solid #e1d6c3;
