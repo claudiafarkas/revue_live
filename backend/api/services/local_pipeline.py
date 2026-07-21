@@ -1,4 +1,4 @@
-"""Local in-process pipeline runner used when Airflow is disabled."""
+"""Local in-process pipeline runner for report generation."""
 
 from __future__ import annotations
 
@@ -131,7 +131,7 @@ def _load_job_metadata(job_id: str) -> dict[str, Any]:
     }
 
 
-def _run_legacy_pipeline_chain(job_id: str, postings: list[str], resume_text: str) -> tuple[dict[str, Any], dict[str, Any]]:
+def _run_pipeline_chain(job_id: str, postings: list[str], resume_text: str) -> tuple[dict[str, Any], dict[str, Any]]:
     payload: dict[str, Any] = {
         "job_id": job_id,
         "postings": postings,
@@ -159,7 +159,7 @@ def _run_legacy_pipeline_chain(job_id: str, postings: list[str], resume_text: st
 
     report_json = payload.get("report_json")
     if not isinstance(report_json, dict):
-        raise RuntimeError("Legacy pipeline did not produce report_json")
+        raise RuntimeError("Pipeline did not produce report_json")
 
     summary = report_json.get("summary")
     if not isinstance(summary, dict):
@@ -190,7 +190,7 @@ def run_local_pipeline(job_id: str) -> None:
         postings, resume_text = _load_pipeline_inputs(job_id)
         metadata = _load_job_metadata(job_id)
 
-        report_json, pipeline_payload = _run_legacy_pipeline_chain(job_id, postings, resume_text)
+        report_json, pipeline_payload = _run_pipeline_chain(job_id, postings, resume_text)
         _save_report_json(job_id, report_json)
 
         log_pipeline_match(

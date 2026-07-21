@@ -1,11 +1,10 @@
-"""JWT token generation and verification for local authentication."""
+"""JWT token verification for Supabase and local development."""
 
 from __future__ import annotations
 
 import logging
 import os
 from json import loads
-from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from typing import Any
 from urllib import error, request
@@ -115,43 +114,6 @@ def _get_jwt_secret() -> str:
 def _get_jwt_algorithm() -> str:
     """Get JWT algorithm from environment or use default."""
     return os.getenv("JWT_ALGORITHM", "HS256").strip()
-
-
-def generate_token(user_id: str, email: str | None = None, expires_in_hours: int | None = None) -> str:
-    """
-    Generate a JWT token for a user.
-    
-    Args:
-        user_id: Unique user identifier (UUID or similar)
-        email: Optional user email
-        expires_in_hours: Token expiration time in hours (default 24)
-    
-    Returns:
-        Encoded JWT token string
-    """
-    settings = get_settings()
-    ttl_hours = expires_in_hours if expires_in_hours is not None else settings.auth_token_ttl_hours
-
-    now = datetime.now(timezone.utc)
-    expires_at = now + timedelta(hours=ttl_hours)
-    
-    payload: dict[str, Any] = {
-        "sub": user_id,
-        "iat": now,
-        "exp": expires_at,
-    }
-    
-    if email:
-        payload["email"] = email
-    
-    token = jwt.encode(
-        payload,
-        _get_jwt_secret(),
-        algorithm=_get_jwt_algorithm(),
-    )
-    
-    logger.info("Generated JWT token for user_id=%s expires_at=%s", user_id, expires_at)
-    return token
 
 
 def verify_token(token: str) -> dict[str, Any]:

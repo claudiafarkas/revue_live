@@ -12,18 +12,6 @@ from api.services.database import connection_string
 logger = logging.getLogger(__name__)
 
 
-def _users_table_exists(cur: psycopg.Cursor[Any]) -> bool:
-    cur.execute(
-        """
-        SELECT 1
-        FROM information_schema.tables
-        WHERE table_schema = current_schema()
-          AND table_name = 'users';
-        """
-    )
-    return cur.fetchone() is not None
-
-
 def get_admin_dashboard_metrics() -> dict[str, Any]:
     """Return aggregate metrics for the admin dashboard."""
     with psycopg.connect(connection_string()) as conn:
@@ -124,26 +112,13 @@ def search_users(*, query: str, limit: int = 20) -> list[dict[str, Any]]:
 
     with psycopg.connect(connection_string()) as conn:
         with conn.cursor() as cur:
-            legacy_users_sql = ""
-            legacy_params: tuple[Any, ...] = ()
-            if _users_table_exists(cur):
-                legacy_users_sql = """
-                    UNION
-                    SELECT user_id AS user_uid, email
-                    FROM users
-                    WHERE LOWER(user_id) LIKE %s
-                       OR LOWER(email) LIKE %s
-                """
-                legacy_params = (pattern, pattern)
-
             cur.execute(
-                f"""
+                """
                 WITH matched AS (
                     SELECT DISTINCT user_uid, email
                     FROM user_profiles
                     WHERE LOWER(user_uid) LIKE %s
                        OR LOWER(COALESCE(email, '')) LIKE %s
-                    {legacy_users_sql}
                     UNION
                     SELECT DISTINCT user_uid, NULL::TEXT AS email
                     FROM user_credits
@@ -161,7 +136,7 @@ def search_users(*, query: str, limit: int = 20) -> list[dict[str, Any]]:
                 ORDER BY uc.updated_at DESC NULLS LAST, m.user_uid ASC
                 LIMIT %s;
                 """,
-                (pattern, pattern, *legacy_params, pattern, limit),
+                (pattern, pattern, pattern, limit),
             )
             rows = cur.fetchall()
 
