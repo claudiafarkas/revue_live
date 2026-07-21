@@ -9,6 +9,7 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from api.services.jwt_auth import verify_token
+from api.services.user_profiles import upsert_user_profile
 
 logger = logging.getLogger(__name__)
 
@@ -52,4 +53,6 @@ def get_current_user(
         )
 
     email = claims.get("email")
-    return AuthenticatedUser(uid=uid, email=email if isinstance(email, str) else None)
+    normalized_email = email if isinstance(email, str) else None
+    upsert_user_profile(uid, normalized_email)
+    return AuthenticatedUser(uid=uid, email=normalized_email)

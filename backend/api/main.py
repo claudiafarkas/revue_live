@@ -8,6 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from api.routes.admin import router as admin_router
 from api.routes.user import router as user_router
 from api.routes.auth import router as auth_router
 from api.routes.job_postings import router as job_postings_router
@@ -109,6 +110,7 @@ def create_app() -> FastAPI:
     app.include_router(resume_router, prefix="/api")
     app.include_router(share_router, prefix="/api")
     app.include_router(report_router, prefix="/api")
+    app.include_router(admin_router, prefix="/api")
 
     @app.on_event("startup")
     def setup_database() -> None:

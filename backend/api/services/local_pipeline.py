@@ -8,6 +8,7 @@ from typing import Any
 import psycopg
 
 from api.services.database import connection_string
+from api.services.match_logger import log_pipeline_match
 from api.services.pipeline_tasks.clean_text import clean_pipeline_inputs
 from api.services.pipeline_tasks.compare_resume import compare_pipeline_inputs
 from api.services.pipeline_tasks.extract_resume_features import extract_resume_features_from_payload
@@ -109,7 +110,28 @@ def _save_report_json(job_id: str, report_json: dict[str, Any]) -> None:
             )
 
 
-def _run_legacy_pipeline_chain(job_id: str, postings: list[str], resume_text: str) -> dict[str, Any]:
+def _load_job_metadata(job_id: str) -> dict[str, Any]:
+    with psycopg.connect(connection_string()) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT user_uid, workflow_tier, target_posting_index
+                FROM job_batches
+                WHERE job_id = %s;
+                """,
+                (job_id,),
+            )
+            row = cur.fetchone()
+    if row is None:
+        return {"user_uid": None, "report_tier": None, "target_posting_index": None}
+    return {
+        "user_uid": row[0],
+        "report_tier": row[1],
+        "target_posting_index": row[2] if isinstance(row[2], int) else None,
+    }
+
+
+def _run_legacy_pipeline_chain(job_id: str, postings: list[str], resume_text: str) -> tuple[dict[str, Any], dict[str, Any]]:
     payload: dict[str, Any] = {
         "job_id": job_id,
         "postings": postings,
@@ -157,7 +179,7 @@ def _run_legacy_pipeline_chain(job_id: str, postings: list[str], resume_text: st
         summary.get("llm_model"),
     )
 
-    return report_json
+    return report_json, payload
 
 
 def run_local_pipeline(job_id: str) -> None:
@@ -166,9 +188,22 @@ def run_local_pipeline(job_id: str) -> None:
     try:
         _upsert_report_state(job_id, status_value="processing", stage_value="extracting_resume_text")
         postings, resume_text = _load_pipeline_inputs(job_id)
+        metadata = _load_job_metadata(job_id)
 
-        report_json = _run_legacy_pipeline_chain(job_id, postings, resume_text)
+        report_json, pipeline_payload = _run_legacy_pipeline_chain(job_id, postings, resume_text)
         _save_report_json(job_id, report_json)
+
+        log_pipeline_match(
+            job_id=job_id,
+            user_id=metadata.get("user_uid") if isinstance(metadata.get("user_uid"), str) else None,
+            report_tier=metadata.get("report_tier") if isinstance(metadata.get("report_tier"), str) else None,
+            target_posting_index=metadata.get("target_posting_index"),
+            resume_text=resume_text,
+            job_descriptions=postings,
+            payload=pipeline_payload,
+            report_json=report_json,
+        )
+
         trigger_premium_sections_after_pipeline(job_id)
 
         logger.info("Completed local pipeline run: job_id=%s", job_id)

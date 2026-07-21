@@ -60,6 +60,14 @@ class ReportShareError(Exception):
         self.status_code = status_code
 
 
+class AdminGrantError(Exception):
+    """Raised when an admin credit grant cannot be applied."""
+
+    def __init__(self, message: str, *, status_code: int = 400) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
+
 @dataclass(frozen=True)
 class UserCreditsSnapshot:
     """Current credits state for a user."""
@@ -572,3 +580,66 @@ def generate_report_share_token(job_id: str, user_uid: str) -> dict[str, str]:
 def assert_posting_submission_allowed(workflow_tier: ReportTier, posting_count: int) -> None:
     """Validate posting count for a workflow tier."""
     validate_posting_count(workflow_tier, posting_count)
+
+
+def admin_grant_credits(
+    *,
+    target_user_uid: str,
+    amount: int,
+    description: str | None = None,
+) -> dict[str, int]:
+    """Grant paid credits to a user and record an admin_grant ledger row."""
+    normalized_uid = target_user_uid.strip()
+    if not normalized_uid:
+        raise AdminGrantError("User id is required.", status_code=400)
+    if amount <= 0:
+        raise AdminGrantError("Grant amount must be positive.", status_code=400)
+
+    grant_description = description.strip() if isinstance(description, str) and description.strip() else f"Admin grant of {amount} credit(s)"
+
+    with psycopg.connect(connection_string()) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO user_credits (user_uid)
+                VALUES (%s)
+                ON CONFLICT (user_uid) DO NOTHING;
+                """,
+                (normalized_uid,),
+            )
+            cur.execute(
+                """
+                UPDATE user_credits
+                SET
+                    credit_balance = credit_balance + %s,
+                    updated_at = NOW()
+                WHERE user_uid = %s
+                RETURNING credit_balance;
+                """,
+                (amount, normalized_uid),
+            )
+            row = cur.fetchone()
+            if row is None:
+                raise AdminGrantError("Unable to update user credits.", status_code=500)
+
+            cur.execute(
+                """
+                INSERT INTO credit_transactions (
+                    user_uid,
+                    amount,
+                    transaction_type,
+                    description
+                )
+                VALUES (%s, %s, %s, %s);
+                """,
+                (normalized_uid, amount, "admin_grant", grant_description),
+            )
+            credit_balance = int(row[0])
+
+    logger.info(
+        "Admin granted credits: target_uid=%s amount=%s new_balance=%s",
+        normalized_uid,
+        amount,
+        credit_balance,
+    )
+    return {"credit_balance": credit_balance}
