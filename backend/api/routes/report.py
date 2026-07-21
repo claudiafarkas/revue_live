@@ -4,6 +4,7 @@ import logging
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from pydantic import ValidationError
 
 from api.schemas.credits import (
     ReportAccessResponse,
@@ -16,6 +17,7 @@ from api.schemas.report import (
     PremiumSectionsGenerateResponse,
     ReportCompareResponse,
     ReportContentResponse,
+    ReportPdfRenderRequest,
     ReportStatusResponse,
     WorkflowHistoryResponse,
 )
@@ -39,6 +41,8 @@ from api.services.premium_sections import (
 )
 from api.services.report_compare import ReportCompareError, build_report_compare
 from api.services.report_pdf import generate_report_pdf_bytes, render_report_pdf
+from api.services.rate_limit import limiter
+from api.services.settings import get_settings
 
 router = APIRouter(prefix="/report", tags=["report"])
 logger = logging.getLogger(__name__)
@@ -293,7 +297,9 @@ def get_report_content_route(
 
 
 @router.post("/{job_id}/generate", response_model=PremiumSectionsGenerateResponse)
+@limiter.limit("30/hour")
 def generate_all_premium_sections_route(
+	request: Request,
 	job_id: str,
 	current_user: AuthenticatedUser = Depends(get_current_user),
 ) -> PremiumSectionsGenerateResponse:
@@ -337,7 +343,9 @@ def generate_all_premium_sections_route(
 
 
 @router.post("/{job_id}/generate/{section_route}", response_model=PremiumSectionGenerateResponse)
+@limiter.limit("60/hour")
 def generate_premium_section_route(
+	request: Request,
 	job_id: str,
 	section_route: str,
 	current_user: AuthenticatedUser = Depends(get_current_user),
@@ -461,6 +469,7 @@ def _pdf_download_response(job_id: str, pdf_bytes: bytes, report_tier: str) -> R
 
 
 @router.api_route("/{job_id}/download", methods=["GET", "POST"])
+@limiter.limit("20/hour")
 async def download_report(
 	request: Request,
 	job_id: str,
@@ -480,29 +489,24 @@ async def download_report(
 	report_tier = str(pdf_access.get("report_tier", "unknown"))
 
 	if request.method == "POST":
+		settings = get_settings()
+		raw_body = await request.body()
+		if len(raw_body) > settings.max_pdf_html_bytes:
+			raise HTTPException(
+				status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+				detail=f"PDF HTML exceeds the maximum size of {settings.max_pdf_html_bytes} bytes.",
+			)
+
 		try:
-			body = await request.json()
-		except Exception as exc:
+			payload = ReportPdfRenderRequest.model_validate_json(raw_body)
+		except ValidationError as exc:
 			raise HTTPException(
 				status_code=status.HTTP_400_BAD_REQUEST,
-				detail="PDF download requires a JSON body with an html field.",
+				detail="PDF download requires a JSON body with a valid html field.",
 			) from exc
 
-		if not isinstance(body, dict):
-			raise HTTPException(
-				status_code=status.HTTP_400_BAD_REQUEST,
-				detail="PDF download requires a JSON body with an html field.",
-			)
-
-		html = body.get("html")
-		if not isinstance(html, str) or not html.strip():
-			raise HTTPException(
-				status_code=status.HTTP_400_BAD_REQUEST,
-				detail="PDF download requires a non-empty html field.",
-			)
-
 		try:
-			pdf_bytes = render_report_pdf(html)
+			pdf_bytes = render_report_pdf(payload.html)
 		except Exception as exc:
 			logger.exception("Failed to render report PDF: job_id=%s", job_id)
 			raise HTTPException(

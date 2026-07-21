@@ -28,6 +28,7 @@ import {
   premiumSectionsNeededForAccess,
 } from '../utils/premiumSections';
 import { authenticatedApiFetch, readJsonResponse } from '../utils/api';
+import { escapeHtml, escapeHtmlWithBreaks } from '../utils/escapeHtml';
 import { getUpgradePaths, nextTierForFeature, upgradeCreditDelta } from '../utils/reportUpgrade';
 import { formatPipelineStatus } from '../utils/status';
 import {
@@ -658,17 +659,8 @@ function buildFallbackRewrites(resumeText: string, missingKeywords: string[]): A
   return rewrites;
 }
 
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
 function formatSourceText(value: string): string {
-  return escapeHtml(value).replace(/\n/g, '<br />');
+  return escapeHtmlWithBreaks(value);
 }
 
 function buildSourceDocumentsMarkup(content: ReportContent | null, resumePdfObjectUrl?: string): string {
@@ -684,7 +676,7 @@ function buildSourceDocumentsMarkup(content: ReportContent | null, resumePdfObje
     ? `<section style="margin-top:28px;padding-top:20px;border-top:1px solid #e1d6c3;">
         <h2 style="margin:0 0 12px;font-size:13px;text-transform:uppercase;letter-spacing:0.08em;color:#5b6662;">Uploaded Resume PDF</h2>
         <div style="padding:12px;border-radius:14px;border:1px solid #e1d6c3;background:#fbf8f2;">
-          <object data="${resumePdfObjectUrl}" type="application/pdf" style="width:100%;height:860px;border-radius:10px;">
+          <object data="${escapeHtml(resumePdfObjectUrl)}" type="application/pdf" style="width:100%;height:860px;border-radius:10px;">
             <p style="margin:0;font-size:13px;color:#2d3834;">Your browser cannot embed this PDF preview. Use the extracted resume text section below.</p>
           </object>
         </div>
@@ -833,11 +825,11 @@ function buildRecommendationMarkup(
   const roleMarkup = roleGuidance
     ? `<section style="margin-top:18px;padding:16px;border-radius:16px;border:1px solid rgba(122,109,86,0.22);background:rgba(255,255,255,0.58);">
         <p style="margin:0 0 10px;font-size:12px;letter-spacing:0.09em;text-transform:uppercase;color:#6a624d;font-weight:600;">Role Positioning</p>
-        ${roleGuidance.primaryRole ? `<p style="margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:0.08em;color:#5b6662;">Identified role family</p><p style="margin:0;font-size:16px;line-height:1.4;color:#1f2a27;"><strong>${roleGuidance.primaryRole}</strong></p>` : ''}
-        <p style="margin:0;line-height:1.7;font-size:15px;color:#2a3632;">${roleGuidance.currentResumeRead}</p>
-        ${roleGuidance.betterFitRoles.length ? `<p style="margin:12px 0 0;font-size:13px;text-transform:uppercase;letter-spacing:0.08em;color:#5b6662;">Top 3 adjacent roles right now</p><p style="margin:8px 0 0;line-height:1.7;font-size:15px;color:#2a3632;">${roleGuidance.betterFitRoles.join(', ')}</p>` : ''}
-        <p style="margin:12px 0 0;line-height:1.7;font-size:15px;color:#2a3632;">${roleGuidance.pivotSummary}</p>
-        ${roleGuidance.pivotTips.length ? `<ul style="margin:12px 0 0;padding-left:18px;display:grid;gap:8px;color:#2f3f39;font-size:14px;line-height:1.58;">${roleGuidance.pivotTips.map((tip) => `<li>${tip}</li>`).join('')}</ul>` : ''}
+        ${roleGuidance.primaryRole ? `<p style="margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:0.08em;color:#5b6662;">Identified role family</p><p style="margin:0;font-size:16px;line-height:1.4;color:#1f2a27;"><strong>${escapeHtml(roleGuidance.primaryRole)}</strong></p>` : ''}
+        <p style="margin:0;line-height:1.7;font-size:15px;color:#2a3632;">${escapeHtml(roleGuidance.currentResumeRead)}</p>
+        ${roleGuidance.betterFitRoles.length ? `<p style="margin:12px 0 0;font-size:13px;text-transform:uppercase;letter-spacing:0.08em;color:#5b6662;">Top 3 adjacent roles right now</p><p style="margin:8px 0 0;line-height:1.7;font-size:15px;color:#2a3632;">${roleGuidance.betterFitRoles.map((role) => escapeHtml(role)).join(', ')}</p>` : ''}
+        <p style="margin:12px 0 0;line-height:1.7;font-size:15px;color:#2a3632;">${escapeHtml(roleGuidance.pivotSummary)}</p>
+        ${roleGuidance.pivotTips.length ? `<ul style="margin:12px 0 0;padding-left:18px;display:grid;gap:8px;color:#2f3f39;font-size:14px;line-height:1.58;">${roleGuidance.pivotTips.map((tip) => `<li>${escapeHtml(tip)}</li>`).join('')}</ul>` : ''}
       </section>`
     : '';
 
@@ -853,27 +845,27 @@ function buildRecommendationMarkup(
               .map((parsed) => `<div style="display:grid;gap:0;">
                 <p style="margin:0;display:flex;align-items:flex-start;gap:8px;">
                   <span style="flex:0 0 auto;margin-top:2px;padding:2px 7px;border-radius:999px;border:1px solid rgba(122,109,86,0.28);background:rgba(240,235,226,0.75);color:#554c3f;font-size:11px;letter-spacing:0.06em;text-transform:uppercase;">Current</span>
-                  <span style="display:inline-block;padding:4px 8px;border-radius:8px;background:rgba(248,244,236,0.9);border:1px solid rgba(29,42,38,0.09);font-style:italic;color:#364742;">${parsed.before}</span>
+                  <span style="display:inline-block;padding:4px 8px;border-radius:8px;background:rgba(248,244,236,0.9);border:1px solid rgba(29,42,38,0.09);font-style:italic;color:#364742;">${escapeHtml(parsed.before)}</span>
                 </p>
                 <p style="margin:8px 0 0;display:flex;align-items:flex-start;gap:8px;">
                   <span style="flex:0 0 auto;margin-top:2px;padding:2px 7px;border-radius:999px;border:1px solid rgba(72,112,86,0.34);background:rgba(228,242,232,0.88);color:#2f5a43;font-size:11px;letter-spacing:0.06em;text-transform:uppercase;">Updated</span>
-                  <span style="display:inline-block;padding:4px 8px;border-radius:8px;background:rgba(235,244,236,0.88);border:1px solid rgba(76,124,92,0.24);color:#1f4933;">${parsed.after}</span>
+                  <span style="display:inline-block;padding:4px 8px;border-radius:8px;background:rgba(235,244,236,0.88);border:1px solid rgba(76,124,92,0.24);color:#1f4933;">${escapeHtml(parsed.after)}</span>
                 </p>
-                <p style="margin:10px 0 0;padding-bottom:8px;border-bottom:1px dashed rgba(29,42,38,0.14);font-size:14px;color:#3b4f49;">Why this helps: ${parsed.why}</p>
+                <p style="margin:10px 0 0;padding-bottom:8px;border-bottom:1px dashed rgba(29,42,38,0.14);font-size:14px;color:#3b4f49;">Why this helps: ${escapeHtml(parsed.why)}</p>
               </div>`)
               .join('')}
           </div>
         </li>` : ''}
         ${grouped.others
-          .map((item) => `<li style="position:relative;margin:0;padding:12px 14px 12px 34px;border-radius:14px;border:1px solid rgba(29,42,38,0.12);background:rgba(255,255,255,0.7);font-size:15px;line-height:1.58;color:#263330;">${item}</li>`)
+          .map((item) => `<li style="position:relative;margin:0;padding:12px 14px 12px 34px;border-radius:14px;border:1px solid rgba(29,42,38,0.12);background:rgba(255,255,255,0.7);font-size:15px;line-height:1.58;color:#263330;">${escapeHtml(item)}</li>`)
           .join('')}
       </ul>`
     : recommendationSection.body
-      ? `<p style="margin:14px 0 0;line-height:1.7;font-size:15px;color:#35413d;">${recommendationSection.body}</p>`
+      ? `<p style="margin:14px 0 0;line-height:1.7;font-size:15px;color:#35413d;">${escapeHtml(recommendationSection.body)}</p>`
       : '';
 
   return `<section style="margin-top:28px;padding:24px;border-radius:24px;border:1px solid rgba(202,167,114,0.45);background:linear-gradient(180deg, rgba(255,244,225,0.9), rgba(255,251,243,0.94));box-shadow:0 18px 40px rgba(202,167,114,0.18);">
-    <h2 style="margin:0;font-size:13px;text-transform:uppercase;letter-spacing:0.08em;color:#5b6662;">${recommendationSection.title}</h2>
+    <h2 style="margin:0;font-size:13px;text-transform:uppercase;letter-spacing:0.08em;color:#5b6662;">${escapeHtml(recommendationSection.title)}</h2>
     ${roleMarkup}
     ${itemsMarkup}
   </section>`;
@@ -1143,15 +1135,18 @@ export function buildPreviewHtml(content: ReportContent | null, resumePdfObjectU
 
   const summary = content.report_json.summary || {};
   const matchScore = toPercent(summary.match_score);
-  const fitLabel = summary.fit_label ? summary.fit_label.toUpperCase() : 'N/A';
-  const embeddingSimilarity = toPercent(summary.embedding_similarity);
-  const analysisMode = formatAnalysisMode(summary);
+  const fitLabel = summary.fit_label ? escapeHtml(summary.fit_label.toUpperCase()) : 'N/A';
+  const embeddingSimilarity = escapeHtml(toPercent(summary.embedding_similarity));
+  const analysisMode = escapeHtml(formatAnalysisMode(summary));
+  const safeMatchScore = escapeHtml(matchScore);
+  const safeJobId = escapeHtml(content.job_id);
+  const humanStatus = escapeHtml(formatPipelineStatus(content.status, content.stage));
 
   const metricsMarkup = `
     <div style="display:flex;gap:16px;margin:16px 0 0;">
       <div style="flex:1;padding:16px;border:1px solid #e1d6c3;border-radius:8px;">
         <p style="margin:0 0 4px;font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:#5b6662;">Match Score</p>
-        <p style="margin:0;font-size:28px;font-weight:700;">${matchScore}</p>
+        <p style="margin:0;font-size:28px;font-weight:700;">${safeMatchScore}</p>
       </div>
       <div style="flex:1;padding:16px;border:1px solid #e1d6c3;border-radius:8px;">
         <p style="margin:0 0 4px;font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:#5b6662;">Fit Level</p>
@@ -1171,11 +1166,11 @@ export function buildPreviewHtml(content: ReportContent | null, resumePdfObjectU
   const sectionMarkup = coreSections
     .map((section) => {
       const itemsMarkup = (section.items || [])
-        .map((item) => `<span style="display:inline-block;margin:0 8px 8px 0;padding:6px 12px;border-radius:999px;background:#f2ede3;border:1px solid #e1d6c3;font-size:13px;">${item}</span>`)
+        .map((item) => `<span style="display:inline-block;margin:0 8px 8px 0;padding:6px 12px;border-radius:999px;background:#f2ede3;border:1px solid #e1d6c3;font-size:13px;">${escapeHtml(item)}</span>`)
         .join('');
-      const bodyMarkup = section.body ? `<p style="margin: 10px 0 0; line-height: 1.7; font-size: 15px;">${section.body}</p>` : '';
+      const bodyMarkup = section.body ? `<p style="margin: 10px 0 0; line-height: 1.7; font-size: 15px;">${escapeHtml(section.body)}</p>` : '';
       return `<section style="margin-top:28px;padding-top:20px;border-top:1px solid #e1d6c3;">
-        <h2 style="margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:0.08em;color:#5b6662;">${section.title}</h2>
+        <h2 style="margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:0.08em;color:#5b6662;">${escapeHtml(section.title)}</h2>
         ${itemsMarkup ? `<div style="margin-top:8px;">${itemsMarkup}</div>` : ''}
         ${bodyMarkup}
       </section>`;
@@ -1189,13 +1184,11 @@ export function buildPreviewHtml(content: ReportContent | null, resumePdfObjectU
   );
   const sourceDocumentsMarkup = buildSourceDocumentsMarkup(content, resumePdfObjectUrl);
 
-  const humanStatus = formatPipelineStatus(content.status, content.stage);
-
   return `<!doctype html>
 <html>
 <head>
   <meta charset="utf-8">
-  <title>Revue Report — ${content.job_id}</title>
+  <title>Revue Report — ${safeJobId}</title>
   <style>
     * { box-sizing: border-box; }
     body { font-family: Georgia, serif; color: #202625; background: #fff; margin: 0; padding: 32px 40px; max-width: 820px; }
@@ -1209,7 +1202,7 @@ export function buildPreviewHtml(content: ReportContent | null, resumePdfObjectU
 <body>
   <div style="border-bottom:2px solid #202625;padding-bottom:16px;margin-bottom:8px;">
     <h1 style="margin:0 0 4px;font-size:32px;letter-spacing:-0.01em;">Revue Report</h1>
-    <p style="margin:0;color:#5b6662;font-size:13px;">Report ID: ${content.job_id} &nbsp;·&nbsp; ${humanStatus}</p>
+    <p style="margin:0;color:#5b6662;font-size:13px;">Report ID: ${safeJobId} &nbsp;·&nbsp; ${humanStatus}</p>
     <p style="margin:6px 0 0;color:#5b6662;font-size:12px;">Analysis mode: ${analysisMode}</p>
   </div>
   ${metricsMarkup}

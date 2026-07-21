@@ -2,10 +2,11 @@
 
 import logging
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 
 from api.schemas.share import SharedReportOverview, SharedReportResponse
 from api.services.database import get_shared_report_by_token
+from api.services.rate_limit import limiter
 from api.services.report_share import build_shared_overview
 
 router = APIRouter(prefix="/share", tags=["share"])
@@ -13,7 +14,8 @@ logger = logging.getLogger(__name__)
 
 
 @router.get("/{token}", response_model=SharedReportResponse)
-def get_shared_report_route(token: str) -> SharedReportResponse:
+@limiter.limit("120/hour")
+def get_shared_report_route(request: Request, token: str) -> SharedReportResponse:
     """Return overview-only report content for a public share link."""
     logger.info("Shared report requested")
     try:

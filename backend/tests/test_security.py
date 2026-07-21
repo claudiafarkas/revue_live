@@ -15,6 +15,7 @@ def production_client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
     monkeypatch.setenv("APP_ENV", "production")
     monkeypatch.setenv("CORS_ALLOW_ORIGINS", "https://app.example.com")
     monkeypatch.setenv("JWT_SECRET", "production-test-secret-with-enough-length")
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "false")
     return TestClient(create_app())
 
 
@@ -96,3 +97,31 @@ def test_workflow_start_requires_verified_email_in_production(
     )
     assert response.status_code == 403
     assert "confirm your email" in response.json()["detail"].lower()
+
+
+def test_pdf_download_rejects_oversized_html(monkeypatch: pytest.MonkeyPatch) -> None:
+    from api.services.auth import AuthenticatedUser, get_current_user
+
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("CORS_ALLOW_ORIGINS", "https://app.example.com")
+    monkeypatch.setenv("JWT_SECRET", "production-test-secret-with-enough-length")
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "false")
+    monkeypatch.setenv("MAX_PDF_HTML_BYTES", "1024")
+
+    client = TestClient(create_app())
+    client.app.dependency_overrides[get_current_user] = lambda: AuthenticatedUser(
+        uid="user-1",
+        email="user@example.com",
+    )
+    monkeypatch.setattr(
+        "api.routes.report._resolve_pdf_download_access",
+        lambda *_args, **_kwargs: {"report_tier": "mid", "pdf_download": True},
+    )
+
+    oversized_html = "x" * 1500
+    response = client.post(
+        "/api/report/revue-test123456/download",
+        json={"html": oversized_html},
+        headers={"Authorization": "Bearer test-token"},
+    )
+    assert response.status_code == 413

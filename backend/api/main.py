@@ -7,6 +7,9 @@ import uuid
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
 
 from api.routes.admin import router as admin_router
 from api.routes.user import router as user_router
@@ -18,6 +21,7 @@ from api.services.database import check_database_ready, initialize_database
 from api.services.logging_utils import configure_logging
 from api.services.monitoring import setup_sentry
 from api.services.request_context import get_request_id, set_request_id
+from api.services.rate_limit import limiter, rate_limits_enabled
 from api.services.settings import get_settings
 
 
@@ -50,6 +54,11 @@ def create_app() -> FastAPI:
     )
 
     setup_sentry(settings.app_env)
+
+    limiter.enabled = rate_limits_enabled()
+    app.state.limiter = limiter
+    app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+    app.add_middleware(SlowAPIMiddleware)
 
     app.add_middleware(
         CORSMiddleware,

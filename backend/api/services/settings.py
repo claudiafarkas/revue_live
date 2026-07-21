@@ -39,6 +39,18 @@ class AppSettings:
             return True
         return self.app_env != "local"
 
+    @property
+    def max_pdf_html_bytes(self) -> int:
+        """Maximum accepted HTML payload size for client PDF rendering."""
+        configured = os.getenv("MAX_PDF_HTML_BYTES", "").strip()
+        if configured:
+            value = int(configured)
+        else:
+            value = self.max_resume_upload_bytes
+        if value < 1024 or value > 5_000_000:
+            raise RuntimeError("MAX_PDF_HTML_BYTES must be between 1024 and 5000000")
+        return value
+
 
 def get_settings() -> AppSettings:
     """Load and validate settings from environment variables."""

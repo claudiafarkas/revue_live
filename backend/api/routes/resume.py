@@ -2,7 +2,7 @@
 
 import logging
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile, status
 from api.schemas.resume import ResumeUploadResponse
 from api.services.auth import AuthenticatedUser, require_verified_user
 from api.services.credits import CreditConsumptionError, consume_workflow_credits
@@ -12,6 +12,7 @@ from api.services.database import (
     should_queue_pipeline_after_resume,
 )
 from api.services.local_pipeline import run_local_pipeline
+from api.services.rate_limit import limiter
 from api.services.settings import get_settings
 
 router = APIRouter(prefix="/resume", tags=["resume"])
@@ -19,7 +20,9 @@ logger = logging.getLogger(__name__)
 
 
 @router.post("", response_model=ResumeUploadResponse, status_code=status.HTTP_202_ACCEPTED)
+@limiter.limit("5/hour")
 async def upload_resume(
+    request: Request,
     background_tasks: BackgroundTasks,
     job_id: str = Form(...),
     filename: str = Form(...),

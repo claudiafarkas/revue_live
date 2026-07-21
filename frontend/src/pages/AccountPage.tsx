@@ -334,14 +334,16 @@ export function AccountPage() {
       }
 
       const html = buildPreviewHtml(body as ReportContent, resumePdfObjectUrl);
-      win.document.write(html);
-      win.document.close();
+      const previewBlob = new Blob([html], { type: 'text/html;charset=utf-8' });
+      const previewUrl = URL.createObjectURL(previewBlob);
+      win.location.replace(previewUrl);
 
-      if (resumePdfObjectUrl) {
-        win.addEventListener('beforeunload', () => {
-          URL.revokeObjectURL(resumePdfObjectUrl as string);
-        });
-      }
+      win.addEventListener('beforeunload', () => {
+        URL.revokeObjectURL(previewUrl);
+        if (resumePdfObjectUrl) {
+          URL.revokeObjectURL(resumePdfObjectUrl);
+        }
+      });
     } catch (previewLoadError) {
       win.close();
       const message = previewLoadError instanceof Error ? previewLoadError.message : 'Unable to load report preview.';
