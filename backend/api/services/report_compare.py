@@ -48,8 +48,20 @@ def _sorted_keywords(values: set[str]) -> list[str]:
     return sorted(value.title() for value in values if value)
 
 
-def resolve_compare_access(tier_a: ReportTier, tier_b: ReportTier) -> CompareAccess:
+def resolve_compare_access(
+    tier_a: ReportTier,
+    tier_b: ReportTier,
+    *,
+    admin_preview_tier: ReportTier | None = None,
+) -> CompareAccess:
     """Return compare access based on the lower tier of the two reports."""
+    if admin_preview_tier is not None:
+        access = build_access_map(admin_preview_tier)
+        level = access.get("version_compare", "none")
+        if level in {"none", "score_delta", "full"}:
+            return level  # type: ignore[return-value]
+        return "none"
+
     min_tier = tier_a if tier_rank(tier_a) <= tier_rank(tier_b) else tier_b
     access = build_access_map(min_tier)
     level = access.get("version_compare", "none")
@@ -229,7 +241,13 @@ def _load_narrative(
     }
 
 
-def build_report_compare(user_uid: str, job_a: str, job_b: str) -> dict[str, Any]:
+def build_report_compare(
+    user_uid: str,
+    job_a: str,
+    job_b: str,
+    *,
+    admin_preview_tier: ReportTier | None = None,
+) -> dict[str, Any]:
     """Return tier-gated compare payload for two owned reports (A = earlier, B = later)."""
     if job_a == job_b:
         raise ReportCompareError("Choose two different reports to compare.")
@@ -244,7 +262,7 @@ def build_report_compare(user_uid: str, job_a: str, job_b: str) -> dict[str, Any
 
     tier_a = normalize_report_tier(payload_a.get("report_tier"))
     tier_b = normalize_report_tier(payload_b.get("report_tier"))
-    compare_access = resolve_compare_access(tier_a, tier_b)
+    compare_access = resolve_compare_access(tier_a, tier_b, admin_preview_tier=admin_preview_tier)
 
     report_json_a = _as_dict(payload_a.get("report_json"))
     report_json_b = _as_dict(payload_b.get("report_json"))

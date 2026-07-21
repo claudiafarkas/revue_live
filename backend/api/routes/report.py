@@ -66,12 +66,25 @@ def get_workflow_history_route(
 def compare_reports_route(
 	a: str = Query(..., min_length=8, description="Earlier report job_id"),
 	b: str = Query(..., min_length=8, description="Later report job_id"),
+	preview_tier: str | None = Query(None, description="Admin-only tier preview override"),
 	current_user: AuthenticatedUser = Depends(get_current_user),
 ) -> ReportCompareResponse:
 	"""Return tier-gated score, keyword, gap, and narrative diffs between two reports."""
 	logger.info("Report compare requested: uid=%s job_a=%s job_b=%s", current_user.uid, a, b)
+	admin_preview_tier = None
+	if preview_tier and is_admin_user(current_user.uid, current_user.email):
+		try:
+			admin_preview_tier = normalize_report_tier(preview_tier)
+		except ValueError as exc:
+			raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
 	try:
-		payload = build_report_compare(current_user.uid, a.strip(), b.strip())
+		payload = build_report_compare(
+			current_user.uid,
+			a.strip(),
+			b.strip(),
+			admin_preview_tier=admin_preview_tier,
+		)
 	except ReportCompareError as exc:
 		raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 	except Exception as exc:

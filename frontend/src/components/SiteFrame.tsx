@@ -10,7 +10,6 @@ export function SiteFrame({ children }: PropsWithChildren) {
   const { user, signOutUser } = useAuth();
   const { credits, loading } = useCredits();
   const router = useRouter();
-  const isReportPage = router.pathname === '/report';
 
   return (
     <div className="site-shell">
@@ -27,11 +26,8 @@ export function SiteFrame({ children }: PropsWithChildren) {
         <div className="topbar__actions">
           {user ? (
             <>
-              {credits?.is_admin && isReportPage ? (
-                <AdminReportTierDropdown />
-              ) : (
-                <UsageCounter credits={credits} loading={loading} variant="compact" />
-              )}
+              {credits?.is_admin ? <AdminReportTierDropdown /> : null}
+              <UsageCounter credits={credits} loading={loading} variant="compact" />
               <Link href="/account" className="button button--ghost topbar__button">
                 Account
               </Link>

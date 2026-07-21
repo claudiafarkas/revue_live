@@ -1,6 +1,7 @@
 import { useCredits } from '../context/CreditsContext';
 import { useAdminReportTierPreview } from '../hooks/useAdminReportTierPreview';
 import type { ReportTier } from '../types/credits';
+import { clearAdminPreviewTier, setAdminPreviewTier } from '../utils/adminTierPreview';
 import { getAdminReportActualTier } from '../utils/adminReportPreview';
 
 const TIER_OPTIONS: Array<{ tier: ReportTier; label: string }> = [
@@ -39,9 +40,11 @@ export function AdminReportTierDropdown({ actualTier: actualTierProp }: AdminRep
           const nextTier = event.target.value as ReportTier;
           if (actualTier && nextTier === actualTier) {
             resetPreviewTier();
+            clearAdminPreviewTier();
             return;
           }
           setPreviewTier(nextTier);
+          setAdminPreviewTier(nextTier);
         }}
       >
         {TIER_OPTIONS.map((option) => (
@@ -52,7 +55,14 @@ export function AdminReportTierDropdown({ actualTier: actualTierProp }: AdminRep
         ))}
       </select>
       {isPreviewing ? (
-        <button type="button" className="admin-report-tier-dropdown__reset" onClick={resetPreviewTier}>
+        <button
+          type="button"
+          className="admin-report-tier-dropdown__reset"
+          onClick={() => {
+            resetPreviewTier();
+            clearAdminPreviewTier();
+          }}
+        >
           Reset
         </button>
       ) : (

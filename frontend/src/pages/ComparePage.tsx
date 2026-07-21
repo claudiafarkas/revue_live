@@ -1,10 +1,13 @@
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CompareKeywordList, CompareLockedSection, formatDelta } from '../components/compare/CompareSections';
 import { StepShell } from '../components/StepShell';
 import { useAuth } from '../context/AuthContext';
-import type { ReportCompareResponse } from '../types/compare';
+import { useCredits } from '../context/CreditsContext';
+import { useAdminReportTierPreview } from '../hooks/useAdminReportTierPreview';
+import type { CompareAccess, ReportCompareResponse } from '../types/compare';
+import { buildReportAccessFields } from '../utils/reportAccess';
 import { authenticatedApiFetch, readJsonResponse } from '../utils/api';
 
 function truncateJobId(jobId: string): string {
@@ -17,6 +20,8 @@ function truncateJobId(jobId: string): string {
 export function ComparePage() {
   const router = useRouter();
   const { user, loading } = useAuth();
+  const { credits } = useCredits();
+  const { previewTier: adminPreviewTier } = useAdminReportTierPreview();
   const [compare, setCompare] = useState<ReportCompareResponse | null>(null);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(true);
@@ -49,8 +54,12 @@ export function ComparePage() {
       setError('');
 
       try {
+        const previewQuery =
+          credits?.is_admin && adminPreviewTier
+            ? `&preview_tier=${encodeURIComponent(adminPreviewTier)}`
+            : '';
         const response = await authenticatedApiFetch(
-          `/report/compare?a=${encodeURIComponent(jobA)}&b=${encodeURIComponent(jobB)}`,
+          `/report/compare?a=${encodeURIComponent(jobA)}&b=${encodeURIComponent(jobB)}${previewQuery}`,
         );
         const body = (await readJsonResponse(response)) as ReportCompareResponse | { detail?: string } | null;
 
@@ -79,7 +88,7 @@ export function ComparePage() {
     return () => {
       cancelled = true;
     };
-  }, [user, jobA, jobB, loading]);
+  }, [user, jobA, jobB, loading, credits?.is_admin, adminPreviewTier]);
 
   if (loading || !user) {
     return (
@@ -104,7 +113,12 @@ export function ComparePage() {
     );
   }
 
-  const access = compare?.compare_access ?? 'none';
+  const access = useMemo((): CompareAccess => {
+    if (credits?.is_admin && adminPreviewTier) {
+      return buildReportAccessFields(adminPreviewTier).version_compare as CompareAccess;
+    }
+    return compare?.compare_access ?? 'none';
+  }, [compare?.compare_access, credits?.is_admin, adminPreviewTier]);
   const scoreDelta = compare?.score_delta;
   const keywordDiff = compare?.keyword_diff;
   const gapDiff = compare?.gap_diff;
@@ -129,6 +143,7 @@ export function ComparePage() {
               </p>
               <p className="compare-page__tiers">
                 {compare.report_tier_a} → {compare.report_tier_b}
+                {credits?.is_admin && adminPreviewTier ? ` · Admin preview: ${adminPreviewTier}` : null}
                 {access === 'full' ? ' · Premium narrative unlocked' : access === 'score_delta' ? ' · Score & diff view' : ' · Preview only'}
               </p>
             </div>

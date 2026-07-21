@@ -174,6 +174,7 @@ export function AccountPage() {
     () => historyItems.some((item) => item.report_tier === 'premium'),
     [historyItems],
   );
+  const canUseCompare = hasPremiumReports || Boolean(credits?.is_admin);
 
   useEffect(() => {
     if (loading) {
@@ -449,9 +450,13 @@ export function AccountPage() {
               Review past reports, open a preview, or compare two Premium reports side by side.
             </p>
 
-            {hasPremiumReports ? (
+            {canUseCompare ? (
               <div className="account-history__compare-bar">
-                <p>Select two Premium reports to compare scores, keywords, gaps, and the full narrative.</p>
+                <p>
+                  {credits?.is_admin
+                    ? 'Admin: select any two reports to test compare. Set Preview tier to Premium in the top bar for the full narrative.'
+                    : 'Select two Premium reports to compare scores, keywords, gaps, and the full narrative.'}
+                </p>
                 <button
                   type="button"
                   className="button button--primary"
@@ -475,7 +480,7 @@ export function AccountPage() {
                 <table className="account-history__table">
                   <thead>
                     <tr>
-                      {hasPremiumReports ? <th scope="col">Compare</th> : null}
+                      {canUseCompare ? <th scope="col">Compare</th> : null}
                       <th scope="col">Date</th>
                       <th scope="col">Report ID</th>
                       <th scope="col">Tier</th>
@@ -490,11 +495,11 @@ export function AccountPage() {
                     {historyItems.map((item) => {
                       const expiryStatus = formatExpiryStatus(item);
                       const isPremium = item.report_tier === 'premium';
-                      const compareEligible = hasPremiumReports && isPremium;
+                      const compareEligible = credits?.is_admin || isPremium;
 
                       return (
                         <tr key={item.job_id}>
-                          {hasPremiumReports ? (
+                          {canUseCompare ? (
                             <td>
                               {compareEligible ? (
                                 <input
