@@ -279,7 +279,9 @@ def get_report_content_route(
 
 	logger.info("Report content response: job_id=%s keys=%s tier=%s", job_id, sorted(filtered_report_json.keys()), report_tier)
 	source_documents = snapshot.get("source_documents")
-	if source_documents is not None and not isinstance(source_documents, dict):
+	if report_tier == "trial":
+		source_documents = None
+	elif source_documents is not None and not isinstance(source_documents, dict):
 		source_documents = None
 	return ReportContentResponse(
 		job_id=job_id,

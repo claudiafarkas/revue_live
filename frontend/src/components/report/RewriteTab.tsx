@@ -282,9 +282,7 @@ export function RewriteTab({
           creditCost={upgradeCreditDelta(currentTier, unlockTier)}
           onUpgrade={onUpgrade}
           upgrading={upgrading}
-        >
-          <RewriteWorkspace rewrites={previewRewrites.slice(0, 2)} />
-        </LockedSection>
+        />
       </article>
     );
   }

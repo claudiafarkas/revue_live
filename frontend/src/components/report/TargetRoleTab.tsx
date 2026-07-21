@@ -183,47 +183,6 @@ function PremiumTargetRoleDeepDive({
   );
 }
 
-function TargetRolePreview({ roleGuidance }: { roleGuidance: RoleGuidance | null }) {
-  const previewGuidance: RoleGuidance = roleGuidance || {
-    primaryRole: 'Data Analyst',
-    currentResumeRead:
-      'Your resume currently reads most clearly as a data-focused profile with strong analytics and stakeholder communication signals.',
-    betterFitRoles: ['Analytics Engineer', 'Business Intelligence Analyst', 'Product Analyst'],
-    pivotSummary: 'Deep-dive guidance maps your experience to target role families with tailored pivot steps.',
-    pivotTips: [
-      'Reframe your summary around the role family you want and the business outcomes you drive.',
-      'Add one evidence-backed bullet per missing requirement with tool, scope, and measurable impact.',
-    ],
-  };
-
-  return (
-    <PremiumTargetRoleDeepDive
-      roleGuidance={previewGuidance}
-      deepDiveContent={{
-        positioning_statement:
-          'Your resume already signals a data-focused profile. Premium deep-dive guidance maps experience to target role families with a sequenced pivot plan.',
-        pivot_plan: [
-          {
-            phase: 'Reposition',
-            timeframe: 'Week 1',
-            focus: 'Make your target role legible in a quick recruiter scan.',
-            actions: previewGuidance.pivotTips,
-          },
-        ],
-        tailored_tips: previewGuidance.pivotTips.map((tip, index) => ({
-          area: `Pivot move ${index + 1}`,
-          tip,
-          evidence_prompt: 'Add a bullet that proves this change with a metric or scope detail.',
-        })),
-      }}
-      snapshotContent={{
-        target_posting_label: 'Posting 1',
-        top_gaps: ['SQL', 'stakeholder reporting', 'dashboards'],
-      }}
-    />
-  );
-}
-
 export function TargetRoleTab({
   accessLevel,
   roleGuidance,
@@ -253,9 +212,7 @@ export function TargetRoleTab({
           creditCost={upgradeCreditDelta(currentTier, unlockTier)}
           onUpgrade={onUpgrade}
           upgrading={upgrading}
-        >
-          <TargetRolePreview roleGuidance={roleGuidance} />
-        </LockedSection>
+        />
       </article>
     );
   }

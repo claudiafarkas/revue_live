@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import type { PaidReportTier } from '../types/credits';
 import { TIER_PRICES } from '../data/pricing';
 
@@ -9,7 +8,6 @@ type LockedSectionProps = {
   creditCost: number;
   onUpgrade: (tier: PaidReportTier) => void;
   upgrading?: boolean;
-  children: ReactNode;
 };
 
 const TIER_LABELS: Record<PaidReportTier, string> = {
@@ -18,6 +16,18 @@ const TIER_LABELS: Record<PaidReportTier, string> = {
   premium: 'Premium',
 };
 
+function LockedSectionPlaceholder() {
+  return (
+    <div className="locked-section__placeholder">
+      <div className="locked-section__placeholder-line locked-section__placeholder-line--wide" />
+      <div className="locked-section__placeholder-line" />
+      <div className="locked-section__placeholder-line locked-section__placeholder-line--medium" />
+      <div className="locked-section__placeholder-block" />
+      <div className="locked-section__placeholder-line locked-section__placeholder-line--short" />
+    </div>
+  );
+}
+
 export function LockedSection({
   title,
   description,
@@ -25,12 +35,11 @@ export function LockedSection({
   creditCost,
   onUpgrade,
   upgrading = false,
-  children,
 }: LockedSectionProps) {
   return (
     <div className="locked-section">
       <div className="locked-section__preview" aria-hidden="true">
-        {children}
+        <LockedSectionPlaceholder />
       </div>
       <div className="locked-section__overlay">
         <div className="locked-section__cta">

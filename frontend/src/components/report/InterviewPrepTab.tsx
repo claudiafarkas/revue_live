@@ -127,9 +127,7 @@ export function InterviewPrepTab({
           creditCost={upgradeCreditDelta(currentTier, unlockTier)}
           onUpgrade={onUpgrade}
           upgrading={upgrading}
-        >
-          <InterviewPrepContent interviewPrep={interviewPrep} variant="full" />
-        </LockedSection>
+        />
       </article>
     );
   }

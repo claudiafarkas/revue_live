@@ -77,6 +77,39 @@ def test_filter_report_json_for_tier_redacts_locked_sections() -> None:
     assert premium_filtered["premium_sections"]["interview_prep"]["content"]["paths"]["primary_questions"] == ["Q1"]
 
 
+def test_filter_report_json_for_tier_redacts_role_positioning_and_rewrites() -> None:
+    report_json = {
+        "narrative": {
+            "role_positioning": {
+                "current_resume_read": "Reads as analyst today.",
+                "better_fit_roles": ["Analytics Engineer", "BI Analyst"],
+                "pivot_summary": "Premium pivot summary.",
+                "pivot_tips": ["Tip one", "Tip two"],
+            }
+        },
+        "recommendations": [
+            "Add SQL evidence to your summary.",
+            'Rewrite "Built dashboards" -> "Built SQL dashboards" | Why: Adds keyword coverage.',
+        ],
+    }
+
+    trial_filtered = filter_report_json_for_tier(report_json, "trial")
+    trial_rp = trial_filtered["narrative"]["role_positioning"]
+    assert trial_rp == {"current_resume_read": "Reads as analyst today."}
+    assert trial_filtered["recommendations"] == ["Add SQL evidence to your summary."]
+
+    mid_filtered = filter_report_json_for_tier(report_json, "mid")
+    mid_rp = mid_filtered["narrative"]["role_positioning"]
+    assert mid_rp["better_fit_roles"] == ["Analytics Engineer", "BI Analyst"]
+    assert "pivot_summary" not in mid_rp
+    assert "pivot_tips" not in mid_rp
+
+    premium_filtered = filter_report_json_for_tier(report_json, "premium")
+    premium_rp = premium_filtered["narrative"]["role_positioning"]
+    assert premium_rp["pivot_summary"] == "Premium pivot summary."
+    assert len(premium_filtered["recommendations"]) == 2
+
+
 def test_heuristic_generators_use_posting_similarities() -> None:
     context = {
         "job_id": "revue-test",

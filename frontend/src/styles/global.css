@@ -3909,6 +3909,38 @@ main {
   background: rgba(255, 255, 255, 0.58);
 }
 
+.locked-section__placeholder {
+  display: grid;
+  gap: 12px;
+}
+
+.locked-section__placeholder-line,
+.locked-section__placeholder-block {
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(29, 42, 38, 0.08), rgba(29, 42, 38, 0.14));
+}
+
+.locked-section__placeholder-line {
+  height: 12px;
+}
+
+.locked-section__placeholder-line--wide {
+  width: 88%;
+}
+
+.locked-section__placeholder-line--medium {
+  width: 72%;
+}
+
+.locked-section__placeholder-line--short {
+  width: 46%;
+}
+
+.locked-section__placeholder-block {
+  height: 96px;
+  border-radius: 16px;
+}
+
 .locked-section__overlay {
   position: absolute;
   inset: 0;
