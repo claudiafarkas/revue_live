@@ -11,7 +11,13 @@ from api.schemas.credits import (
     ReportUpgradeRequest,
     ReportUpgradeResponse,
 )
-from api.schemas.report import ReportContentResponse, ReportStatusResponse, WorkflowHistoryResponse
+from api.schemas.report import (
+    PremiumSectionGenerateResponse,
+    PremiumSectionsGenerateResponse,
+    ReportContentResponse,
+    ReportStatusResponse,
+    WorkflowHistoryResponse,
+)
 from api.services.auth import AuthenticatedUser, get_current_user
 from api.services.admin import is_admin_user
 from api.services.credits import (
@@ -23,6 +29,13 @@ from api.services.credits import (
 )
 from api.services.tiers import build_access_map, normalize_report_tier
 from api.services.database import get_report_content, get_report_snapshot, get_resume_file, list_workflow_history
+from api.services.premium_llm import generate_premium_sections_for_job
+from api.services.premium_sections import (
+    PremiumSectionError,
+    filter_report_json_for_tier,
+    normalize_section_route,
+    ordered_sections_for_tier,
+)
 from api.services.report_pdf import generate_report_pdf_bytes, render_report_pdf
 
 router = APIRouter(prefix="/report", tags=["report"])
@@ -224,7 +237,10 @@ def get_report_content_route(
 			detail="Report content is not available yet for this job.",
 		)
 
-	logger.info("Report content response: job_id=%s keys=%s", job_id, sorted(report_json.keys()))
+	report_tier = normalize_report_tier(str(snapshot.get("report_tier") or "trial"))
+	filtered_report_json = filter_report_json_for_tier(report_json, report_tier)
+
+	logger.info("Report content response: job_id=%s keys=%s tier=%s", job_id, sorted(filtered_report_json.keys()), report_tier)
 	source_documents = snapshot.get("source_documents")
 	if source_documents is not None and not isinstance(source_documents, dict):
 		source_documents = None
@@ -232,8 +248,110 @@ def get_report_content_route(
 		job_id=job_id,
 		status=snapshot["status"],
 		stage=snapshot["stage"],
-		report_json=report_json,
+		report_json=filtered_report_json,
 		source_documents=source_documents,
+	)
+
+
+@router.post("/{job_id}/generate", response_model=PremiumSectionsGenerateResponse)
+def generate_all_premium_sections_route(
+	job_id: str,
+	current_user: AuthenticatedUser = Depends(get_current_user),
+) -> PremiumSectionsGenerateResponse:
+	"""Generate all premium sections unlocked by the report's current tier."""
+	logger.info("Premium batch generate requested: job_id=%s uid=%s", job_id, current_user.uid)
+	try:
+		snapshot = get_report_content(job_id, current_user.uid)
+	except Exception as exc:
+		logger.exception("Failed to load report for premium generation: job_id=%s", job_id)
+		raise HTTPException(
+			status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+			detail="Unable to read report content from PostgreSQL.",
+		) from exc
+
+	if snapshot is None:
+		raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Unknown job_id '{job_id}'.")
+
+	if snapshot.get("expired"):
+		raise HTTPException(status_code=status.HTTP_410_GONE, detail="This report has expired.")
+
+	report_tier = normalize_report_tier(str(snapshot.get("report_tier") or "trial"))
+	section_keys = ordered_sections_for_tier(report_tier)
+	if not section_keys:
+		raise HTTPException(
+			status_code=status.HTTP_402_PAYMENT_REQUIRED,
+			detail="This report tier does not include premium sections.",
+		)
+
+	try:
+		sections = generate_premium_sections_for_job(job_id, section_keys, user_uid=current_user.uid)
+	except PremiumSectionError as exc:
+		raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+	except Exception as exc:
+		logger.exception("Failed to generate premium sections: job_id=%s", job_id)
+		raise HTTPException(
+			status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+			detail="Unable to generate premium sections.",
+		) from exc
+
+	return PremiumSectionsGenerateResponse(job_id=job_id, report_tier=report_tier, sections=sections)
+
+
+@router.post("/{job_id}/generate/{section_route}", response_model=PremiumSectionGenerateResponse)
+def generate_premium_section_route(
+	job_id: str,
+	section_route: str,
+	current_user: AuthenticatedUser = Depends(get_current_user),
+) -> PremiumSectionGenerateResponse:
+	"""Generate one premium section on demand when a tier unlocks it."""
+	logger.info(
+		"Premium section generate requested: job_id=%s section=%s uid=%s",
+		job_id,
+		section_route,
+		current_user.uid,
+	)
+	try:
+		section_key = normalize_section_route(section_route)
+		snapshot = get_report_content(job_id, current_user.uid)
+	except PremiumSectionError as exc:
+		raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+	except Exception as exc:
+		logger.exception("Failed to load report for premium generation: job_id=%s", job_id)
+		raise HTTPException(
+			status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+			detail="Unable to read report content from PostgreSQL.",
+		) from exc
+
+	if snapshot is None:
+		raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Unknown job_id '{job_id}'.")
+
+	if snapshot.get("expired"):
+		raise HTTPException(status_code=status.HTTP_410_GONE, detail="This report has expired.")
+
+	report_tier = normalize_report_tier(str(snapshot.get("report_tier") or "trial"))
+	try:
+		from api.services.premium_sections import assert_section_access
+
+		assert_section_access(report_tier, section_key)
+		results = generate_premium_sections_for_job(job_id, [section_key], user_uid=current_user.uid)
+	except PremiumSectionError as exc:
+		raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+	except Exception as exc:
+		logger.exception("Failed to generate premium section: job_id=%s section=%s", job_id, section_key)
+		raise HTTPException(
+			status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+			detail="Unable to generate premium section.",
+		) from exc
+
+	record = results.get(section_key, {})
+	return PremiumSectionGenerateResponse(
+		job_id=job_id,
+		section=section_key,
+		status=str(record.get("status", "unknown")),
+		generated_at=record.get("generated_at") if isinstance(record.get("generated_at"), str) else None,
+		source=record.get("source") if isinstance(record.get("source"), str) else None,
+		content=record.get("content") if isinstance(record.get("content"), dict) else None,
+		error=record.get("error") if isinstance(record.get("error"), str) else None,
 	)
 
 

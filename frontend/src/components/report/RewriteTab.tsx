@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { LockedSection } from '../LockedSection';
 import type { PaidReportTier, ReportTier } from '../../types/credits';
 import type { TabAccessLevel } from '../../types/report';
+import type { RewriteWorkspaceContent } from '../../types/premiumSections';
 import { buildAtsResumeResult } from '../../utils/atsResume';
 import { nextTierForFeature, upgradeCreditDelta } from '../../utils/reportUpgrade';
 
@@ -15,12 +16,14 @@ export type RewriteEntry = {
 type RewriteTabProps = {
   accessLevel: TabAccessLevel;
   rewrites: RewriteEntry[];
+  workspaceContent?: RewriteWorkspaceContent | null;
   currentTier: ReportTier;
   resumeText: string;
   matchedKeywords: string[];
   missingKeywords: string[];
   primaryRole: string | null;
   fitLabel: string;
+  isGenerating?: boolean;
   onUpgrade: (tier: PaidReportTier) => void;
   upgrading?: boolean;
 };
@@ -52,6 +55,7 @@ function RecruiterGlanceSection({
   missingKeywords,
   primaryRole,
   fitLabel,
+  workspaceContent,
 }: {
   resumeText: string;
   rewrites: RewriteEntry[];
@@ -59,8 +63,10 @@ function RecruiterGlanceSection({
   missingKeywords: string[];
   primaryRole: string | null;
   fitLabel: string;
+  workspaceContent?: RewriteWorkspaceContent | null;
 }) {
   const [showDeepDive, setShowDeepDive] = useState(false);
+  const premiumGlance = workspaceContent?.recruiter_glance;
   const atsResult = useMemo(
     () =>
       buildAtsResumeResult({
@@ -73,6 +79,32 @@ function RecruiterGlanceSection({
       }),
     [resumeText, rewrites, matchedKeywords, missingKeywords, primaryRole, fitLabel],
   );
+
+  if (premiumGlance) {
+    return (
+      <section className="report-tab-section report-tab-section--first">
+        <h3 className="report-tab-section__title">Recruiter glance review</h3>
+        <div className="report-recruiter-glance">
+          <div className="report-recruiter-glance__score">
+            <strong>{premiumGlance.overall}</strong>
+            <span>{premiumGlance.label}</span>
+          </div>
+          <p className="report-recruiter-glance__headline">{premiumGlance.headline}</p>
+          <div className="report-recruiter-glance__signals">
+            {(premiumGlance.signals || []).map((signal) => (
+              <article key={signal.label} className="report-recruiter-glance__signal">
+                <div className="report-recruiter-glance__signal-top">
+                  <span>{signal.label}</span>
+                  <strong>{signal.score}</strong>
+                </div>
+                <p>{signal.note}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   if (!atsResult) {
     return null;
@@ -133,6 +165,7 @@ function AtsResumeSection({
   missingKeywords,
   primaryRole,
   fitLabel,
+  workspaceContent,
 }: {
   resumeText: string;
   rewrites: RewriteEntry[];
@@ -140,6 +173,7 @@ function AtsResumeSection({
   missingKeywords: string[];
   primaryRole: string | null;
   fitLabel: string;
+  workspaceContent?: RewriteWorkspaceContent | null;
 }) {
   const atsResult = useMemo(
     () =>
@@ -153,6 +187,29 @@ function AtsResumeSection({
       }),
     [resumeText, rewrites, matchedKeywords, missingKeywords, primaryRole, fitLabel],
   );
+
+  if (workspaceContent?.ats_resume_text) {
+    return (
+      <section className="report-tab-section">
+        <h3 className="report-tab-section__title">ATS-friendly resume draft</h3>
+        <p className="report-tab-section__body">
+          Generated from your uploaded resume, premium rewrites, and posting keyword gaps. Copy this into a plain-text or
+          DOCX template for ATS submission.
+        </p>
+        <ul className="report-ats-notes">
+          {(workspaceContent.formatting_notes || []).map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+        </ul>
+        {workspaceContent.keywords_added?.length ? (
+          <p className="report-ats-keywords">
+            <strong>Keywords to surface explicitly:</strong> {workspaceContent.keywords_added.join(', ')}
+          </p>
+        ) : null}
+        <pre className="report-ats-resume">{workspaceContent.ats_resume_text}</pre>
+      </section>
+    );
+  }
 
   if (!atsResult) {
     return (
@@ -196,12 +253,14 @@ const SAMPLE_REWRITE: RewriteEntry = {
 export function RewriteTab({
   accessLevel,
   rewrites,
+  workspaceContent,
   currentTier,
   resumeText,
   matchedKeywords,
   missingKeywords,
   primaryRole,
   fitLabel,
+  isGenerating = false,
   onUpgrade,
   upgrading = false,
 }: RewriteTabProps) {
@@ -235,7 +294,9 @@ export function RewriteTab({
       <article className="report-card report-card--bold report-tab-panel">
         <p className="eyebrow report-card__label">Rewrite</p>
         <h2 className="report-card__title">No rewrite suggestions yet</h2>
-        <p className="report-card__body">We could not generate rewrite pairs for this report.</p>
+        <p className="report-card__body">
+          {isGenerating ? 'Generating your rewrite guidance...' : 'We could not generate rewrite pairs for this report.'}
+        </p>
       </article>
     );
   }
@@ -249,6 +310,9 @@ export function RewriteTab({
       <h2 className="report-card__title">
         {accessLevel === 'one_tip' ? 'Quick-win rewrite tip' : 'Full rewrite workspace'}
       </h2>
+      {isGenerating ? (
+        <p className="report-card__body report-card__body--lede">Generating premium rewrite content for this tier...</p>
+      ) : null}
       <p className="report-card__body report-card__body--lede">
         {accessLevel === 'one_tip'
           ? 'One grounded rewrite to strengthen alignment fast. Upgrade to Premium for recruiter scoring, every rewrite, and an ATS draft.'
@@ -264,6 +328,7 @@ export function RewriteTab({
             missingKeywords={missingKeywords}
             primaryRole={primaryRole}
             fitLabel={fitLabel}
+            workspaceContent={workspaceContent}
           />
         ) : null}
 
@@ -280,6 +345,7 @@ export function RewriteTab({
             missingKeywords={missingKeywords}
             primaryRole={primaryRole}
             fitLabel={fitLabel}
+            workspaceContent={workspaceContent}
           />
         ) : null}
       </div>

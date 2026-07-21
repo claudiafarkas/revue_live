@@ -73,3 +73,23 @@ class ReportPdfRenderRequest(BaseModel):
     """Client-built report HTML to convert into a formatted PDF."""
 
     html: str = Field(..., min_length=32, max_length=5_000_000)
+
+
+class PremiumSectionGenerateResponse(BaseModel):
+    """Result of generating one cached premium section."""
+
+    job_id: str
+    section: str
+    status: str
+    generated_at: str | None = None
+    source: str | None = None
+    content: dict[str, Any] | None = None
+    error: str | None = None
+
+
+class PremiumSectionsGenerateResponse(BaseModel):
+    """Result of generating all premium sections for the current tier."""
+
+    job_id: str
+    report_tier: str
+    sections: dict[str, Any]

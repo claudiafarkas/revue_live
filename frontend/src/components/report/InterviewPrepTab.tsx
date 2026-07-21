@@ -8,6 +8,7 @@ type InterviewPrepTabProps = {
   accessLevel: TabAccessLevel;
   interviewPrep: ExpandedInterviewPrep;
   currentTier: ReportTier;
+  isGenerating?: boolean;
   onUpgrade: (tier: PaidReportTier) => void;
   upgrading?: boolean;
 };
@@ -105,6 +106,7 @@ export function InterviewPrepTab({
   accessLevel,
   interviewPrep,
   currentTier,
+  isGenerating = false,
   onUpgrade,
   upgrading = false,
 }: InterviewPrepTabProps) {
@@ -139,6 +141,9 @@ export function InterviewPrepTab({
       <p className="report-card__body report-card__body--lede">
         Practice technical and non-technical interview paths built from your chosen posting and resume signals.
       </p>
+      {isGenerating ? (
+        <p className="report-card__body report-card__body--lede">Generating premium interview prep...</p>
+      ) : null}
       <InterviewPrepContent interviewPrep={interviewPrep} variant={accessLevel === 'full' ? 'full' : 'teaser'} />
       {accessLevel !== 'full' ? (
         <div className="report-tab-panel__inline-upgrade">

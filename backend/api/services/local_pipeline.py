@@ -13,6 +13,7 @@ from api.services.pipeline_tasks.compare_resume import compare_pipeline_inputs
 from api.services.pipeline_tasks.extract_resume_features import extract_resume_features_from_payload
 from api.services.pipeline_tasks.generate_embeddings import generate_embeddings_from_payload
 from api.services.pipeline_tasks.generate_report import generate_report_from_payload
+from api.services.on_demand_llm import trigger_premium_sections_after_pipeline
 from api.services.pipeline_tasks.llm_analysis import analyze_with_llm
 
 logger = logging.getLogger(__name__)
@@ -168,6 +169,7 @@ def run_local_pipeline(job_id: str) -> None:
 
         report_json = _run_legacy_pipeline_chain(job_id, postings, resume_text)
         _save_report_json(job_id, report_json)
+        trigger_premium_sections_after_pipeline(job_id)
 
         logger.info("Completed local pipeline run: job_id=%s", job_id)
     except Exception:

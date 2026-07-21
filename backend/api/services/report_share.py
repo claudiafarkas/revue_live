@@ -80,9 +80,11 @@ def build_shared_overview(report_json: dict[str, Any] | None) -> dict[str, Any]:
     summary = _as_dict(payload.get("summary"))
     recommendations = _sanitize_recommendations(_as_list(payload.get("recommendations")))
 
-    return {
+    sanitized = {
         "summary": summary,
         "highlights": highlights,
         "narrative": narrative,
         "recommendations": recommendations,
     }
+    # Never expose cached premium sections on public share links.
+    return sanitized

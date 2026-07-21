@@ -14,9 +14,18 @@ import { useRevue } from '../context/RevueContext';
 import { useAdminReportTierPreview } from '../hooks/useAdminReportTierPreview';
 import type { PaidReportTier } from '../types/credits';
 import type { ReportAccessResponse, ReportShareResponse, ReportTabId, ReportUpgradeResponse } from '../types/report';
+import type { PremiumSections, PremiumSectionsGenerateResponse } from '../types/premiumSections';
 import { setAdminReportActualTier } from '../utils/adminReportPreview';
 import { applyReportTierPreview } from '../utils/reportAccess';
 import { buildExpandedInterviewPrep } from '../utils/interviewPrep';
+import {
+  buildInterviewPrepFromPremium,
+  buildPremiumTargetRoleView,
+  buildRewriteEntriesFromPremium,
+  getPremiumSections,
+  isPremiumSectionLoading,
+  premiumSectionsNeededForAccess,
+} from '../utils/premiumSections';
 import { authenticatedApiFetch, readJsonResponse } from '../utils/api';
 import { getUpgradePaths, nextTierForFeature, upgradeCreditDelta } from '../utils/reportUpgrade';
 import { formatPipelineStatus } from '../utils/status';
@@ -433,10 +442,12 @@ export type ReportContent = {
       missing_keywords?: string[];
       posting_keywords?: string[];
       resume_keywords?: string[];
+      posting_similarities?: number[];
       domain_matches?: DomainMatch[];
     };
     recommendations?: string[];
     narrative?: Narrative;
+    premium_sections?: PremiumSections;
   };
 };
 
@@ -1224,6 +1235,7 @@ export function ReportPage() {
   const [isSharing, setIsSharing] = useState(false);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [isUpgrading, setIsUpgrading] = useState(false);
+  const [isGeneratingPremium, setIsGeneratingPremium] = useState(false);
   const [showFitLegend, setShowFitLegend] = useState(false);
 
   const activeJobId = useMemo(() => {
@@ -1246,16 +1258,21 @@ export function ReportPage() {
       window.setTimeout(resolve, ms);
     });
 
+    async function fetchReportSnapshot() {
+      const [contentResponse, accessResponse] = await Promise.all([
+        authenticatedApiFetch(`/report/${encodeURIComponent(activeJobId)}/content`),
+        authenticatedApiFetch(`/report/${encodeURIComponent(activeJobId)}/access`),
+      ]);
+      const body = (await readJsonResponse(contentResponse)) as ReportContent | { detail?: string } | null;
+      const accessBody = (await readJsonResponse(accessResponse)) as ReportAccessResponse | { detail?: string } | null;
+      return { contentResponse, accessResponse, body, accessBody };
+    }
+
     async function loadReport(attempt = 1) {
       setIsLoading(true);
       workflowLog.info('report', 'Loading report content', { jobId: activeJobId, attempt });
       try {
-        const [contentResponse, accessResponse] = await Promise.all([
-          authenticatedApiFetch(`/report/${encodeURIComponent(activeJobId)}/content`),
-          authenticatedApiFetch(`/report/${encodeURIComponent(activeJobId)}/access`),
-        ]);
-        const body = (await readJsonResponse(contentResponse)) as ReportContent | { detail?: string } | null;
-        const accessBody = (await readJsonResponse(accessResponse)) as ReportAccessResponse | { detail?: string } | null;
+        const { contentResponse, accessResponse, body, accessBody } = await fetchReportSnapshot();
 
         if (contentResponse.status === 409) {
           const maxAttempts = 12;
@@ -1299,6 +1316,36 @@ export function ReportPage() {
         }
         setError('');
         workflowLog.reportDiagnostics(activeJobId, content.report_json as Record<string, unknown> | undefined);
+
+        if (!cancelled && accessResponse.ok && accessBody && 'report_tier' in accessBody) {
+          const loadedSections = getPremiumSections(content.report_json);
+          const needed = premiumSectionsNeededForAccess(accessBody.report_tier, accessBody);
+          const missing = needed.filter((key) => loadedSections[key]?.status !== 'ready');
+          if (missing.length) {
+            setIsGeneratingPremium(true);
+            try {
+              const generateResponse = await authenticatedApiFetch(
+                `/report/${encodeURIComponent(activeJobId)}/generate`,
+                { method: 'POST' },
+              );
+              if (generateResponse.ok) {
+                const refreshed = await fetchReportSnapshot();
+                if (!cancelled && refreshed.contentResponse.ok && refreshed.body && 'report_json' in refreshed.body) {
+                  setReportContent(refreshed.body);
+                }
+              }
+            } catch (generationError) {
+              workflowLog.warn('report', 'Initial premium generation failed', {
+                jobId: activeJobId,
+                error: generationError instanceof Error ? generationError.message : 'unknown',
+              });
+            } finally {
+              if (!cancelled) {
+                setIsGeneratingPremium(false);
+              }
+            }
+          }
+        }
       } catch (loadError) {
         if (cancelled) {
           return;
@@ -1331,7 +1378,6 @@ export function ReportPage() {
   const legendGuidance = buildLegendGuidance(activeFitBand, nextFitBand, fitScores);
   const recommendationSection = reportSections.find((section) => section.title === 'Recommended Next Steps');
   const coreSections = reportSections.filter((section) => section.title !== 'Recommended Next Steps');
-  const roleGuidance = inferRoleGuidance(reportContent);
   const groupedRecommendations = splitRecommendations(recommendationSection?.items || [], reportContent?.source_documents?.resume_text || '');
   const effectiveReportAccess = useMemo(() => {
     if (!reportAccess) {
@@ -1347,10 +1393,23 @@ export function ReportPage() {
 
   const matchedKeywords = filterReportKeywords(reportContent?.report_json.highlights?.matched_keywords || []);
   const missingKeywords = filterReportKeywords(reportContent?.report_json.highlights?.missing_keywords || []);
-  const rewriteRecommendations = groupedRecommendations.rewrites.length
+  const fallbackRoleGuidance = inferRoleGuidance(reportContent);
+  const premiumSections = getPremiumSections(reportContent?.report_json);
+  const premiumTargetRoleView = buildPremiumTargetRoleView({
+    sections: premiumSections,
+    fallbackGuidance: fallbackRoleGuidance,
+    accessLevel: effectiveReportAccess?.target_role_tab || 'teaser',
+  });
+  const roleGuidance = premiumTargetRoleView.roleGuidance;
+  const fallbackRewriteRecommendations = groupedRecommendations.rewrites.length
     ? groupedRecommendations.rewrites
     : buildFallbackRewrites(reportContent?.source_documents?.resume_text || '', missingKeywords);
-  const interviewPrep = buildExpandedInterviewPrep({
+  const rewriteRecommendations = buildRewriteEntriesFromPremium({
+    sections: premiumSections,
+    accessLevel: effectiveReportAccess?.rewrite_tab || 'teaser',
+    fallbackRewrites: fallbackRewriteRecommendations,
+  });
+  const fallbackInterviewPrep = buildExpandedInterviewPrep({
     strengths: reportContent?.report_json.highlights?.section_three_strengths || [],
     missingKeywords,
     matchedKeywords,
@@ -1360,6 +1419,16 @@ export function ReportPage() {
     postings: reportContent?.source_documents?.postings || [],
     targetPostingIndex: reportContent?.source_documents?.target_posting_index,
   });
+  const interviewPrep = buildInterviewPrepFromPremium(
+    premiumSections.interview_prep?.content || null,
+    fallbackInterviewPrep,
+  );
+  const premiumSectionsLoading = effectiveReportAccess
+    ? isPremiumSectionLoading(
+        premiumSections,
+        premiumSectionsNeededForAccess(effectiveReportAccess.report_tier, effectiveReportAccess),
+      )
+    : false;
   const upgradePaths = getUpgradePaths(effectiveReportAccess?.report_tier || 'trial');
   const pdfUnlockTier = nextTierForFeature(effectiveReportAccess?.report_tier || 'trial', 'pdf');
   const canDownloadPdf = Boolean(effectiveReportAccess?.pdf_download);
@@ -1472,6 +1541,65 @@ export function ReportPage() {
     }
   }
 
+  async function refreshReportContent() {
+    if (!activeJobId) {
+      return null;
+    }
+
+    const [contentResponse, accessResponse] = await Promise.all([
+      authenticatedApiFetch(`/report/${encodeURIComponent(activeJobId)}/content`),
+      authenticatedApiFetch(`/report/${encodeURIComponent(activeJobId)}/access`),
+    ]);
+    const body = (await readJsonResponse(contentResponse)) as ReportContent | { detail?: string } | null;
+    const accessBody = (await readJsonResponse(accessResponse)) as ReportAccessResponse | { detail?: string } | null;
+
+    if (contentResponse.ok && body && 'report_json' in body) {
+      setReportContent(body);
+    }
+    if (accessResponse.ok && accessBody && 'report_tier' in accessBody) {
+      setReportAccess(accessBody);
+      setAdminReportActualTier(accessBody.report_tier);
+    }
+    return { body, accessBody, contentResponse, accessResponse };
+  }
+
+  async function generatePremiumSectionsForAccess(access: ReportAccessResponse) {
+    if (!activeJobId) {
+      return;
+    }
+
+    const needed = premiumSectionsNeededForAccess(access.report_tier, access);
+    const currentSections = getPremiumSections(reportContent?.report_json);
+    const missing = needed.filter((key) => currentSections[key]?.status !== 'ready');
+    if (!missing.length) {
+      return;
+    }
+
+    setIsGeneratingPremium(true);
+    try {
+      const response = await authenticatedApiFetch(`/report/${encodeURIComponent(activeJobId)}/generate`, {
+        method: 'POST',
+      });
+      const payload = (await readJsonResponse(response)) as PremiumSectionsGenerateResponse | { detail?: string } | null;
+      if (!response.ok) {
+        const detail =
+          payload && 'detail' in payload && typeof payload.detail === 'string'
+            ? payload.detail
+            : 'Unable to generate premium sections.';
+        workflowLog.warn('report', 'Premium generation failed', { jobId: activeJobId, detail });
+        return;
+      }
+      await refreshReportContent();
+    } catch (generationError) {
+      workflowLog.warn('report', 'Premium generation error', {
+        jobId: activeJobId,
+        error: generationError instanceof Error ? generationError.message : 'unknown',
+      });
+    } finally {
+      setIsGeneratingPremium(false);
+    }
+  }
+
   async function handleUpgradeReport(targetTier: PaidReportTier) {
     if (!activeJobId) {
       return;
@@ -1498,6 +1626,7 @@ export function ReportPage() {
 
       setReportAccess(body.access);
       await refreshCredits();
+      await generatePremiumSectionsForAccess(body.access);
       workflowLog.info('report', 'Report upgraded', {
         jobId: activeJobId,
         previousTier: body.previous_tier,
@@ -1783,9 +1912,12 @@ export function ReportPage() {
           <TargetRoleTab
             accessLevel={effectiveReportAccess?.target_role_tab || 'teaser'}
             roleGuidance={roleGuidance}
+            snapshotContent={premiumTargetRoleView.snapshot}
+            deepDiveContent={premiumTargetRoleView.deepDive}
             currentTier={effectiveReportAccess?.report_tier || 'trial'}
             missingKeywords={missingKeywords}
             fitLabel={reportSummary.fitLabel}
+            isGenerating={isGeneratingPremium || premiumSectionsLoading}
             onUpgrade={(tier) => void handleUpgradeReport(tier)}
             upgrading={isUpgrading}
           />
@@ -1795,12 +1927,14 @@ export function ReportPage() {
           <RewriteTab
             accessLevel={effectiveReportAccess?.rewrite_tab || 'teaser'}
             rewrites={rewriteRecommendations}
+            workspaceContent={premiumSections.rewrite_workspace?.content || null}
             currentTier={effectiveReportAccess?.report_tier || 'trial'}
             resumeText={reportContent?.source_documents?.resume_text || ''}
             matchedKeywords={matchedKeywords}
             missingKeywords={missingKeywords}
             primaryRole={roleGuidance?.primaryRole || null}
             fitLabel={reportSummary.fitLabel}
+            isGenerating={isGeneratingPremium || premiumSectionsLoading}
             onUpgrade={(tier) => void handleUpgradeReport(tier)}
             upgrading={isUpgrading}
           />
@@ -1811,6 +1945,7 @@ export function ReportPage() {
             accessLevel={effectiveReportAccess?.interview_tab || 'teaser'}
             interviewPrep={interviewPrep}
             currentTier={effectiveReportAccess?.report_tier || 'trial'}
+            isGenerating={isGeneratingPremium || premiumSectionsLoading}
             onUpgrade={(tier) => void handleUpgradeReport(tier)}
             upgrading={isUpgrading}
           />
