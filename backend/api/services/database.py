@@ -358,6 +358,53 @@ def save_resume(
     return True
 
 
+def get_workflow_pipeline_state(job_id: str, user_uid: str) -> dict[str, Any] | None:
+    """Return credit and report status used to decide whether to queue processing."""
+    with psycopg.connect(connection_string()) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT jb.credits_consumed, r.status, (r.report_json IS NOT NULL)
+                FROM job_batches jb
+                LEFT JOIN reports r
+                    ON r.job_id = jb.job_id
+                   AND r.user_uid = jb.user_uid
+                WHERE jb.job_id = %s
+                  AND jb.user_uid = %s;
+                """,
+                (job_id, user_uid),
+            )
+            row = cur.fetchone()
+
+    if row is None:
+        return None
+
+    return {
+        "credits_consumed": bool(row[0]),
+        "report_status": row[1] if isinstance(row[1], str) else None,
+        "report_available": bool(row[2]),
+    }
+
+
+def should_queue_pipeline_after_resume(
+    pipeline_state: dict[str, Any] | None,
+    *,
+    credits_already_consumed: bool,
+) -> bool:
+    """Return True when a resume upload should trigger (or re-trigger) the pipeline."""
+    if not credits_already_consumed:
+        return True
+
+    if pipeline_state is None:
+        return False
+
+    report_status = pipeline_state.get("report_status")
+    if report_status == "failed":
+        return True
+
+    return False
+
+
 def get_job_snapshot(job_id: str) -> dict[str, Any] | None:
     """Return a lightweight persistence snapshot for report status."""
     with psycopg.connect(connection_string()) as conn:

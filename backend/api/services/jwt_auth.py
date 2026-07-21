@@ -78,6 +78,27 @@ def _lookup_supabase_user(token: str) -> dict[str, Any]:
     return payload
 
 
+def supabase_user_email_verified(user: dict[str, Any]) -> bool:
+    """Return True when Supabase marks the user's email as confirmed."""
+    for key in ("email_confirmed_at", "confirmed_at"):
+        value = user.get(key)
+        if value:
+            return True
+    return False
+
+
+def assert_supabase_email_verified(token: str) -> None:
+    """Raise when a Supabase user has not confirmed their email address."""
+    user = _lookup_supabase_user(token)
+    if supabase_user_email_verified(user):
+        return
+
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Please confirm your email before starting or upgrading a report workflow.",
+    )
+
+
 def _normalize_user_claims(payload: dict[str, Any]) -> dict[str, Any]:
     """Return claims with a stable user identifier under the sub claim."""
     if not isinstance(payload, dict):

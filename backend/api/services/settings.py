@@ -24,6 +24,21 @@ class AppSettings:
     def is_production(self) -> bool:
         return self.app_env == "production"
 
+    @property
+    def expose_openapi_docs(self) -> bool:
+        """Expose Swagger/ReDoc only during local development."""
+        return self.app_env == "local"
+
+    @property
+    def require_email_verification(self) -> bool:
+        """Require Supabase email confirmation before credit-consuming workflows."""
+        override = os.getenv("REQUIRE_EMAIL_VERIFICATION", "").strip().lower()
+        if override in {"0", "false", "no"}:
+            return False
+        if override in {"1", "true", "yes"}:
+            return True
+        return self.app_env != "local"
+
 
 def get_settings() -> AppSettings:
     """Load and validate settings from environment variables."""

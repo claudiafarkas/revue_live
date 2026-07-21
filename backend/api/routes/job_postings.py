@@ -5,7 +5,7 @@ from uuid import uuid4
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException, status
 from api.schemas.job_postings import JobPostingsSubmissionRequest, JobPostingsSubmissionResponse
-from api.services.auth import AuthenticatedUser, get_current_user
+from api.services.auth import AuthenticatedUser, require_verified_user
 from api.services.credits import WorkflowEligibilityError, check_workflow_eligibility
 from api.services.database import save_job_postings
 from api.services.tiers import normalize_report_tier
@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 @router.post("", response_model=JobPostingsSubmissionResponse, status_code=status.HTTP_202_ACCEPTED)
 def create_job_postings(
 	payload: JobPostingsSubmissionRequest,
-	current_user: AuthenticatedUser = Depends(get_current_user),
+	current_user: AuthenticatedUser = Depends(require_verified_user),
 ) -> JobPostingsSubmissionResponse:
 	"""Accept job postings and persist them with a tracking identifier."""
 	try:

@@ -13,7 +13,7 @@ from api.schemas.credits import (
     WorkflowStartResponse,
 )
 from api.services.database import list_credit_transactions
-from api.services.auth import AuthenticatedUser, get_current_user
+from api.services.auth import AuthenticatedUser, get_current_user, require_verified_user
 from api.services.admin import is_admin_user
 from api.services.credits import (
     WorkflowEligibilityError,
@@ -82,7 +82,7 @@ def list_credit_transactions_route(
 @router.post("/workflow/start", response_model=WorkflowStartResponse)
 def start_workflow_route(
     payload: WorkflowStartRequest,
-    current_user: AuthenticatedUser = Depends(get_current_user),
+    current_user: AuthenticatedUser = Depends(require_verified_user),
 ) -> WorkflowStartResponse:
     """Validate tier eligibility and return posting limits before job postings."""
     try:

@@ -44,6 +44,9 @@ def create_app() -> FastAPI:
         description=(
             "Production API for Revue.ai resume analysis workflows."
         ),
+        docs_url="/docs" if settings.expose_openapi_docs else None,
+        redoc_url="/redoc" if settings.expose_openapi_docs else None,
+        openapi_url="/openapi.json" if settings.expose_openapi_docs else None,
     )
 
     setup_sentry(settings.app_env)
@@ -98,10 +101,12 @@ def create_app() -> FastAPI:
 
     @app.get("/", tags=["system"])
     def root() -> dict[str, str]:
-        return {
+        payload = {
             "name": "Revue.ai API",
-            "docs": "/docs",
         }
+        if settings.expose_openapi_docs:
+            payload["docs"] = "/docs"
+        return payload
 
     app.include_router(user_router, prefix="/api")
     app.include_router(job_postings_router, prefix="/api")

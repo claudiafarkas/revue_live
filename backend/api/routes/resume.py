@@ -4,9 +4,13 @@ import logging
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile, status
 from api.schemas.resume import ResumeUploadResponse
-from api.services.auth import AuthenticatedUser, get_current_user
+from api.services.auth import AuthenticatedUser, require_verified_user
 from api.services.credits import CreditConsumptionError, consume_workflow_credits
-from api.services.database import save_resume
+from api.services.database import (
+    get_workflow_pipeline_state,
+    save_resume,
+    should_queue_pipeline_after_resume,
+)
 from api.services.local_pipeline import run_local_pipeline
 from api.services.settings import get_settings
 
@@ -21,7 +25,7 @@ async def upload_resume(
     filename: str = Form(...),
     content_type: str | None = Form(None),
     file: UploadFile = File(...),
-    current_user: AuthenticatedUser = Depends(get_current_user),
+    current_user: AuthenticatedUser = Depends(require_verified_user),
 ) -> ResumeUploadResponse:
     """Accept resume file and persist to PostgreSQL for the provided job id."""
     settings = get_settings()
@@ -42,6 +46,9 @@ async def upload_resume(
     normalized_content_type = (content_type or file.content_type or "").strip().lower()
     if normalized_content_type not in {"application/pdf", "application/x-pdf"}:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Resume content type must be application/pdf.")
+
+    pipeline_state = get_workflow_pipeline_state(job_id, current_user.uid)
+    credits_already_consumed = bool(pipeline_state and pipeline_state.get("credits_consumed"))
 
     try:
         file_data = await file.read()
@@ -88,12 +95,29 @@ async def upload_resume(
         logger.warning("Credit consumption failed: job_id=%s uid=%s reason=%s", job_id, current_user.uid, exc)
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 
-    background_tasks.add_task(run_local_pipeline, job_id)
-    logger.info("Queued local background pipeline run: job_id=%s", job_id)
+    queue_pipeline = should_queue_pipeline_after_resume(
+        pipeline_state,
+        credits_already_consumed=credits_already_consumed,
+    )
+    if queue_pipeline:
+        background_tasks.add_task(run_local_pipeline, job_id)
+        logger.info("Queued local background pipeline run: job_id=%s", job_id)
+        return ResumeUploadResponse(
+            job_id=job_id,
+            filename=filename,
+            status="queued_for_processing",
+            detail="Resume accepted and stored.",
+        )
 
+    logger.info(
+        "Skipped pipeline re-queue after resume re-upload: job_id=%s uid=%s report_status=%s",
+        job_id,
+        current_user.uid,
+        pipeline_state.get("report_status") if pipeline_state else None,
+    )
     return ResumeUploadResponse(
         job_id=job_id,
         filename=filename,
-        status="queued_for_processing",
-        detail="Resume accepted and stored.",
+        status="resume_updated",
+        detail="Resume updated. Existing report processing was not restarted.",
     )

@@ -1,0 +1,98 @@
+"""Security-focused route and workflow guard tests."""
+
+from __future__ import annotations
+
+import pytest
+from fastapi.testclient import TestClient
+
+from api.main import create_app
+from api.services.database import should_queue_pipeline_after_resume
+from api.services.jwt_auth import supabase_user_email_verified
+
+
+@pytest.fixture
+def production_client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("CORS_ALLOW_ORIGINS", "https://app.example.com")
+    monkeypatch.setenv("JWT_SECRET", "production-test-secret-with-enough-length")
+    return TestClient(create_app())
+
+
+def test_legacy_auth_routes_removed(production_client: TestClient) -> None:
+    paths = {getattr(route, "path", "") for route in production_client.app.routes}
+
+    assert "/api/auth/signup" not in paths
+    assert "/api/auth/login" not in paths
+    assert production_client.get("/api/auth/signup").status_code == 404
+    assert production_client.get("/api/auth/login").status_code == 404
+
+
+def test_openapi_docs_disabled_in_production(production_client: TestClient) -> None:
+    assert production_client.app.openapi_url is None
+    assert production_client.get("/docs").status_code == 404
+    assert production_client.get("/redoc").status_code == 404
+    assert production_client.get("/openapi.json").status_code == 404
+
+    root = production_client.get("/")
+    assert root.status_code == 200
+    assert "docs" not in root.json()
+
+
+def test_openapi_docs_enabled_in_local(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("APP_ENV", "local")
+    client = TestClient(create_app())
+
+    assert client.app.openapi_url == "/openapi.json"
+    assert client.get("/docs").status_code == 200
+
+
+def test_should_queue_pipeline_after_resume_matrix() -> None:
+    assert should_queue_pipeline_after_resume(None, credits_already_consumed=False) is True
+
+    completed_state = {"credits_consumed": True, "report_status": "completed", "report_available": True}
+    assert should_queue_pipeline_after_resume(completed_state, credits_already_consumed=True) is False
+
+    processing_state = {"credits_consumed": True, "report_status": "processing", "report_available": False}
+    assert should_queue_pipeline_after_resume(processing_state, credits_already_consumed=True) is False
+
+    failed_state = {"credits_consumed": True, "report_status": "failed", "report_available": False}
+    assert should_queue_pipeline_after_resume(failed_state, credits_already_consumed=True) is True
+
+
+def test_supabase_user_email_verified_requires_confirmation_timestamp() -> None:
+    assert supabase_user_email_verified({"email_confirmed_at": "2026-01-01T00:00:00Z"}) is True
+    assert supabase_user_email_verified({"confirmed_at": "2026-01-01T00:00:00Z"}) is True
+    assert supabase_user_email_verified({"email": "user@example.com"}) is False
+
+
+def test_workflow_start_requires_verified_email_in_production(
+    production_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from api.services.auth import AuthenticatedUser, get_current_user
+
+    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "service-role-key")
+
+    production_client.app.dependency_overrides[get_current_user] = lambda: AuthenticatedUser(
+        uid="user-1",
+        email="user@example.com",
+    )
+
+    def _reject_unverified(_token: str) -> None:
+        from fastapi import HTTPException, status
+
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Please confirm your email before starting or upgrading a report workflow.",
+        )
+
+    monkeypatch.setattr("api.services.auth.assert_supabase_email_verified", _reject_unverified)
+
+    response = production_client.post(
+        "/api/user/workflow/start",
+        json={"workflow_tier": "trial"},
+        headers={"Authorization": "Bearer test-token"},
+    )
+    assert response.status_code == 403
+    assert "confirm your email" in response.json()["detail"].lower()
