@@ -6,10 +6,13 @@ from fastapi import APIRouter, Depends, HTTPException, status
 
 from api.schemas.credits import (
     CreditBundleResponse,
+    CreditTransactionResponse,
+    CreditTransactionsResponse,
     UserCreditsResponse,
     WorkflowStartRequest,
     WorkflowStartResponse,
 )
+from api.services.database import list_credit_transactions
 from api.services.auth import AuthenticatedUser, get_current_user
 from api.services.admin import is_admin_user
 from api.services.credits import (
@@ -55,6 +58,25 @@ def list_credit_bundles_route() -> list[CreditBundleResponse]:
         )
         for bundle in CREDIT_BUNDLES
     ]
+
+
+@router.get("/transactions", response_model=CreditTransactionsResponse)
+def list_credit_transactions_route(
+    current_user: AuthenticatedUser = Depends(get_current_user),
+) -> CreditTransactionsResponse:
+    """Return credit ledger rows for the authenticated user's account page."""
+    try:
+        items = list_credit_transactions(current_user.uid)
+    except Exception:
+        logger.exception("Failed to load credit transactions: uid=%s", current_user.uid)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to read credit transactions from PostgreSQL.",
+        ) from None
+
+    return CreditTransactionsResponse(
+        items=[CreditTransactionResponse(**item) for item in items],
+    )
 
 
 @router.post("/workflow/start", response_model=WorkflowStartResponse)

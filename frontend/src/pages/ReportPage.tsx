@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import { CompareSimilarBanner } from '../components/CompareSimilarBanner';
 import { ReportTabBar } from '../components/ReportTabBar';
 import { ReportUpgradeButton } from '../components/ReportUpgradeButton';
 import { ReportUpsellCards } from '../components/ReportUpsellCards';
@@ -1237,6 +1238,7 @@ export function ReportPage() {
   const [isUpgrading, setIsUpgrading] = useState(false);
   const [isGeneratingPremium, setIsGeneratingPremium] = useState(false);
   const [showFitLegend, setShowFitLegend] = useState(false);
+  const [similarPriorReport, setSimilarPriorReport] = useState<{ jobId: string; label: string } | null>(null);
 
   const activeJobId = useMemo(() => {
     if (typeof router.query.job_id === 'string' && router.query.job_id) {
@@ -1367,6 +1369,72 @@ export function ReportPage() {
       cancelled = true;
     };
   }, [activeJobId]);
+
+  useEffect(() => {
+    if (!activeJobId || !reportContent) {
+      setSimilarPriorReport(null);
+      return;
+    }
+
+    let cancelled = false;
+
+    async function loadSimilarPriorReport() {
+      try {
+        const response = await authenticatedApiFetch('/report/history');
+        const body = (await readJsonResponse(response)) as {
+          items?: Array<{
+            job_id: string;
+            job_family_name: string | null;
+            resume_name: string | null;
+          }>;
+        } | null;
+
+        if (!response.ok || !body?.items || cancelled) {
+          return;
+        }
+
+        const currentItem = body.items.find((item) => item.job_id === activeJobId);
+        if (!currentItem) {
+          if (!cancelled) {
+            setSimilarPriorReport(null);
+          }
+          return;
+        }
+
+        const prior = body.items.find((item) => {
+          if (item.job_id === activeJobId) {
+            return false;
+          }
+          if (currentItem.job_family_name && item.job_family_name === currentItem.job_family_name) {
+            return true;
+          }
+          if (currentItem.resume_name && item.resume_name === currentItem.resume_name) {
+            return true;
+          }
+          return false;
+        });
+
+        if (prior && !cancelled) {
+          setSimilarPriorReport({
+            jobId: prior.job_id,
+            label: prior.job_family_name || prior.resume_name || 'a similar role',
+          });
+        } else if (!cancelled) {
+          setSimilarPriorReport(null);
+        }
+      } catch {
+        if (!cancelled) {
+          setSimilarPriorReport(null);
+        }
+      }
+    }
+
+    void loadSimilarPriorReport();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeJobId, reportContent]);
 
   const reportSections = buildSections(reportContent);
   const fitScores = getFitScores(reportContent);
@@ -1736,6 +1804,14 @@ export function ReportPage() {
               />
             ))}
           </div>
+        ) : null}
+
+        {similarPriorReport ? (
+          <CompareSimilarBanner
+            currentJobId={activeJobId}
+            priorJobId={similarPriorReport.jobId}
+            priorLabel={similarPriorReport.label}
+          />
         ) : null}
 
         <ReportTabBar activeTab={activeTab} onTabChange={setActiveTab} />

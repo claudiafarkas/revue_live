@@ -27,6 +27,24 @@ class CreditBundleResponse(BaseModel):
     description: str
 
 
+class CreditTransactionResponse(BaseModel):
+    """One ledger row for account transaction history."""
+
+    id: int
+    amount: int
+    transaction_type: str
+    bundle_id: str | None = None
+    report_job_id: str | None = None
+    description: str | None = None
+    created_at: str
+
+
+class CreditTransactionsResponse(BaseModel):
+    """Paginated-style list of credit transactions for the account page."""
+
+    items: list[CreditTransactionResponse]
+
+
 class WorkflowStartRequest(BaseModel):
     """Choose a report tier before entering the postings workflow."""
 

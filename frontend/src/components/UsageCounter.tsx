@@ -47,7 +47,7 @@ export function UsageCounter({
         </Link>
       ) : null}
       {showUpgradeLink && !onTrial && credits.credit_balance === 0 ? (
-        <Link href="/account?tab=plans" className="usage-counter__upgrade">
+        <Link href="/account?tab=plans&buy=1" className="usage-counter__upgrade">
           Buy credits
         </Link>
       ) : null}

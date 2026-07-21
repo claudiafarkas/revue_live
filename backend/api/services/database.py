@@ -630,6 +630,48 @@ def list_workflow_history(user_uid: str, *, limit: int = 50) -> list[dict[str, A
     return history_items
 
 
+def list_credit_transactions(user_uid: str, *, limit: int = 50) -> list[dict[str, Any]]:
+    """Return credit ledger rows for a user, newest first."""
+    logger.info("Loading credit transactions: user_uid=%s limit=%d", user_uid, limit)
+    with psycopg.connect(connection_string()) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT
+                    id,
+                    amount,
+                    transaction_type,
+                    bundle_id,
+                    report_job_id,
+                    description,
+                    created_at
+                FROM credit_transactions
+                WHERE user_uid = %s
+                ORDER BY created_at DESC
+                LIMIT %s;
+                """,
+                (user_uid, limit),
+            )
+            rows = cur.fetchall()
+
+    items: list[dict[str, Any]] = []
+    for row in rows:
+        items.append(
+            {
+                "id": int(row[0]),
+                "amount": int(row[1]),
+                "transaction_type": row[2] if isinstance(row[2], str) else "unknown",
+                "bundle_id": row[3] if isinstance(row[3], str) else None,
+                "report_job_id": row[4] if isinstance(row[4], str) else None,
+                "description": row[5] if isinstance(row[5], str) else None,
+                "created_at": row[6].isoformat() if row[6] else "",
+            }
+        )
+
+    logger.info("Loaded credit transactions: user_uid=%s count=%d", user_uid, len(items))
+    return items
+
+
 def get_shared_report_by_token(share_token: str) -> dict[str, Any] | None:
     """Return report metadata and content for a public share token."""
     logger.info("Loading shared report by token")

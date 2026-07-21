@@ -1,12 +1,17 @@
+import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { buildPreviewHtml, type ReportContent } from './ReportPage';
 import { AdminTierSwitcher } from '../components/AdminTierSwitcher';
+import { BuyCreditsModal } from '../components/BuyCreditsModal';
+import { CreditBreakdown } from '../components/CreditBreakdown';
 import { PricingPlansPanel } from '../components/PricingPlansPanel';
 import { StepShell } from '../components/StepShell';
 import { UsageCounter } from '../components/UsageCounter';
 import { useAuth } from '../context/AuthContext';
 import { useCredits } from '../context/CreditsContext';
+import type { ReportTier } from '../types/credits';
+import { formatAverageFitScore } from '../utils/fitMetrics';
 import { authenticatedApiFetch, readJsonResponse } from '../utils/api';
 
 type HistoryItem = {
@@ -14,6 +19,8 @@ type HistoryItem = {
   workflow_date: string | null;
   resume_name: string | null;
   job_family_name: string | null;
+  report_tier: ReportTier;
+  expires_at: string | null;
   fit_overview: {
     match_score: number | null;
     fit_level: string | null;
@@ -27,12 +34,15 @@ type HistoryItem = {
   };
 };
 
-function toPercent(value: number | null | undefined): string {
-  if (typeof value !== 'number' || Number.isNaN(value)) {
-    return 'n/a';
-  }
-  return `${Math.round(value * 100)}%`;
-}
+type CreditTransaction = {
+  id: number;
+  amount: number;
+  transaction_type: string;
+  bundle_id: string | null;
+  report_job_id: string | null;
+  description: string | null;
+  created_at: string;
+};
 
 function formatDate(value: string | null | undefined): string {
   if (!value) {
@@ -71,23 +81,99 @@ function formatPlanStatus(credits: {
   return `${balance} credit${balance === 1 ? '' : 's'} available`;
 }
 
+function formatTierLabel(tier: ReportTier): string {
+  if (tier === 'trial') {
+    return 'Trial';
+  }
+  return tier.charAt(0).toUpperCase() + tier.slice(1);
+}
+
+function formatCombinedFitScore(item: HistoryItem): string {
+  const match = item.fit_overview.match_score;
+  const alignment = item.fit_overview.alignment_similarity;
+  if (typeof match === 'number' && typeof alignment === 'number') {
+    return formatAverageFitScore(match, alignment);
+  }
+  return 'n/a';
+}
+
+function formatExpiryStatus(item: HistoryItem): string | null {
+  if (item.report_tier === 'premium') {
+    return null;
+  }
+  if (item.report_tier === 'trial') {
+    return 'Session only';
+  }
+  if (!item.expires_at) {
+    return null;
+  }
+
+  const expiresAt = new Date(item.expires_at);
+  if (Number.isNaN(expiresAt.getTime())) {
+    return null;
+  }
+
+  const now = Date.now();
+  const msRemaining = expiresAt.getTime() - now;
+  if (msRemaining <= 0) {
+    return 'Expired';
+  }
+
+  const daysRemaining = Math.ceil(msRemaining / (1000 * 60 * 60 * 24));
+  if (daysRemaining <= 7) {
+    return `Expires in ${daysRemaining} day${daysRemaining === 1 ? '' : 's'}`;
+  }
+
+  return `Expires ${formatDate(item.expires_at)}`;
+}
+
+function formatTransactionType(value: string): string {
+  return value.replace(/_/g, ' ');
+}
+
+function formatTransactionAmount(amount: number): string {
+  const prefix = amount > 0 ? '+' : '';
+  return `${prefix}${amount} credit${Math.abs(amount) === 1 ? '' : 's'}`;
+}
+
+function truncateJobId(jobId: string): string {
+  if (jobId.length <= 14) {
+    return jobId;
+  }
+  return `${jobId.slice(0, 8)}…${jobId.slice(-4)}`;
+}
+
 export function AccountPage() {
   const router = useRouter();
   const { user, loading } = useAuth();
   const { credits, loading: creditsLoading } = useCredits();
   const [activeTab, setActiveTab] = useState<'profile' | 'history' | 'plans'>('profile');
+  const [buyCreditsOpen, setBuyCreditsOpen] = useState(false);
 
   useEffect(() => {
     const tab = router.query.tab;
     if (tab === 'plans' || tab === 'history' || tab === 'profile') {
       setActiveTab(tab);
     }
-  }, [router.query.tab]);
+    if (router.query.buy === '1') {
+      setBuyCreditsOpen(true);
+    }
+  }, [router.query.tab, router.query.buy]);
+
   const [historyItems, setHistoryItems] = useState<HistoryItem[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState('');
+  const [transactions, setTransactions] = useState<CreditTransaction[]>([]);
+  const [transactionsLoading, setTransactionsLoading] = useState(false);
+  const [transactionsError, setTransactionsError] = useState('');
   const [previewLoadingJobId, setPreviewLoadingJobId] = useState<string | null>(null);
   const [previewError, setPreviewError] = useState('');
+  const [selectedCompareIds, setSelectedCompareIds] = useState<string[]>([]);
+
+  const hasPremiumReports = useMemo(
+    () => historyItems.some((item) => item.report_tier === 'premium'),
+    [historyItems],
+  );
 
   useEffect(() => {
     if (loading) {
@@ -141,6 +227,50 @@ export function AccountPage() {
       cancelled = true;
     };
   }, [user]);
+
+  useEffect(() => {
+    if (!user || activeTab !== 'plans') {
+      return;
+    }
+
+    let cancelled = false;
+
+    async function loadTransactions() {
+      setTransactionsLoading(true);
+      try {
+        const response = await authenticatedApiFetch('/user/transactions');
+        const body = (await readJsonResponse(response)) as { items?: CreditTransaction[]; detail?: string } | null;
+        if (!response.ok) {
+          const detail = body && typeof body.detail === 'string' ? body.detail : 'Unable to load transaction history.';
+          throw new Error(detail);
+        }
+
+        if (cancelled) {
+          return;
+        }
+
+        setTransactions(Array.isArray(body?.items) ? body.items : []);
+        setTransactionsError('');
+      } catch (transactionLoadError) {
+        if (cancelled) {
+          return;
+        }
+        const message =
+          transactionLoadError instanceof Error ? transactionLoadError.message : 'Unable to load transaction history.';
+        setTransactionsError(message);
+      } finally {
+        if (!cancelled) {
+          setTransactionsLoading(false);
+        }
+      }
+    }
+
+    loadTransactions();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user, activeTab]);
 
   if (loading || !user) {
     return (
@@ -206,6 +336,28 @@ export function AccountPage() {
     }
   }
 
+  function toggleCompareSelection(jobId: string) {
+    setSelectedCompareIds((current) => {
+      if (current.includes(jobId)) {
+        return current.filter((id) => id !== jobId);
+      }
+      if (current.length >= 2) {
+        return [current[1], jobId];
+      }
+      return [...current, jobId];
+    });
+  }
+
+  function handleCompareSelected() {
+    if (selectedCompareIds.length !== 2) {
+      return;
+    }
+    const [a, b] = selectedCompareIds;
+    void router.push(`/compare?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`);
+  }
+
+  const onTrial = credits?.is_admin || (credits?.free_reports_remaining ?? 0) > 0;
+
   return (
     <StepShell
       className="step-layout--account"
@@ -214,6 +366,8 @@ export function AccountPage() {
       title="Your account"
       description="Manage your profile details and review your past workflow reports."
     >
+      <BuyCreditsModal isOpen={buyCreditsOpen} credits={credits} onClose={() => setBuyCreditsOpen(false)} />
+
       <section className="account-main">
         <div className="account-tabbar" role="tablist" aria-label="Account sections">
           <button
@@ -247,6 +401,21 @@ export function AccountPage() {
 
         {activeTab === 'profile' ? (
           <section className="account-view" aria-label="Profile details">
+            <div className="account-credit-card">
+              <div>
+                <p className="eyebrow">Credits</p>
+                <p className="account-credit-card__balance">
+                  {onTrial && !credits?.is_admin
+                    ? `${credits?.free_reports_remaining ?? 0} free report${(credits?.free_reports_remaining ?? 0) === 1 ? '' : 's'} left`
+                    : `${credits?.credit_balance ?? 0} credit${(credits?.credit_balance ?? 0) === 1 ? '' : 's'} available`}
+                </p>
+                <CreditBreakdown variant="inline" className="account-credit-card__breakdown" />
+              </div>
+              <button type="button" className="button button--primary" onClick={() => setBuyCreditsOpen(true)}>
+                Buy credits
+              </button>
+            </div>
+
             <div className="account-kv">
               <span className="account-kv__label">Email</span>
               <p>{user.email || 'No email available'}</p>
@@ -276,7 +445,24 @@ export function AccountPage() {
           </section>
         ) : activeTab === 'history' ? (
           <section className="account-view account-history" aria-label="Workflow history">
-            <p className="account-history__intro">Use Preview in the Report Summary column to quickly inspect a stored workflow report.</p>
+            <p className="account-history__intro">
+              Review past reports, open a preview, or compare two Premium reports side by side.
+            </p>
+
+            {hasPremiumReports ? (
+              <div className="account-history__compare-bar">
+                <p>Select two Premium reports to compare score and keyword changes.</p>
+                <button
+                  type="button"
+                  className="button button--primary"
+                  disabled={selectedCompareIds.length !== 2}
+                  onClick={handleCompareSelected}
+                >
+                  Compare selected
+                </button>
+              </div>
+            ) : null}
+
             {historyError ? <p className="field-group__message field-group__message--error">{historyError}</p> : null}
             {previewError ? <p className="field-group__message field-group__message--error">{previewError}</p> : null}
             {historyLoading ? <p className="field-group__message">Loading workflow history...</p> : null}
@@ -289,40 +475,98 @@ export function AccountPage() {
                 <table className="account-history__table">
                   <thead>
                     <tr>
+                      {hasPremiumReports ? <th scope="col">Compare</th> : null}
                       <th scope="col">Date</th>
+                      <th scope="col">Report ID</th>
+                      <th scope="col">Tier</th>
                       <th scope="col">Resume</th>
                       <th scope="col">Job Family</th>
                       <th scope="col">Fit Overview</th>
-                      <th scope="col">Report Summary</th>
+                      <th scope="col">Storage</th>
+                      <th scope="col">Report</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {historyItems.map((item) => (
-                      <tr key={item.job_id}>
-                        <td>{formatDate(item.workflow_date)}</td>
-                        <td>{item.resume_name || 'n/a'}</td>
-                        <td>{item.job_family_name || 'n/a'}</td>
-                        <td>
-                          <div className="account-history__fit">
-                            <span>{toPercent(item.fit_overview.match_score)}</span>
-                            <span>{item.fit_overview.fit_level ? item.fit_overview.fit_level.toUpperCase() : 'N/A'}</span>
-                            <span>{toPercent(item.fit_overview.alignment_similarity)}</span>
-                          </div>
-                        </td>
-                        <td>
-                          <button
-                            type="button"
-                            className="button button--ghost account-history__preview"
-                            disabled={previewLoadingJobId === item.job_id}
-                            onClick={() => {
-                              void openWorkflowPreview(item.job_id);
-                            }}
-                          >
-                            {previewLoadingJobId === item.job_id ? 'Opening...' : 'Preview'}
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                    {historyItems.map((item) => {
+                      const expiryStatus = formatExpiryStatus(item);
+                      const isPremium = item.report_tier === 'premium';
+                      const compareEligible = hasPremiumReports && isPremium;
+
+                      return (
+                        <tr key={item.job_id}>
+                          {hasPremiumReports ? (
+                            <td>
+                              {compareEligible ? (
+                                <input
+                                  type="checkbox"
+                                  className="account-history__compare-check"
+                                  checked={selectedCompareIds.includes(item.job_id)}
+                                  aria-label={`Select ${item.job_id} for compare`}
+                                  onChange={() => toggleCompareSelection(item.job_id)}
+                                />
+                              ) : (
+                                <span className="account-history__compare-na" aria-hidden="true">
+                                  —
+                                </span>
+                              )}
+                            </td>
+                          ) : null}
+                          <td>{formatDate(item.workflow_date)}</td>
+                          <td>
+                            <code className="account-history__job-id" title={item.job_id}>
+                              {truncateJobId(item.job_id)}
+                            </code>
+                          </td>
+                          <td>
+                            <span className={`account-history__tier account-history__tier--${item.report_tier}`}>
+                              {formatTierLabel(item.report_tier)}
+                            </span>
+                          </td>
+                          <td>{item.resume_name || 'n/a'}</td>
+                          <td>{item.job_family_name || 'n/a'}</td>
+                          <td>
+                            <div className="account-history__fit">
+                              <strong className="account-history__fit-score">{formatCombinedFitScore(item)}</strong>
+                              <span className="account-history__fit-level">
+                                {item.fit_overview.fit_level ? item.fit_overview.fit_level.toUpperCase() : 'N/A'}
+                              </span>
+                            </div>
+                          </td>
+                          <td>
+                            {isPremium ? (
+                              <span className="account-history__badge account-history__badge--permanent">Permanent</span>
+                            ) : expiryStatus ? (
+                              <span
+                                className={`account-history__badge account-history__badge--expiry${
+                                  expiryStatus.startsWith('Expires in') ? ' account-history__badge--expiry-warning' : ''
+                                }${expiryStatus === 'Expired' ? ' account-history__badge--expired' : ''}`}
+                              >
+                                {expiryStatus}
+                              </span>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+                          <td>
+                            <div className="account-history__actions">
+                              <Link href={`/report?job_id=${encodeURIComponent(item.job_id)}`} className="button button--ghost account-history__open">
+                                Open
+                              </Link>
+                              <button
+                                type="button"
+                                className="button button--ghost account-history__preview"
+                                disabled={previewLoadingJobId === item.job_id}
+                                onClick={() => {
+                                  void openWorkflowPreview(item.job_id);
+                                }}
+                              >
+                                {previewLoadingJobId === item.job_id ? 'Opening...' : 'Preview'}
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -330,9 +574,22 @@ export function AccountPage() {
           </section>
         ) : (
           <section className="account-view account-plans" aria-label="Available plans">
-            <div className="account-plans__status">
-              <UsageCounter credits={credits} loading={creditsLoading} variant="inline" />
+            <div className="account-credit-card account-credit-card--plans">
+              <div>
+                <p className="eyebrow">Your balance</p>
+                <p className="account-credit-card__balance">
+                  {onTrial && !credits?.is_admin
+                    ? `${credits?.free_reports_remaining ?? 0} free report${(credits?.free_reports_remaining ?? 0) === 1 ? '' : 's'} left`
+                    : `${credits?.credit_balance ?? 0} credit${(credits?.credit_balance ?? 0) === 1 ? '' : 's'} available`}
+                </p>
+                <UsageCounter credits={credits} loading={creditsLoading} variant="inline" />
+              </div>
+              <button type="button" className="button button--primary" onClick={() => setBuyCreditsOpen(true)}>
+                Buy credits
+              </button>
             </div>
+
+            <CreditBreakdown variant="panel" />
 
             <div className="pricing-trial-banner account-plans__trial-banner" aria-label="Free trial status">
               <div>
@@ -354,7 +611,55 @@ export function AccountPage() {
               </div>
             </div>
 
-            <PricingPlansPanel showSectionIntro={false} />
+            <PricingPlansPanel showSectionIntro={false} onBuyCredits={() => setBuyCreditsOpen(true)} />
+
+            <div className="account-transactions" aria-label="Transaction history">
+              <div className="section-intro account-transactions__intro">
+                <p className="eyebrow">Transaction history</p>
+                <h2>Credit activity</h2>
+                <p className="lede lede--full-span">
+                  Purchases, spends, and upgrades recorded in your account ledger.
+                </p>
+              </div>
+
+              {transactionsError ? (
+                <p className="field-group__message field-group__message--error">{transactionsError}</p>
+              ) : null}
+              {transactionsLoading ? <p className="field-group__message">Loading transactions...</p> : null}
+              {!transactionsLoading && !transactions.length ? (
+                <p className="field-group__message">No credit transactions yet.</p>
+              ) : null}
+
+              {transactions.length ? (
+                <div className="account-transactions__table-wrap">
+                  <table className="account-transactions__table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Date</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">Amount</th>
+                        <th scope="col">Details</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {transactions.map((transaction) => (
+                        <tr key={transaction.id}>
+                          <td>{formatDate(transaction.created_at)}</td>
+                          <td>{formatTransactionType(transaction.transaction_type)}</td>
+                          <td>{formatTransactionAmount(transaction.amount)}</td>
+                          <td>
+                            {transaction.description ||
+                              transaction.report_job_id ||
+                              transaction.bundle_id ||
+                              '—'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : null}
+            </div>
           </section>
         )}
       </section>

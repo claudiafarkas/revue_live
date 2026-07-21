@@ -1,15 +1,18 @@
 import { creditBundles, pricingComparisonRows, pricingPlans, SEQUENTIAL_UPGRADE_NOTE } from '../data/pricing';
+import { CreditBreakdown } from './CreditBreakdown';
 
 type PricingPlansPanelProps = {
   showSectionIntro?: boolean;
   showBundles?: boolean;
   className?: string;
+  onBuyCredits?: () => void;
 };
 
 export function PricingPlansPanel({
   showSectionIntro = true,
   showBundles = true,
   className = '',
+  onBuyCredits,
 }: PricingPlansPanelProps) {
   return (
     <div className={className}>
@@ -18,6 +21,7 @@ export function PricingPlansPanel({
           <p className="eyebrow">Pricing</p>
           <h2>Pay only when you need it</h2>
           <p className="lede">No subscriptions. Buy credits, spend them when you are ready.</p>
+          <CreditBreakdown variant="panel" className="pricing-plans-panel__breakdown" />
         </div>
       ) : null}
 
@@ -38,6 +42,11 @@ export function PricingPlansPanel({
               ))}
             </ul>
             <p className="account-plan-card__note">{plan.note}</p>
+            {onBuyCredits ? (
+              <button type="button" className="button button--secondary account-plan-card__buy" onClick={onBuyCredits}>
+                Buy credits
+              </button>
+            ) : null}
           </article>
         ))}
       </div>
@@ -68,6 +77,11 @@ export function PricingPlansPanel({
                 <p className="bundle-card__credits">{bundle.credits}</p>
                 <p className="bundle-card__savings">{bundle.savings}</p>
                 <p className="account-plan-card__note">{bundle.description}</p>
+                {onBuyCredits ? (
+                  <button type="button" className="button button--secondary account-plan-card__buy" onClick={onBuyCredits}>
+                    Buy bundle
+                  </button>
+                ) : null}
               </article>
             ))}
           </div>

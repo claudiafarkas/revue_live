@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { useState } from 'react';
+import { CreditBreakdown } from './CreditBreakdown';
 import { TIER_PRICES } from '../data/pricing';
 import type { PaidReportTier, TierOption, UserCreditsResponse } from '../types/credits';
 import { PAID_TIER_OPTIONS } from '../types/credits';
@@ -124,12 +125,14 @@ export function TierPickerModal({
             <>
               {' '}
               ·{' '}
-              <Link href="/account?tab=plans" className="tier-picker-modal__buy-link">
+              <Link href="/account?tab=plans&buy=1" className="tier-picker-modal__buy-link">
                 Buy credits
               </Link>
             </>
           ) : null}
         </p>
+
+        <CreditBreakdown variant="inline" className="tier-picker-modal__breakdown" />
 
         <div className="tier-picker-modal__options">
           {PAID_TIER_OPTIONS.map((option) => {
@@ -149,7 +152,7 @@ export function TierPickerModal({
         {!hasAffordableTier ? (
           <p className="tier-picker-modal__notice">
             You need credits to continue.{' '}
-            <Link href="/account?tab=plans" className="tier-picker-modal__buy-link">
+            <Link href="/account?tab=plans&buy=1" className="tier-picker-modal__buy-link">
               Buy credits
             </Link>{' '}
             on your account page, then return here to pick a tier.
