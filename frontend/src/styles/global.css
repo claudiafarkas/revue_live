@@ -127,6 +127,11 @@ p {
   padding: 0 14px;
 }
 
+.topbar__button--admin {
+  border-color: rgba(125, 149, 135, 0.45);
+  color: #3f5d52;
+}
+
 .usage-counter {
   display: inline-flex;
   align-items: center;
@@ -1405,6 +1410,12 @@ main {
   margin: 0;
   font-size: 0.9rem;
   color: var(--muted);
+}
+
+.admin-tier-switcher__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 18px;
 }
 
 .admin-tier-switcher__link {

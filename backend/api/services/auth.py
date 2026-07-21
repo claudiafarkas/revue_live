@@ -52,7 +52,21 @@ def get_current_user(
             detail="Authentication token does not include a valid user id.",
         )
 
-    email = claims.get("email")
-    normalized_email = email if isinstance(email, str) else None
+    normalized_email = _extract_email_from_claims(claims)
     upsert_user_profile(uid, normalized_email)
     return AuthenticatedUser(uid=uid, email=normalized_email)
+
+
+def _extract_email_from_claims(claims: dict[str, object]) -> str | None:
+    """Return a normalized email from JWT or Supabase user lookup claims."""
+    email = claims.get("email")
+    if isinstance(email, str) and email.strip():
+        return email.strip().lower()
+
+    user_metadata = claims.get("user_metadata")
+    if isinstance(user_metadata, dict):
+        meta_email = user_metadata.get("email")
+        if isinstance(meta_email, str) and meta_email.strip():
+            return meta_email.strip().lower()
+
+    return None

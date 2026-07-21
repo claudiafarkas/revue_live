@@ -100,9 +100,14 @@ export function AdminTierSwitcher() {
 
       {error ? <p className="field-group__message field-group__message--error">{error}</p> : null}
 
-      <Link href="/postings" className="admin-tier-switcher__link">
-        Open postings page to test this tier
-      </Link>
+      <div className="admin-tier-switcher__links">
+        <Link href="/postings" className="admin-tier-switcher__link">
+          Open postings page to test this tier
+        </Link>
+        <Link href="/admin" className="admin-tier-switcher__link">
+          Open admin console (metrics, users, pipeline)
+        </Link>
+      </div>
     </section>
   );
 }

@@ -28,6 +28,11 @@ export function SiteFrame({ children }: PropsWithChildren) {
             <>
               {credits?.is_admin ? <AdminReportTierDropdown /> : null}
               <UsageCounter credits={credits} loading={loading} variant="compact" />
+              {credits?.is_admin ? (
+                <Link href="/admin" className="button button--ghost topbar__button topbar__button--admin">
+                  Admin
+                </Link>
+              ) : null}
               <Link href="/account" className="button button--ghost topbar__button">
                 Account
               </Link>
