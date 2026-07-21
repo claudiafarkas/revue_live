@@ -1436,16 +1436,50 @@ main {
 .account-history__table {
   width: 100%;
   border-collapse: collapse;
-  min-width: 980px;
+  table-layout: auto;
 }
 
 .account-history__table th,
 .account-history__table td {
   text-align: left;
-  padding: 12px 14px;
+  padding: 14px 16px;
   border-bottom: 1px solid rgba(29, 42, 38, 0.08);
-  vertical-align: top;
+  vertical-align: middle;
   font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.account-history__col-compare {
+  width: 56px;
+  text-align: center;
+}
+
+.account-history__col-date {
+  width: 108px;
+  white-space: nowrap;
+}
+
+.account-history__col-tier {
+  width: 88px;
+}
+
+.account-history__col-resume,
+.account-history__col-job-family {
+  min-width: 120px;
+  max-width: 200px;
+  word-break: break-word;
+}
+
+.account-history__col-fit {
+  width: 112px;
+}
+
+.account-history__col-storage {
+  width: 128px;
+}
+
+.account-history__col-actions {
+  width: 148px;
 }
 
 .account-history__table th {
@@ -1575,11 +1609,6 @@ main {
   color: #8a9892;
 }
 
-.account-history__job-id {
-  font-size: 0.78rem;
-  color: #3f4f49;
-}
-
 .account-history__tier {
   display: inline-flex;
   align-items: center;
@@ -1655,14 +1684,17 @@ main {
 
 .account-history__actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 6px;
+  align-items: flex-start;
 }
 
 .account-history__open,
 .account-history__preview {
-  min-height: 36px;
-  padding: 0 12px;
+  min-height: 34px;
+  padding: 0 10px;
+  width: 100%;
+  justify-content: center;
 }
 
 .account-transactions {

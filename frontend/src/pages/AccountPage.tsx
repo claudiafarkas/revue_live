@@ -10,6 +10,7 @@ import { StepShell } from '../components/StepShell';
 import { UsageCounter } from '../components/UsageCounter';
 import { useAuth } from '../context/AuthContext';
 import { useCredits } from '../context/CreditsContext';
+import { useAdminReportTierPreview } from '../hooks/useAdminReportTierPreview';
 import type { ReportTier } from '../types/credits';
 import { formatAverageFitScore } from '../utils/fitMetrics';
 import { authenticatedApiFetch, readJsonResponse } from '../utils/api';
@@ -136,17 +137,15 @@ function formatTransactionAmount(amount: number): string {
   return `${prefix}${amount} credit${Math.abs(amount) === 1 ? '' : 's'}`;
 }
 
-function truncateJobId(jobId: string): string {
-  if (jobId.length <= 14) {
-    return jobId;
-  }
-  return `${jobId.slice(0, 8)}…${jobId.slice(-4)}`;
+function compareSelectionLabel(item: HistoryItem): string {
+  return item.job_family_name || item.resume_name || 'Premium report';
 }
 
 export function AccountPage() {
   const router = useRouter();
   const { user, loading } = useAuth();
   const { credits, loading: creditsLoading } = useCredits();
+  const { previewTier: adminPreviewTier } = useAdminReportTierPreview();
   const [activeTab, setActiveTab] = useState<'profile' | 'history' | 'plans'>('profile');
   const [buyCreditsOpen, setBuyCreditsOpen] = useState(false);
 
@@ -174,7 +173,22 @@ export function AccountPage() {
     () => historyItems.some((item) => item.report_tier === 'premium'),
     [historyItems],
   );
-  const canUseCompare = hasPremiumReports || Boolean(credits?.is_admin);
+
+  const canUseCompare = useMemo(() => {
+    if (!hasPremiumReports) {
+      return false;
+    }
+    if (credits?.is_admin) {
+      return adminPreviewTier === 'premium';
+    }
+    return true;
+  }, [hasPremiumReports, credits?.is_admin, adminPreviewTier]);
+
+  useEffect(() => {
+    if (!canUseCompare) {
+      setSelectedCompareIds([]);
+    }
+  }, [canUseCompare]);
 
   useEffect(() => {
     if (loading) {
@@ -452,11 +466,7 @@ export function AccountPage() {
 
             {canUseCompare ? (
               <div className="account-history__compare-bar">
-                <p>
-                  {credits?.is_admin
-                    ? 'Admin: select any two reports to test compare. Set Preview tier to Premium in the top bar for the full narrative.'
-                    : 'Select two Premium reports to compare scores, keywords, gaps, and the full narrative.'}
-                </p>
+                <p>Select two Premium reports to compare scores, keywords, gaps, and the full narrative.</p>
                 <button
                   type="button"
                   className="button button--primary"
@@ -480,33 +490,31 @@ export function AccountPage() {
                 <table className="account-history__table">
                   <thead>
                     <tr>
-                      {canUseCompare ? <th scope="col">Compare</th> : null}
-                      <th scope="col">Date</th>
-                      <th scope="col">Report ID</th>
-                      <th scope="col">Tier</th>
-                      <th scope="col">Resume</th>
-                      <th scope="col">Job Family</th>
-                      <th scope="col">Fit Overview</th>
-                      <th scope="col">Storage</th>
-                      <th scope="col">Report</th>
+                      {canUseCompare ? <th scope="col" className="account-history__col-compare">Compare</th> : null}
+                      <th scope="col" className="account-history__col-date">Date</th>
+                      <th scope="col" className="account-history__col-tier">Tier</th>
+                      <th scope="col" className="account-history__col-resume">Resume</th>
+                      <th scope="col" className="account-history__col-job-family">Job Family</th>
+                      <th scope="col" className="account-history__col-fit">Fit Overview</th>
+                      <th scope="col" className="account-history__col-storage">Storage</th>
+                      <th scope="col" className="account-history__col-actions">Report</th>
                     </tr>
                   </thead>
                   <tbody>
                     {historyItems.map((item) => {
                       const expiryStatus = formatExpiryStatus(item);
                       const isPremium = item.report_tier === 'premium';
-                      const compareEligible = credits?.is_admin || isPremium;
 
                       return (
                         <tr key={item.job_id}>
                           {canUseCompare ? (
-                            <td>
-                              {compareEligible ? (
+                            <td className="account-history__col-compare">
+                              {isPremium ? (
                                 <input
                                   type="checkbox"
                                   className="account-history__compare-check"
                                   checked={selectedCompareIds.includes(item.job_id)}
-                                  aria-label={`Select ${item.job_id} for compare`}
+                                  aria-label={`Select ${compareSelectionLabel(item)} for compare`}
                                   onChange={() => toggleCompareSelection(item.job_id)}
                                 />
                               ) : (
@@ -516,20 +524,15 @@ export function AccountPage() {
                               )}
                             </td>
                           ) : null}
-                          <td>{formatDate(item.workflow_date)}</td>
-                          <td>
-                            <code className="account-history__job-id" title={item.job_id}>
-                              {truncateJobId(item.job_id)}
-                            </code>
-                          </td>
-                          <td>
+                          <td className="account-history__col-date">{formatDate(item.workflow_date)}</td>
+                          <td className="account-history__col-tier">
                             <span className={`account-history__tier account-history__tier--${item.report_tier}`}>
                               {formatTierLabel(item.report_tier)}
                             </span>
                           </td>
-                          <td>{item.resume_name || 'n/a'}</td>
-                          <td>{item.job_family_name || 'n/a'}</td>
-                          <td>
+                          <td className="account-history__col-resume">{item.resume_name || 'n/a'}</td>
+                          <td className="account-history__col-job-family">{item.job_family_name || 'n/a'}</td>
+                          <td className="account-history__col-fit">
                             <div className="account-history__fit">
                               <strong className="account-history__fit-score">{formatCombinedFitScore(item)}</strong>
                               <span className="account-history__fit-level">
@@ -537,7 +540,7 @@ export function AccountPage() {
                               </span>
                             </div>
                           </td>
-                          <td>
+                          <td className="account-history__col-storage">
                             {isPremium ? (
                               <span className="account-history__badge account-history__badge--permanent">Permanent</span>
                             ) : expiryStatus ? (
@@ -552,7 +555,7 @@ export function AccountPage() {
                               '—'
                             )}
                           </td>
-                          <td>
+                          <td className="account-history__col-actions">
                             <div className="account-history__actions">
                               <Link href={`/report?job_id=${encodeURIComponent(item.job_id)}`} className="button button--ghost account-history__open">
                                 Open
