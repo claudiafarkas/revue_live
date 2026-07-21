@@ -1,34 +1,23 @@
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
+import { CompareKeywordList, CompareLockedSection, formatDelta } from '../components/compare/CompareSections';
 import { StepShell } from '../components/StepShell';
 import { useAuth } from '../context/AuthContext';
-import { averageFitScore, formatAverageFitScore } from '../utils/fitMetrics';
+import type { ReportCompareResponse } from '../types/compare';
 import { authenticatedApiFetch, readJsonResponse } from '../utils/api';
 
-type ReportSnapshot = {
-  job_id: string;
-  report_json: {
-    summary?: {
-      match_score?: number;
-      embedding_similarity?: number;
-      fit_label?: string;
-    };
-  };
-};
-
-function toPercent(value: number | undefined): string {
-  if (typeof value !== 'number' || Number.isNaN(value)) {
-    return 'n/a';
+function truncateJobId(jobId: string): string {
+  if (jobId.length <= 18) {
+    return jobId;
   }
-  return `${Math.round(value * 100)}%`;
+  return `${jobId.slice(0, 10)}…${jobId.slice(-6)}`;
 }
 
 export function ComparePage() {
   const router = useRouter();
   const { user, loading } = useAuth();
-  const [reportA, setReportA] = useState<ReportSnapshot | null>(null);
-  const [reportB, setReportB] = useState<ReportSnapshot | null>(null);
+  const [compare, setCompare] = useState<ReportCompareResponse | null>(null);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(true);
 
@@ -55,33 +44,27 @@ export function ComparePage() {
 
     let cancelled = false;
 
-    async function loadReports() {
+    async function loadCompare() {
       setIsLoading(true);
       setError('');
 
       try {
-        const [responseA, responseB] = await Promise.all([
-          authenticatedApiFetch(`/report/${encodeURIComponent(jobA)}/content`),
-          authenticatedApiFetch(`/report/${encodeURIComponent(jobB)}/content`),
-        ]);
+        const response = await authenticatedApiFetch(
+          `/report/compare?a=${encodeURIComponent(jobA)}&b=${encodeURIComponent(jobB)}`,
+        );
+        const body = (await readJsonResponse(response)) as ReportCompareResponse | { detail?: string } | null;
 
-        const bodyA = (await readJsonResponse(responseA)) as ReportSnapshot | { detail?: string } | null;
-        const bodyB = (await readJsonResponse(responseB)) as ReportSnapshot | { detail?: string } | null;
-
-        if (!responseA.ok || !bodyA || !('job_id' in bodyA)) {
-          throw new Error('Unable to load the first report for comparison.');
-        }
-        if (!responseB.ok || !bodyB || !('job_id' in bodyB)) {
-          throw new Error('Unable to load the second report for comparison.');
+        if (!response.ok || !body || !('compare_access' in body)) {
+          const detail = body && 'detail' in body && typeof body.detail === 'string' ? body.detail : 'Unable to load compare data.';
+          throw new Error(detail);
         }
 
         if (!cancelled) {
-          setReportA(bodyA);
-          setReportB(bodyB);
+          setCompare(body);
         }
       } catch (compareError) {
         if (!cancelled) {
-          const message = compareError instanceof Error ? compareError.message : 'Unable to load reports for comparison.';
+          const message = compareError instanceof Error ? compareError.message : 'Unable to load compare data.';
           setError(message);
         }
       } finally {
@@ -91,7 +74,7 @@ export function ComparePage() {
       }
     }
 
-    void loadReports();
+    void loadCompare();
 
     return () => {
       cancelled = true;
@@ -121,81 +104,157 @@ export function ComparePage() {
     );
   }
 
-  const summaryA = reportA?.report_json.summary;
-  const summaryB = reportB?.report_json.summary;
-
-  const scoreA =
-    typeof summaryA?.match_score === 'number' && typeof summaryA?.embedding_similarity === 'number'
-      ? averageFitScore(summaryA.match_score, summaryA.embedding_similarity)
-      : null;
-  const scoreB =
-    typeof summaryB?.match_score === 'number' && typeof summaryB?.embedding_similarity === 'number'
-      ? averageFitScore(summaryB.match_score, summaryB.embedding_similarity)
-      : null;
-
-  const delta =
-    typeof scoreA === 'number' && typeof scoreB === 'number' ? Math.round((scoreB - scoreA) * 100) : null;
+  const access = compare?.compare_access ?? 'none';
+  const scoreDelta = compare?.score_delta;
+  const keywordDiff = compare?.keyword_diff;
+  const gapDiff = compare?.gap_diff;
+  const narrative = compare?.narrative;
 
   return (
     <StepShell
       stepIndex={0}
       eyebrow="Compare"
       title="Report version compare"
-      description="Score delta between two reports — full narrative compare is a Premium feature."
+      description="See how your resume read changed between two reports — score movement, keywords, and gaps."
     >
       <section className="compare-page">
-        {isLoading ? <p className="field-group__message">Loading reports...</p> : null}
+        {isLoading ? <p className="field-group__message">Loading compare data...</p> : null}
         {error ? <p className="field-group__message field-group__message--error">{error}</p> : null}
 
-        {!isLoading && !error && reportA && reportB ? (
+        {!isLoading && !error && compare ? (
           <>
-            <div className="compare-page__grid">
-              <article className="compare-page__card">
-                <p className="eyebrow">Report A</p>
-                <code className="compare-page__job-id">{reportA.job_id}</code>
-                <p className="compare-page__score">
-                  {typeof summaryA?.match_score === 'number' && typeof summaryA?.embedding_similarity === 'number'
-                    ? formatAverageFitScore(summaryA.match_score, summaryA.embedding_similarity)
-                    : 'n/a'}
-                </p>
-                <p className="compare-page__label">{summaryA?.fit_label ? summaryA.fit_label.toUpperCase() : 'N/A'}</p>
-                <p className="compare-page__meta">
-                  Match {toPercent(summaryA?.match_score)} · Alignment {toPercent(summaryA?.embedding_similarity)}
-                </p>
-                <Link href={`/report?job_id=${encodeURIComponent(reportA.job_id)}`} className="button button--ghost">
-                  Open report
-                </Link>
-              </article>
-
-              <article className="compare-page__card compare-page__card--delta">
-                <p className="eyebrow">Score delta</p>
-                <p className="compare-page__delta">
-                  {delta === null ? 'n/a' : `${delta >= 0 ? '+' : ''}${delta}%`}
-                </p>
-                <p className="compare-page__meta">Combined fit average (A → B)</p>
-              </article>
-
-              <article className="compare-page__card">
-                <p className="eyebrow">Report B</p>
-                <code className="compare-page__job-id">{reportB.job_id}</code>
-                <p className="compare-page__score">
-                  {typeof summaryB?.match_score === 'number' && typeof summaryB?.embedding_similarity === 'number'
-                    ? formatAverageFitScore(summaryB.match_score, summaryB.embedding_similarity)
-                    : 'n/a'}
-                </p>
-                <p className="compare-page__label">{summaryB?.fit_label ? summaryB.fit_label.toUpperCase() : 'N/A'}</p>
-                <p className="compare-page__meta">
-                  Match {toPercent(summaryB?.match_score)} · Alignment {toPercent(summaryB?.embedding_similarity)}
-                </p>
-                <Link href={`/report?job_id=${encodeURIComponent(reportB.job_id)}`} className="button button--ghost">
-                  Open report
-                </Link>
-              </article>
+            <div className="compare-page__meta-bar">
+              <p>
+                Comparing <code>{truncateJobId(compare.job_a)}</code> → <code>{truncateJobId(compare.job_b)}</code>
+              </p>
+              <p className="compare-page__tiers">
+                {compare.report_tier_a} → {compare.report_tier_b}
+                {access === 'full' ? ' · Premium narrative unlocked' : access === 'score_delta' ? ' · Score & diff view' : ' · Preview only'}
+              </p>
             </div>
 
+            {access === 'none' ? (
+              <CompareLockedSection
+                title="Unlock compare insights"
+                description="Upgrade to Basic or above on your next report to see score movement, keyword diffs, and gap changes between versions."
+                unlockLabel="Trial compare locked"
+              >
+                <div className="compare-page__grid compare-page__grid--teaser">
+                  <article className="compare-page__card">
+                    <p className="eyebrow">Score delta</p>
+                    <p className="compare-page__score">+??%</p>
+                  </article>
+                  <article className="compare-page__card">
+                    <p className="eyebrow">Keywords gained</p>
+                    <p className="compare-page__score">{keywordDiff?.keywords_gained_count ?? '?'}</p>
+                  </article>
+                  <article className="compare-page__card">
+                    <p className="eyebrow">Gaps resolved</p>
+                    <p className="compare-page__score">{keywordDiff?.gaps_resolved_count ?? gapDiff?.gaps_resolved_count ?? '?'}</p>
+                  </article>
+                </div>
+              </CompareLockedSection>
+            ) : (
+              <>
+                <section className="compare-page__section" aria-label="Score delta">
+                  <div className="section-intro compare-page__section-intro">
+                    <p className="eyebrow">Score delta</p>
+                    <h2>Fit movement from A to B</h2>
+                  </div>
+                  <div className="compare-page__grid">
+                    <article className="compare-page__card">
+                      <p className="eyebrow">Report A</p>
+                      <code className="compare-page__job-id">{compare.job_a}</code>
+                      <p className="compare-page__score">{scoreDelta?.combined_a_pct ?? 'n/a'}%</p>
+                      <p className="compare-page__label">{scoreDelta?.fit_label_a ?? 'N/A'}</p>
+                      <Link href={`/report?job_id=${encodeURIComponent(compare.job_a)}`} className="button button--ghost">
+                        Open report
+                      </Link>
+                    </article>
+
+                    <article className="compare-page__card compare-page__card--delta">
+                      <p className="eyebrow">Combined delta</p>
+                      <p className="compare-page__delta">{formatDelta(scoreDelta?.combined_delta_pct ?? null)}</p>
+                      <p className="compare-page__meta">Match {formatDelta(scoreDelta?.match_delta_pct ?? null)}</p>
+                      <p className="compare-page__meta">Alignment {formatDelta(scoreDelta?.alignment_delta_pct ?? null)}</p>
+                    </article>
+
+                    <article className="compare-page__card">
+                      <p className="eyebrow">Report B</p>
+                      <code className="compare-page__job-id">{compare.job_b}</code>
+                      <p className="compare-page__score">{scoreDelta?.combined_b_pct ?? 'n/a'}%</p>
+                      <p className="compare-page__label">{scoreDelta?.fit_label_b ?? 'N/A'}</p>
+                      <Link href={`/report?job_id=${encodeURIComponent(compare.job_b)}`} className="button button--ghost">
+                        Open report
+                      </Link>
+                    </article>
+                  </div>
+                </section>
+
+                <section className="compare-page__section" aria-label="Keyword diff">
+                  <div className="section-intro compare-page__section-intro">
+                    <p className="eyebrow">Keyword diff</p>
+                    <h2>Matched keyword movement</h2>
+                  </div>
+                  <div className="compare-page__diff-grid">
+                    <CompareKeywordList title="Keywords gained in B" items={keywordDiff?.keywords_gained ?? []} tone="gain" />
+                    <CompareKeywordList title="Keywords lost in B" items={keywordDiff?.keywords_lost ?? []} tone="loss" />
+                  </div>
+                </section>
+
+                <section className="compare-page__section" aria-label="Gap diff">
+                  <div className="section-intro compare-page__section-intro">
+                    <p className="eyebrow">Gap diff</p>
+                    <h2>Requirement gap movement</h2>
+                  </div>
+                  <div className="compare-page__diff-grid">
+                    <CompareKeywordList title="Gaps resolved in B" items={gapDiff?.gaps_resolved ?? []} tone="gain" />
+                    <CompareKeywordList title="New gaps in B" items={gapDiff?.gaps_new ?? []} tone="loss" />
+                  </div>
+                </section>
+              </>
+            )}
+
+            <section className="compare-page__section" aria-label="Why v2 is better">
+              <div className="section-intro compare-page__section-intro">
+                <p className="eyebrow">Narrative compare</p>
+                <h2>Why Report B reads differently</h2>
+              </div>
+
+              {access === 'full' && narrative?.status === 'ready' && narrative.content ? (
+                <article className="compare-page__narrative">
+                  <p>{narrative.content.narrative}</p>
+                  {narrative.content.summary_points?.length ? (
+                    <ul className="compare-page__summary-points">
+                      {narrative.content.summary_points.map((point) => (
+                        <li key={point}>{point}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {narrative.source ? <p className="compare-page__meta">Source: {narrative.source}</p> : null}
+                </article>
+              ) : (
+                <CompareLockedSection
+                  title="Full “why v2 is better” narrative"
+                  description="Premium reports unlock a Gemini-written narrative explaining score, keyword, and gap movement between versions."
+                  unlockLabel={access === 'none' ? 'Compare locked' : 'Premium narrative locked'}
+                >
+                  <article className="compare-page__narrative compare-page__narrative--teaser">
+                    <p>{narrative?.teaser?.narrative ?? narrative?.content?.narrative ?? 'Upgrade to Premium on a report to unlock the full compare narrative.'}</p>
+                    {(narrative?.teaser?.summary_points ?? narrative?.content?.summary_points)?.length ? (
+                      <ul className="compare-page__summary-points">
+                        {(narrative?.teaser?.summary_points ?? narrative?.content?.summary_points)?.map((point) => (
+                          <li key={point}>{point}</li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </article>
+                </CompareLockedSection>
+              )}
+            </section>
+
             <p className="compare-page__note">
-              Keyword diff and full &ldquo;why v2 is better&rdquo; narrative compare are coming in a future update for Premium
-              reports.
+              Compare pricing for standalone purchases may change — for now, full narrative compare ships with Premium reports.
             </p>
           </>
         ) : null}

@@ -1915,7 +1915,145 @@ main {
   justify-self: start;
 }
 
+.compare-page__meta-bar {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(29, 42, 38, 0.1);
+  background: rgba(248, 244, 236, 0.72);
+}
+
+.compare-page__meta-bar p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #384640;
+}
+
+.compare-page__tiers {
+  color: #5f6f69 !important;
+  font-size: 0.84rem !important;
+}
+
+.compare-page__section {
+  display: grid;
+  gap: 14px;
+}
+
+.compare-page__section-intro {
+  margin-bottom: 0;
+}
+
+.compare-page__diff-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.compare-diff-list {
+  border-radius: 14px;
+  border: 1px solid rgba(29, 42, 38, 0.12);
+  background: rgba(255, 255, 255, 0.82);
+  padding: 14px 16px;
+  display: grid;
+  gap: 8px;
+}
+
+.compare-diff-list h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.compare-diff-list ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+
+.compare-diff-list--gain {
+  border-color: rgba(93, 119, 103, 0.28);
+  background: rgba(223, 233, 227, 0.45);
+}
+
+.compare-diff-list--loss {
+  border-color: rgba(180, 120, 80, 0.28);
+  background: rgba(255, 248, 240, 0.72);
+}
+
+.compare-diff-list__empty {
+  margin: 0;
+  color: #5f6f69;
+  font-size: 0.88rem;
+}
+
+.compare-page__narrative {
+  border-radius: 16px;
+  border: 1px solid rgba(29, 42, 38, 0.12);
+  background: rgba(255, 255, 255, 0.88);
+  padding: 16px 18px;
+  display: grid;
+  gap: 10px;
+}
+
+.compare-page__narrative p {
+  margin: 0;
+  line-height: 1.55;
+  color: #293632;
+}
+
+.compare-page__summary-points {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+}
+
+.compare-locked-section {
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid rgba(29, 42, 38, 0.12);
+}
+
+.compare-locked-section__preview {
+  filter: blur(5px);
+  opacity: 0.55;
+  pointer-events: none;
+  user-select: none;
+  padding: 8px;
+}
+
+.compare-locked-section__overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: 8px;
+  padding: 20px;
+  text-align: center;
+  background: rgba(248, 244, 236, 0.78);
+}
+
+.compare-locked-section__overlay h3 {
+  margin: 0;
+}
+
+.compare-locked-section__overlay p {
+  margin: 0;
+  color: #52635d;
+  max-width: 42ch;
+}
+
+.compare-page__grid--teaser {
+  min-height: 160px;
+}
+
 @media (max-width: 900px) {
+  .compare-page__diff-grid {
+    grid-template-columns: 1fr;
+  }
+
   .compare-page__grid {
     grid-template-columns: 1fr;
   }

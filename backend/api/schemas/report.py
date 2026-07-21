@@ -93,3 +93,17 @@ class PremiumSectionsGenerateResponse(BaseModel):
     job_id: str
     report_tier: str
     sections: dict[str, Any]
+
+
+class ReportCompareResponse(BaseModel):
+    """Tier-gated diff payload for two reports."""
+
+    job_a: str
+    job_b: str
+    report_tier_a: str
+    report_tier_b: str
+    compare_access: str
+    score_delta: dict[str, Any] | None = None
+    keyword_diff: dict[str, Any] | None = None
+    gap_diff: dict[str, Any] | None = None
+    narrative: dict[str, Any] | None = None

@@ -451,7 +451,7 @@ export function AccountPage() {
 
             {hasPremiumReports ? (
               <div className="account-history__compare-bar">
-                <p>Select two Premium reports to compare score and keyword changes.</p>
+                <p>Select two Premium reports to compare scores, keywords, gaps, and the full narrative.</p>
                 <button
                   type="button"
                   className="button button--primary"

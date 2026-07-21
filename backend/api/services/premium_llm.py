@@ -615,6 +615,71 @@ Missing keywords: {_string_list(highlights.get("missing_keywords"), limit=8)}
     )
 
 
+def generate_version_compare_narrative(
+    *,
+    context_a: dict[str, Any],
+    context_b: dict[str, Any],
+    score_delta: dict[str, Any],
+    diffs: dict[str, Any],
+) -> dict[str, Any]:
+    """Generate or heuristic-fallback narrative explaining why report B is stronger."""
+    report_json_a = _as_dict(context_a.get("report_json"))
+    report_json_b = _as_dict(context_b.get("report_json"))
+    summary_a = _as_dict(report_json_a.get("summary"))
+    summary_b = _as_dict(report_json_b.get("summary"))
+    highlights_a = _as_dict(report_json_a.get("highlights"))
+    highlights_b = _as_dict(report_json_b.get("highlights"))
+
+    system_prompt = """
+You compare two resume report versions (A = earlier, B = later) for the same search.
+Return strict JSON with keys:
+- narrative (string, 2-4 sentences explaining why B is stronger/weaker and what changed)
+- summary_points (array of 2-5 short bullet strings)
+Be specific about keyword and gap movement. Do not invent facts beyond the inputs.
+""".strip()
+
+    user_prompt = f"""
+Report A summary:
+- match_score: {summary_a.get("match_score")}
+- embedding_similarity: {summary_a.get("embedding_similarity")}
+- fit_label: {summary_a.get("fit_label")}
+- matched_keywords: {_string_list(highlights_a.get("matched_keywords"), limit=12)}
+- missing_keywords: {_string_list(highlights_a.get("missing_keywords"), limit=12)}
+
+Report B summary:
+- match_score: {summary_b.get("match_score")}
+- embedding_similarity: {summary_b.get("embedding_similarity")}
+- fit_label: {summary_b.get("fit_label")}
+- matched_keywords: {_string_list(highlights_b.get("matched_keywords"), limit=12)}
+- missing_keywords: {_string_list(highlights_b.get("missing_keywords"), limit=12)}
+
+Score delta (percent points): {score_delta}
+Keyword diff: {diffs}
+""".strip()
+
+    parsed, source = _call_gemini_json(system_prompt, user_prompt)
+    if parsed and isinstance(parsed.get("narrative"), str):
+        content = {
+            "narrative": parsed["narrative"].strip(),
+            "summary_points": _string_list(parsed.get("summary_points"), limit=6),
+        }
+        return {
+            "status": "ready",
+            "generated_at": build_section_record(status="ready")["generated_at"],
+            "source": source,
+            "content": content,
+        }
+
+    from api.services.report_compare import build_heuristic_compare_narrative
+
+    return {
+        "status": "ready",
+        "generated_at": build_section_record(status="ready")["generated_at"],
+        "source": "heuristic",
+        "content": build_heuristic_compare_narrative(score_delta=score_delta, diffs=diffs),
+    }
+
+
 _GENERATORS: dict[PremiumSectionKey, Any] = {
     "target_role_snapshot": _build_target_role_snapshot,
     "target_role_deep_dive": _build_target_role_deep_dive,

@@ -14,6 +14,7 @@ from api.schemas.credits import (
 from api.schemas.report import (
     PremiumSectionGenerateResponse,
     PremiumSectionsGenerateResponse,
+    ReportCompareResponse,
     ReportContentResponse,
     ReportStatusResponse,
     WorkflowHistoryResponse,
@@ -36,6 +37,7 @@ from api.services.premium_sections import (
     normalize_section_route,
     ordered_sections_for_tier,
 )
+from api.services.report_compare import ReportCompareError, build_report_compare
 from api.services.report_pdf import generate_report_pdf_bytes, render_report_pdf
 
 router = APIRouter(prefix="/report", tags=["report"])
@@ -58,6 +60,28 @@ def get_workflow_history_route(
 		) from exc
 
 	return WorkflowHistoryResponse(items=items)
+
+
+@router.get("/compare", response_model=ReportCompareResponse)
+def compare_reports_route(
+	a: str = Query(..., min_length=8, description="Earlier report job_id"),
+	b: str = Query(..., min_length=8, description="Later report job_id"),
+	current_user: AuthenticatedUser = Depends(get_current_user),
+) -> ReportCompareResponse:
+	"""Return tier-gated score, keyword, gap, and narrative diffs between two reports."""
+	logger.info("Report compare requested: uid=%s job_a=%s job_b=%s", current_user.uid, a, b)
+	try:
+		payload = build_report_compare(current_user.uid, a.strip(), b.strip())
+	except ReportCompareError as exc:
+		raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+	except Exception as exc:
+		logger.exception("Failed to compare reports: job_a=%s job_b=%s", a, b)
+		raise HTTPException(
+			status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+			detail="Unable to build report comparison.",
+		) from exc
+
+	return ReportCompareResponse(**payload)
 
 
 @router.get("/{job_id}/access", response_model=ReportAccessResponse)
