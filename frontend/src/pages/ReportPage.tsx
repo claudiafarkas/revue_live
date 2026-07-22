@@ -13,6 +13,7 @@ import { UsageCounter } from '../components/UsageCounter';
 import { useCredits } from '../context/CreditsContext';
 import { useRevue } from '../context/RevueContext';
 import { useAdminReportTierPreview } from '../hooks/useAdminReportTierPreview';
+import { useRequireAuth } from '../hooks/useRequireAuth';
 import type { PaidReportTier } from '../types/credits';
 import type { ReportAccessResponse, ReportShareResponse, ReportTabId, ReportUpgradeResponse } from '../types/report';
 import type { PremiumSections, PremiumSectionsGenerateResponse } from '../types/premiumSections';
@@ -1216,6 +1217,7 @@ export function buildPreviewHtml(content: ReportContent | null, resumePdfObjectU
 
 export function ReportPage() {
   const router = useRouter();
+  const { user, loading: authLoading } = useRequireAuth();
   const { jobId, resetWorkflow } = useRevue();
   const { credits, loading: creditsLoading, refreshCredits } = useCredits();
   const { previewTier: adminPreviewTier } = useAdminReportTierPreview();
@@ -1241,6 +1243,10 @@ export function ReportPage() {
   }, [jobId, router.query.job_id]);
 
   useEffect(() => {
+    if (authLoading || !user) {
+      return;
+    }
+
     if (!activeJobId) {
       setError('Missing job id. Please run a report first.');
       setIsLoading(false);
@@ -1361,10 +1367,10 @@ export function ReportPage() {
     return () => {
       cancelled = true;
     };
-  }, [activeJobId]);
+  }, [activeJobId, authLoading, user]);
 
   useEffect(() => {
-    if (!activeJobId || !reportContent) {
+    if (authLoading || !user || !activeJobId || !reportContent) {
       setSimilarPriorReport(null);
       return;
     }
@@ -1427,7 +1433,7 @@ export function ReportPage() {
     return () => {
       cancelled = true;
     };
-  }, [activeJobId, reportContent]);
+  }, [activeJobId, authLoading, reportContent, user]);
 
   const reportSections = buildSections(reportContent);
   const fitScores = getFitScores(reportContent);
@@ -1705,6 +1711,10 @@ export function ReportPage() {
   async function handleStartNewRevue() {
     resetWorkflow({ preservePostings: true });
     await router.push('/postings');
+  }
+
+  if (authLoading || !user) {
+    return null;
   }
 
   return (

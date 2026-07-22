@@ -50,7 +50,6 @@ def get_shared_report_route(request: Request, token: str) -> SharedReportRespons
 
     overview = build_shared_overview(report_json)
     return SharedReportResponse(
-        job_id=snapshot["job_id"],
         status=snapshot["status"],
         stage=snapshot["stage"],
         overview=SharedReportOverview(**overview),

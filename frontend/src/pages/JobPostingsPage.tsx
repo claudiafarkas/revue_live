@@ -7,6 +7,7 @@ import { UsageCounter } from '../components/UsageCounter';
 import { useCredits } from '../context/CreditsContext';
 import { useRevue } from '../context/RevueContext';
 import { useAdminTierPreview } from '../hooks/useAdminTierPreview';
+import { useRequireAuth } from '../hooks/useRequireAuth';
 import type { PaidReportTier, ReportTier } from '../types/credits';
 import { TIER_CREDIT_COST } from '../types/credits';
 import { authenticatedApiFetch, readJsonResponse } from '../utils/api';
@@ -44,6 +45,7 @@ function formatTierBadge(tier: ReportTier) {
 
 export function JobPostingsPage() {
   const router = useRouter();
+  const { user, loading: authLoading } = useRequireAuth();
   const { credits, loading: creditsLoading, startWorkflow } = useCredits();
   const {
     postings,
@@ -230,6 +232,10 @@ export function JobPostingsPage() {
 
   const descriptionNote =
     'For best results, paste only position-related content from each posting — skip company perks, benefits, salary, and other non-role details.';
+
+  if (authLoading || !user) {
+    return null;
+  }
 
   return (
     <>

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { StepShell } from '../components/StepShell';
-import { useAuth } from '../context/AuthContext';
+import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useRevue } from '../context/RevueContext';
 import { authenticatedApiFetch, readJsonResponse } from '../utils/api';
 import { workflowLog } from '../utils/workflowLogger';
@@ -18,7 +18,7 @@ function formatFileSize(size: number) {
 export function ResumeUploadPage() {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useRequireAuth();
   const { resumeFile, setResumeFile, jobId, setJobId } = useRevue();
   const [error, setError] = useState('');
   const [isDragging, setIsDragging] = useState(false);
@@ -114,6 +114,10 @@ export function ResumeUploadPage() {
     } finally {
       setIsSubmitting(false);
     }
+  }
+
+  if (authLoading || !user) {
+    return null;
   }
 
   return (

@@ -170,9 +170,7 @@ export function ShareReportPage() {
         <section className="report-meta share-report__meta">
           <div className="report-meta__identity">
             <p className="eyebrow">Shared overview</p>
-            <p className="report-meta__id">
-              {sharedReport ? `Report ID: ${sharedReport.job_id}` : 'Report ID pending'}
-            </p>
+            <p className="report-meta__id">Shared read-only overview</p>
             <p className="report-meta__status">
               {sharedReport
                 ? formatPipelineStatus(sharedReport.status, sharedReport.stage)

@@ -17,7 +17,6 @@ class SharedReportOverview(BaseModel):
 class SharedReportResponse(BaseModel):
     """Public read-only report overview for a share token."""
 
-    job_id: str
     status: str
     stage: str
     overview: SharedReportOverview

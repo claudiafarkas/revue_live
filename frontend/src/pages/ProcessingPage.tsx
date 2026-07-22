@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { StepShell } from '../components/StepShell';
+import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useRevue } from '../context/RevueContext';
 import { authenticatedApiFetch, readJsonResponse } from '../utils/api';
 import { formatPipelineStage, formatPipelineStatus } from '../utils/status';
@@ -44,6 +45,7 @@ function getStageIndex(stage: string) {
 
 export function ProcessingPage() {
   const router = useRouter();
+  const { user, loading: authLoading } = useRequireAuth();
   const { jobId } = useRevue();
   const [statusSnapshot, setStatusSnapshot] = useState<ReportStatus | null>(null);
   const [error, setError] = useState('');
@@ -56,7 +58,7 @@ export function ProcessingPage() {
   }, [jobId, router.query.job_id]);
 
   useEffect(() => {
-    if (!activeJobId) {
+    if (authLoading || !user || !activeJobId) {
       return;
     }
 
@@ -140,11 +142,15 @@ export function ProcessingPage() {
         window.clearTimeout(timeoutId);
       }
     };
-  }, [activeJobId, router]);
+  }, [activeJobId, authLoading, router, user]);
 
   const currentStage = statusSnapshot ? getStageIndex(statusSnapshot.stage) : 0;
   const percent = Math.round(((currentStage + 1) / stagedUpdates.length) * 100);
   const humanStatus = statusSnapshot ? formatPipelineStatus(statusSnapshot.status, statusSnapshot.stage) : '';
+
+  if (authLoading || !user) {
+    return null;
+  }
 
   return (
     <StepShell

@@ -153,3 +153,36 @@ def test_connection_string_prefers_ssl_in_local(monkeypatch: pytest.MonkeyPatch)
     monkeypatch.delenv("DB_SSLMODE", raising=False)
 
     assert "sslmode=prefer" in connection_string()
+
+
+def test_shared_report_response_omits_job_id(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("CORS_ALLOW_ORIGINS", "https://app.example.com")
+    monkeypatch.setenv("JWT_SECRET", "production-test-secret-with-enough-length")
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "false")
+
+    sample_json = {
+        "summary": {"match_score": 0.5, "embedding_similarity": 0.6, "fit_label": "moderate"},
+        "highlights": {"matched_keywords": ["python"]},
+        "narrative": {"overview": "Overview text."},
+        "recommendations": [],
+    }
+
+    monkeypatch.setattr(
+        "api.routes.share.get_shared_report_by_token",
+        lambda _token: {
+            "job_id": "revue-secret123456",
+            "status": "completed",
+            "stage": "report_ready",
+            "report_json": sample_json,
+            "expired": False,
+        },
+    )
+
+    client = TestClient(create_app())
+    response = client.get("/api/share/test-token-123")
+    assert response.status_code == 200
+    body = response.json()
+    assert "job_id" not in body
+    assert body["status"] == "completed"
+    assert body["overview"]["summary"]["fit_label"] == "moderate"

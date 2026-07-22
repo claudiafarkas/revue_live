@@ -42,11 +42,29 @@ def test_build_shared_overview_strips_premium_fields() -> None:
     overview = build_shared_overview(_sample_report_json())
 
     assert overview["summary"]["fit_label"] == "moderate"
+    assert overview["summary"]["match_score"] == 0.42
+    assert "llm_enhanced" not in overview["summary"]
     assert overview["narrative"]["role_positioning"]["current_resume_read"].startswith("Your resume")
     assert "better_fit_roles" not in overview["narrative"]["role_positioning"]
     assert "pivot_tips" not in overview["narrative"]["role_positioning"]
     assert len(overview["recommendations"]) == 1
     assert overview["recommendations"][0].startswith("Add one quantified")
+
+
+def test_build_shared_overview_scrubs_internal_summary_metadata() -> None:
+    payload = _sample_report_json()
+    payload["summary"] = {
+        **payload["summary"],
+        "llm_status": "enhanced",
+        "llm_model": "gemini-2.5-flash",
+        "internal_debug_token": "secret",
+    }
+
+    overview = build_shared_overview(payload)
+
+    assert set(overview["summary"].keys()) == {"match_score", "embedding_similarity", "fit_label"}
+    assert "llm_status" not in overview["summary"]
+    assert "internal_debug_token" not in overview["summary"]
 
 
 def test_render_report_pdf_returns_bytes() -> None:

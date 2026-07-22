@@ -72,12 +72,30 @@ def _sanitize_recommendations(recommendations: list[Any]) -> list[str]:
     return sanitized
 
 
+def _sanitize_summary(summary: dict[str, Any]) -> dict[str, Any]:
+    sanitized: dict[str, Any] = {}
+
+    match_score = summary.get("match_score")
+    if isinstance(match_score, (int, float)):
+        sanitized["match_score"] = float(match_score)
+
+    embedding_similarity = summary.get("embedding_similarity")
+    if isinstance(embedding_similarity, (int, float)):
+        sanitized["embedding_similarity"] = float(embedding_similarity)
+
+    fit_label = summary.get("fit_label")
+    if isinstance(fit_label, str) and fit_label.strip():
+        sanitized["fit_label"] = fit_label.strip()
+
+    return sanitized
+
+
 def build_shared_overview(report_json: dict[str, Any] | None) -> dict[str, Any]:
     """Return overview-only report content with no premium-tab leakage."""
     payload = _as_dict(report_json)
     highlights = _sanitize_highlights(_as_dict(payload.get("highlights")))
     narrative = _sanitize_narrative(_as_dict(payload.get("narrative")))
-    summary = _as_dict(payload.get("summary"))
+    summary = _sanitize_summary(_as_dict(payload.get("summary")))
     recommendations = _sanitize_recommendations(_as_list(payload.get("recommendations")))
 
     sanitized = {
