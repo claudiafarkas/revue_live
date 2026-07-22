@@ -16,6 +16,8 @@ type AuthContextValue = {
   loading: boolean;
   signUpWithEmail: (email: string, password: string) => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
+  sendPasswordResetEmail: (email: string) => Promise<void>;
+  updatePassword: (password: string) => Promise<void>;
   signOutUser: () => Promise<void>;
   getIdToken: () => Promise<string | null>;
 };
@@ -143,6 +145,35 @@ export function AuthProvider({ children }: PropsWithChildren) {
     workflowLog.info('auth', 'Login complete', { userId: authUser.user_id, email: authUser.email });
   }, []);
 
+  const sendPasswordResetEmail = useCallback(async (email: string) => {
+    const supabase = getSupabaseClient();
+    const redirectTo =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}/login`
+        : undefined;
+
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo,
+    });
+
+    if (error) {
+      throw new Error(error.message || 'Unable to send password reset email.');
+    }
+
+    workflowLog.info('auth', 'Password reset email requested', { email });
+  }, []);
+
+  const updatePassword = useCallback(async (password: string) => {
+    const supabase = getSupabaseClient();
+    const { error } = await supabase.auth.updateUser({ password });
+
+    if (error) {
+      throw new Error(error.message || 'Unable to update password.');
+    }
+
+    workflowLog.info('auth', 'Password updated after recovery');
+  }, []);
+
   const signOutUser = useCallback(async () => {
     const supabase = getSupabaseClient();
     await supabase.auth.signOut();
@@ -161,10 +192,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
       loading,
       signUpWithEmail,
       signInWithEmail,
+      sendPasswordResetEmail,
+      updatePassword,
       signOutUser,
       getIdToken,
     }),
-    [user, loading, signUpWithEmail, signInWithEmail, signOutUser, getIdToken],
+    [user, loading, signUpWithEmail, signInWithEmail, sendPasswordResetEmail, updatePassword, signOutUser, getIdToken],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
