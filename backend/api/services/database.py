@@ -57,7 +57,18 @@ def connection_string(mask_password: bool = False) -> str:
     password = os.environ["DB_PASSWORD"]
     if mask_password:
         password = "***"
-    return f"host={host} port={port} dbname={db_name} user={user} password={password}"
+
+    params = f"host={host} port={port} dbname={db_name} user={user} password={password}"
+
+    sslmode = os.getenv("DB_SSLMODE", "").strip()
+    if not sslmode:
+        app_env = os.getenv("APP_ENV", "local").strip().lower()
+        sslmode = "require" if app_env in {"staging", "production"} else "prefer"
+
+    if sslmode:
+        params = f"{params} sslmode={sslmode}"
+
+    return params
 
 
 def initialize_database() -> None:

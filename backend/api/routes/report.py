@@ -41,7 +41,7 @@ from api.services.premium_sections import (
 )
 from api.services.report_compare import ReportCompareError, build_report_compare
 from api.services.report_pdf import generate_report_pdf_bytes, render_report_pdf
-from api.services.rate_limit import limiter
+from api.services.rate_limit import job_rate_limit_key, limiter
 from api.services.settings import get_settings
 
 router = APIRouter(prefix="/report", tags=["report"])
@@ -298,6 +298,7 @@ def get_report_content_route(
 
 @router.post("/{job_id}/generate", response_model=PremiumSectionsGenerateResponse)
 @limiter.limit("30/hour")
+@limiter.limit("6/hour", key_func=job_rate_limit_key)
 def generate_all_premium_sections_route(
 	request: Request,
 	job_id: str,
@@ -344,6 +345,7 @@ def generate_all_premium_sections_route(
 
 @router.post("/{job_id}/generate/{section_route}", response_model=PremiumSectionGenerateResponse)
 @limiter.limit("60/hour")
+@limiter.limit("12/hour", key_func=job_rate_limit_key)
 def generate_premium_section_route(
 	request: Request,
 	job_id: str,

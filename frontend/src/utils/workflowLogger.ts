@@ -7,7 +7,22 @@ const PREFIX = '[Revue]';
 
 type WorkflowData = Record<string, unknown>;
 
+function workflowLoggingEnabled(): boolean {
+  const override = process.env.NEXT_PUBLIC_WORKFLOW_LOGGING?.trim().toLowerCase();
+  if (override === 'true' || override === '1') {
+    return true;
+  }
+  if (override === 'false' || override === '0') {
+    return false;
+  }
+  return process.env.NODE_ENV !== 'production';
+}
+
 function emit(level: 'info' | 'warn' | 'error' | 'debug', step: string, message: string, data?: WorkflowData) {
+  if (!workflowLoggingEnabled()) {
+    return;
+  }
+
   const line = `${PREFIX} ${step} — ${message}`;
   const payload = data ? { step, ...data } : { step };
 

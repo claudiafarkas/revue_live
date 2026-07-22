@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { resolveAuthRedirectPath } from '../utils/authRedirect';
 import { workflowLog } from '../utils/workflowLogger';
 
 export function SignupPage() {
@@ -14,11 +15,7 @@ export function SignupPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const nextPath = useMemo(() => {
-    if (typeof router.query.next === 'string' && router.query.next.trim()) {
-      return `/${router.query.next.replace(/^\/+/, '')}`;
-    }
-
-    return '/postings';
+    return resolveAuthRedirectPath(router.query.next, '/postings');
   }, [router.query.next]);
 
   useEffect(() => {

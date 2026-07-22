@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { resolveAuthRedirectPath } from '../utils/authRedirect';
 import { workflowLog } from '../utils/workflowLogger';
 
 export function LoginPage() {
@@ -13,8 +14,8 @@ export function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const nextPath = useMemo(() => {
-    return '/';
-  }, []);
+    return resolveAuthRedirectPath(router.query.next, '/');
+  }, [router.query.next]);
 
   useEffect(() => {
     if (loading || !user) {

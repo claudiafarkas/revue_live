@@ -12,6 +12,7 @@ from api.services.database import (
     should_queue_pipeline_after_resume,
 )
 from api.services.local_pipeline import run_local_pipeline
+from api.services.pdf_validation import PdfValidationError, validate_pdf_upload
 from api.services.rate_limit import limiter
 from api.services.settings import get_settings
 
@@ -68,6 +69,11 @@ async def upload_resume(
             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
             detail=f"Resume exceeds the maximum size of {settings.max_resume_upload_bytes} bytes.",
         )
+
+    try:
+        validate_pdf_upload(file_data, max_pages=settings.max_resume_pdf_pages)
+    except PdfValidationError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
     try:
         saved = save_resume(

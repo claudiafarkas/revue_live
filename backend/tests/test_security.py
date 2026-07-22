@@ -125,3 +125,31 @@ def test_pdf_download_rejects_oversized_html(monkeypatch: pytest.MonkeyPatch) ->
         headers={"Authorization": "Bearer test-token"},
     )
     assert response.status_code == 413
+
+
+def test_connection_string_requires_ssl_in_production(monkeypatch: pytest.MonkeyPatch) -> None:
+    from api.services.database import connection_string
+
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("DB_HOST", "db.example.com")
+    monkeypatch.setenv("DB_PORT", "5432")
+    monkeypatch.setenv("DB_NAME", "revue")
+    monkeypatch.setenv("DB_USER", "revue")
+    monkeypatch.setenv("DB_PASSWORD", "secret")
+    monkeypatch.delenv("DB_SSLMODE", raising=False)
+
+    assert "sslmode=require" in connection_string()
+
+
+def test_connection_string_prefers_ssl_in_local(monkeypatch: pytest.MonkeyPatch) -> None:
+    from api.services.database import connection_string
+
+    monkeypatch.setenv("APP_ENV", "local")
+    monkeypatch.setenv("DB_HOST", "localhost")
+    monkeypatch.setenv("DB_PORT", "5434")
+    monkeypatch.setenv("DB_NAME", "revue")
+    monkeypatch.setenv("DB_USER", "revue")
+    monkeypatch.setenv("DB_PASSWORD", "secret")
+    monkeypatch.delenv("DB_SSLMODE", raising=False)
+
+    assert "sslmode=prefer" in connection_string()

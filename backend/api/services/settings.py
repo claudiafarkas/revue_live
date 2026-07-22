@@ -19,6 +19,7 @@ class AppSettings:
     cors_allow_origin_regex: str | None
     auth_token_ttl_hours: int
     max_resume_upload_bytes: int
+    max_resume_pdf_pages: int
 
     @property
     def is_production(self) -> bool:
@@ -92,10 +93,15 @@ def get_settings() -> AppSettings:
     if max_resume_upload_bytes < 1024 or max_resume_upload_bytes > 25 * 1024 * 1024:
         raise RuntimeError("MAX_RESUME_UPLOAD_BYTES must be between 1024 and 26214400")
 
+    max_resume_pdf_pages = int(os.getenv("MAX_RESUME_PDF_PAGES", "20"))
+    if max_resume_pdf_pages < 1 or max_resume_pdf_pages > 100:
+        raise RuntimeError("MAX_RESUME_PDF_PAGES must be between 1 and 100")
+
     return AppSettings(
         app_env=app_env,
         cors_allow_origins=cors_allow_origins,
         cors_allow_origin_regex=cors_allow_origin_regex,
         auth_token_ttl_hours=auth_token_ttl_hours,
         max_resume_upload_bytes=max_resume_upload_bytes,
+        max_resume_pdf_pages=max_resume_pdf_pages,
     )

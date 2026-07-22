@@ -24,6 +24,12 @@ def _rate_limit_key(request: Request) -> str:
     return get_remote_address(request)
 
 
+def job_rate_limit_key(request: Request) -> str:
+    """Scope rate limits to a single report job id."""
+    job_id = request.path_params.get("job_id", "unknown")
+    return f"job:{job_id}"
+
+
 def rate_limits_enabled() -> bool:
     """Allow disabling throttling in local tests via RATE_LIMIT_ENABLED=false."""
     return os.getenv("RATE_LIMIT_ENABLED", "true").strip().lower() not in {"0", "false", "no"}

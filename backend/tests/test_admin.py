@@ -9,11 +9,23 @@ from api.services.credits import UserCreditsSnapshot, apply_admin_trial_override
 
 
 def test_is_admin_user_matches_email(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("APP_ENV", "local")
     monkeypatch.setenv("REVUE_ADMIN_EMAILS", "Dev@Example.com")
     monkeypatch.setenv("REVUE_ADMIN_UIDS", "")
 
     assert is_admin_user("any-uid", "dev@example.com") is True
     assert is_admin_user("any-uid", "other@example.com") is False
+
+
+def test_is_admin_user_ignores_email_in_production(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("REVUE_ADMIN_EMAILS", "admin@example.com")
+    monkeypatch.setenv("REVUE_ADMIN_UIDS", "")
+
+    assert is_admin_user("any-uid", "admin@example.com") is False
+
+    monkeypatch.setenv("REVUE_ADMIN_UIDS", "admin-uid-1")
+    assert is_admin_user("admin-uid-1", "admin@example.com") is True
 
 
 def test_is_admin_user_matches_uid(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -39,6 +51,7 @@ def test_apply_admin_trial_override_restores_full_trial() -> None:
 
 
 def test_admin_can_start_paid_workflow_without_credits(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("APP_ENV", "local")
     monkeypatch.setenv("REVUE_ADMIN_EMAILS", "admin@example.com")
     monkeypatch.setenv("REVUE_ADMIN_UIDS", "")
 
