@@ -397,15 +397,8 @@ def get_workflow_pipeline_state(job_id: str, user_uid: str) -> dict[str, Any] | 
     }
 
 
-def should_queue_pipeline_after_resume(
-    pipeline_state: dict[str, Any] | None,
-    *,
-    credits_already_consumed: bool,
-) -> bool:
+def should_queue_pipeline_after_resume(pipeline_state: dict[str, Any] | None) -> bool:
     """Return True when a resume upload should trigger (or re-trigger) the pipeline."""
-    if not credits_already_consumed:
-        return True
-
     if pipeline_state is None:
         return False
 
@@ -413,7 +406,44 @@ def should_queue_pipeline_after_resume(
     if report_status == "failed":
         return True
 
-    return False
+    if report_status == "processing":
+        return False
+
+    if report_status == "completed" and pipeline_state.get("report_available"):
+        return False
+
+    return True
+
+
+def cleanup_orphan_job_batches(*, max_age_hours: int) -> int:
+    """Delete stale workflows that never received a resume or completed report."""
+    if max_age_hours < 1:
+        raise ValueError("max_age_hours must be at least 1")
+
+    with psycopg.connect(connection_string()) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                DELETE FROM job_batches AS jb
+                WHERE jb.created_at < NOW() - (%s * INTERVAL '1 hour')
+                  AND NOT EXISTS (
+                      SELECT 1 FROM resumes AS r WHERE r.job_id = jb.job_id
+                  )
+                  AND NOT EXISTS (
+                      SELECT 1 FROM reports AS rep
+                      WHERE rep.job_id = jb.job_id
+                        AND rep.report_json IS NOT NULL
+                  )
+                RETURNING jb.job_id;
+                """,
+                (max_age_hours,),
+            )
+            deleted = cur.fetchall()
+
+    deleted_count = len(deleted)
+    if deleted_count:
+        logger.info("Deleted orphan job batches: count=%d max_age_hours=%d", deleted_count, max_age_hours)
+    return deleted_count
 
 
 def get_job_snapshot(job_id: str) -> dict[str, Any] | None:

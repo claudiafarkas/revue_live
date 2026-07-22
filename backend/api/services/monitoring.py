@@ -25,6 +25,7 @@ def setup_sentry(app_env: str) -> None:
         sentry_sdk.init(
             dsn=dsn,
             environment=app_env,
+            release=os.getenv("SENTRY_RELEASE", "").strip() or None,
             traces_sample_rate=traces_sample_rate,
             profiles_sample_rate=profiles_sample_rate,
             send_default_pii=False,

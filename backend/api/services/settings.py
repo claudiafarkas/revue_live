@@ -20,6 +20,8 @@ class AppSettings:
     auth_token_ttl_hours: int
     max_resume_upload_bytes: int
     max_resume_pdf_pages: int
+    max_request_body_bytes: int
+    orphan_job_batch_ttl_hours: int
 
     @property
     def is_production(self) -> bool:
@@ -97,6 +99,14 @@ def get_settings() -> AppSettings:
     if max_resume_pdf_pages < 1 or max_resume_pdf_pages > 100:
         raise RuntimeError("MAX_RESUME_PDF_PAGES must be between 1 and 100")
 
+    max_request_body_bytes = int(os.getenv("MAX_REQUEST_BODY_BYTES", str(6 * 1024 * 1024)))
+    if max_request_body_bytes < 1024 or max_request_body_bytes > 25 * 1024 * 1024:
+        raise RuntimeError("MAX_REQUEST_BODY_BYTES must be between 1024 and 26214400")
+
+    orphan_job_batch_ttl_hours = int(os.getenv("ORPHAN_JOB_BATCH_TTL_HOURS", "48"))
+    if orphan_job_batch_ttl_hours < 1 or orphan_job_batch_ttl_hours > 720:
+        raise RuntimeError("ORPHAN_JOB_BATCH_TTL_HOURS must be between 1 and 720")
+
     return AppSettings(
         app_env=app_env,
         cors_allow_origins=cors_allow_origins,
@@ -104,4 +114,6 @@ def get_settings() -> AppSettings:
         auth_token_ttl_hours=auth_token_ttl_hours,
         max_resume_upload_bytes=max_resume_upload_bytes,
         max_resume_pdf_pages=max_resume_pdf_pages,
+        max_request_body_bytes=max_request_body_bytes,
+        orphan_job_batch_ttl_hours=orphan_job_batch_ttl_hours,
     )

@@ -17,7 +17,7 @@ from api.routes.job_postings import router as job_postings_router
 from api.routes.report import router as report_router
 from api.routes.resume import router as resume_router
 from api.routes.share import router as share_router
-from api.services.database import check_database_ready, initialize_database
+from api.services.database import check_database_ready, cleanup_orphan_job_batches, initialize_database
 from api.services.logging_utils import configure_logging
 from api.services.monitoring import setup_sentry
 from api.services.request_context import get_request_id, set_request_id
@@ -68,6 +68,28 @@ def create_app() -> FastAPI:
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
     )
+
+    @app.middleware("http")
+    async def request_body_size_limit_middleware(request: Request, call_next):
+        if request.method in {"POST", "PUT", "PATCH"}:
+            content_length = request.headers.get("content-length")
+            if content_length:
+                try:
+                    body_bytes = int(content_length)
+                except ValueError:
+                    body_bytes = 0
+                if body_bytes > settings.max_request_body_bytes:
+                    return JSONResponse(
+                        status_code=413,
+                        content={
+                            "detail": (
+                                f"Request body exceeds the maximum size of "
+                                f"{settings.max_request_body_bytes} bytes."
+                            ),
+                        },
+                    )
+
+        return await call_next(request)
 
     @app.middleware("http")
     async def correlation_id_middleware(request: Request, call_next):
@@ -129,6 +151,9 @@ def create_app() -> FastAPI:
         """Ensure local PostgreSQL tables exist before serving requests."""
         logger.info("Applying database migrations at startup")
         initialize_database()
+        deleted = cleanup_orphan_job_batches(max_age_hours=settings.orphan_job_batch_ttl_hours)
+        if deleted:
+            logger.info("Startup orphan cleanup removed %d stale job batch(es)", deleted)
         logger.info("Database migrations complete")
 
     return app

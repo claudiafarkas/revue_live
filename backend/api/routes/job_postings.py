@@ -6,7 +6,7 @@ import psycopg
 from fastapi import APIRouter, Depends, HTTPException, status
 from api.schemas.job_postings import JobPostingsSubmissionRequest, JobPostingsSubmissionResponse
 from api.services.auth import AuthenticatedUser, require_verified_user
-from api.services.credits import WorkflowEligibilityError, check_workflow_eligibility
+from api.services.credits import CreditConsumptionError, WorkflowEligibilityError, check_workflow_eligibility, consume_workflow_credits
 from api.services.database import save_job_postings
 from api.services.tiers import normalize_report_tier
 
@@ -57,6 +57,17 @@ def create_job_postings(
 			status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
 			detail=f"Unable to store job postings in PostgreSQL ({exc.__class__.__name__}).",
 		) from exc
+
+	try:
+		consume_workflow_credits(current_user.uid, job_id, email=current_user.email)
+	except CreditConsumptionError as exc:
+		logger.warning(
+			"Credit consumption failed after postings stored: job_id=%s uid=%s reason=%s",
+			job_id,
+			current_user.uid,
+			exc,
+		)
+		raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 
 	logger.info("Stored job postings successfully: job_id=%s workflow_tier=%s", job_id, workflow_tier)
 

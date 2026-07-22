@@ -725,6 +725,13 @@ def generate_premium_sections_for_job(
     results: dict[str, dict[str, Any]] = {}
 
     for section_key in section_keys:
+        cached = get_section_record(report_json, section_key)
+        if cached:
+            cached_status = cached.get("status")
+            if cached_status in {"ready", "failed"}:
+                results[section_key] = cached
+                continue
+
         if is_section_ready(report_json, section_key):
             record = get_section_record(report_json, section_key)
             if record:

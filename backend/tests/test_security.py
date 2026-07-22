@@ -48,16 +48,19 @@ def test_openapi_docs_enabled_in_local(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_should_queue_pipeline_after_resume_matrix() -> None:
-    assert should_queue_pipeline_after_resume(None, credits_already_consumed=False) is True
+    assert should_queue_pipeline_after_resume(None) is False
+
+    awaiting_state = {"credits_consumed": True, "report_status": "queued_for_processing", "report_available": False}
+    assert should_queue_pipeline_after_resume(awaiting_state) is True
 
     completed_state = {"credits_consumed": True, "report_status": "completed", "report_available": True}
-    assert should_queue_pipeline_after_resume(completed_state, credits_already_consumed=True) is False
+    assert should_queue_pipeline_after_resume(completed_state) is False
 
     processing_state = {"credits_consumed": True, "report_status": "processing", "report_available": False}
-    assert should_queue_pipeline_after_resume(processing_state, credits_already_consumed=True) is False
+    assert should_queue_pipeline_after_resume(processing_state) is False
 
     failed_state = {"credits_consumed": True, "report_status": "failed", "report_available": False}
-    assert should_queue_pipeline_after_resume(failed_state, credits_already_consumed=True) is True
+    assert should_queue_pipeline_after_resume(failed_state) is True
 
 
 def test_supabase_user_email_verified_requires_confirmation_timestamp() -> None:
@@ -186,3 +189,58 @@ def test_shared_report_response_omits_job_id(monkeypatch: pytest.MonkeyPatch) ->
     assert "job_id" not in body
     assert body["status"] == "completed"
     assert body["overview"]["summary"]["fit_label"] == "moderate"
+
+
+def test_request_body_size_limit_rejects_oversized_payload(production_client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("MAX_REQUEST_BODY_BYTES", "1024")
+
+    client = TestClient(create_app())
+    response = client.post(
+        "/api/user/workflow/start",
+        content=b"x" * 1500,
+        headers={
+            "Authorization": "Bearer test-token",
+            "Content-Type": "application/json",
+            "Content-Length": "1500",
+        },
+    )
+    assert response.status_code == 413
+
+
+def test_job_postings_consumes_workflow_credits(monkeypatch: pytest.MonkeyPatch) -> None:
+    from api.services.auth import AuthenticatedUser, require_verified_user
+
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("CORS_ALLOW_ORIGINS", "https://app.example.com")
+    monkeypatch.setenv("JWT_SECRET", "production-test-secret-with-enough-length")
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "false")
+
+    consumed: list[str] = []
+
+    monkeypatch.setattr("api.routes.job_postings.save_job_postings", lambda **_kwargs: None)
+    monkeypatch.setattr(
+        "api.routes.job_postings.check_workflow_eligibility",
+        lambda *_args, **_kwargs: None,
+    )
+    monkeypatch.setattr(
+        "api.routes.job_postings.consume_workflow_credits",
+        lambda _uid, job_id, **_: consumed.append(job_id) or "trial",
+    )
+
+    client = TestClient(create_app())
+    client.app.dependency_overrides[require_verified_user] = lambda: AuthenticatedUser(
+        uid="user-1",
+        email="user@example.com",
+    )
+
+    response = client.post(
+        "/api/job-postings",
+        json={
+            "postings": ["a" * 80, "b" * 80, "c" * 80],
+            "workflow_tier": "trial",
+        },
+        headers={"Authorization": "Bearer test-token"},
+    )
+    assert response.status_code == 202
+    assert len(consumed) == 1
+    assert consumed[0].startswith("revue-")
