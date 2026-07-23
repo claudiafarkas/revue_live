@@ -466,7 +466,6 @@ type ReportSummary = {
   embeddingSimilarity: string;
   combinedFitScore: string;
   fitLabel: string;
-  analysisMode: string;
 };
 
 type RoleGuidance = {
@@ -1010,10 +1009,6 @@ function buildSections(content: ReportContent | null): RenderSection[] {
   ];
 }
 
-function formatAnalysisMode(summary: ReportContent['report_json']['summary']) {
-  return summary?.llm_enhanced ? 'Gemini-enhanced' : 'Local heuristic';
-}
-
 function buildSummary(content: ReportContent | null): ReportSummary {
   const summary = content?.report_json.summary || {};
   const matchRaw = summary.match_score;
@@ -1024,7 +1019,6 @@ function buildSummary(content: ReportContent | null): ReportSummary {
     embeddingSimilarity: toPercent(embeddingRaw),
     combinedFitScore: hasNumericScores ? formatAverageFitScore(matchRaw, embeddingRaw) : 'n/a',
     fitLabel: summary.fit_label ? summary.fit_label.toUpperCase() : 'N/A',
-    analysisMode: formatAnalysisMode(summary),
   };
 }
 
@@ -1138,7 +1132,6 @@ export function buildPreviewHtml(content: ReportContent | null, resumePdfObjectU
   const matchScore = toPercent(summary.match_score);
   const fitLabel = summary.fit_label ? escapeHtml(summary.fit_label.toUpperCase()) : 'N/A';
   const embeddingSimilarity = escapeHtml(toPercent(summary.embedding_similarity));
-  const analysisMode = escapeHtml(formatAnalysisMode(summary));
   const safeMatchScore = escapeHtml(matchScore);
   const safeJobId = escapeHtml(content.job_id);
   const humanStatus = escapeHtml(formatPipelineStatus(content.status, content.stage));
@@ -1204,7 +1197,6 @@ export function buildPreviewHtml(content: ReportContent | null, resumePdfObjectU
   <div style="border-bottom:2px solid #202625;padding-bottom:16px;margin-bottom:8px;">
     <h1 style="margin:0 0 4px;font-size:32px;letter-spacing:-0.01em;">Revue Report</h1>
     <p style="margin:0;color:#5b6662;font-size:13px;">Report ID: ${safeJobId} &nbsp;·&nbsp; ${humanStatus}</p>
-    <p style="margin:6px 0 0;color:#5b6662;font-size:12px;">Analysis mode: ${analysisMode}</p>
   </div>
   ${metricsMarkup}
   ${sectionMarkup}
@@ -1730,7 +1722,6 @@ export function ReportPage() {
           <div className="report-meta__identity">
             <p className="eyebrow">Report Metadata</p>
             <p className="report-meta__id">{reportContent ? `Report ID: ${reportContent.job_id}` : 'Report ID pending'}</p>
-            <p className="report-meta__status">Analysis mode: {reportSummary.analysisMode}</p>
             <p className="report-meta__status">
               {reportContent
                 ? formatPipelineStatus(reportContent.status, reportContent.stage)

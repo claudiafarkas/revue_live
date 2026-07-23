@@ -12,6 +12,7 @@ export function SignupPage() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const nextPath = useMemo(() => {
@@ -28,6 +29,7 @@ export function SignupPage() {
 
   async function handleEmailSignup() {
     setError('');
+    setSuccessMessage('');
 
     if (password.length < 8) {
       setError('Password must be at least 8 characters.');
@@ -43,7 +45,14 @@ export function SignupPage() {
 
     try {
       workflowLog.info('auth', 'Signup attempt', { email: email.trim() });
-      await signUpWithEmail(email.trim(), password);
+      const result = await signUpWithEmail(email.trim(), password);
+      if (result.requiresEmailVerification) {
+        setSuccessMessage(
+          'Account created successfully. A verification email was sent to the email address you provided.',
+        );
+        return;
+      }
+
       await router.replace(nextPath);
     } catch (signUpError) {
       const message = signUpError instanceof Error ? signUpError.message : 'Unable to create your account right now.';
@@ -107,16 +116,25 @@ export function SignupPage() {
             </label>
 
             {error ? <p className="auth-card__error">{error}</p> : null}
+            {successMessage ? <p className="auth-card__success">{successMessage}</p> : null}
           </div>
 
           <div className="auth-card__actions">
-            <button type="button" className="button button--primary auth-card__button" onClick={handleEmailSignup} disabled={isSubmitting}>
-              {isSubmitting ? 'Creating account...' : 'Create account'}
+            <button type="button" className="button button--primary auth-card__button" onClick={handleEmailSignup} disabled={isSubmitting || Boolean(successMessage)}>
+              {isSubmitting ? 'Creating account...' : successMessage ? 'Check your email' : 'Create account'}
             </button>
           </div>
 
           <p className="auth-card__switch">
-            Already have an account? <Link href="/login">Sign in</Link>
+            {successMessage ? (
+              <>
+                Verified already? <Link href="/login">Sign in</Link>
+              </>
+            ) : (
+              <>
+                Already have an account? <Link href="/login">Sign in</Link>
+              </>
+            )}
           </p>
         </div>
       </div>

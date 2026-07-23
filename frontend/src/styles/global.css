@@ -2185,9 +2185,16 @@ main {
   margin-top: 1px;
 }
 
+.account-plan-card__badge--full {
+  width: 100%;
+  box-sizing: border-box;
+  white-space: nowrap;
+  margin-top: 0;
+}
+
 .account-plan-card__header {
   display: grid;
-  gap: 4px;
+  gap: 8px;
   min-height: 88px;
   align-content: start;
 }

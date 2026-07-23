@@ -23,14 +23,16 @@ type BuyCreditsModalProps = {
 };
 
 const SINGLE_PURCHASES = [
-  { label: 'Basic report', credits: TIER_CREDIT_COST.basic, price: TIER_PRICES.basic },
-  { label: 'Mid report', credits: TIER_CREDIT_COST.mid, price: TIER_PRICES.mid },
-  { label: 'Premium report', credits: TIER_CREDIT_COST.premium, price: TIER_PRICES.premium },
+  { productId: 'basic', label: 'Basic report', credits: TIER_CREDIT_COST.basic, price: TIER_PRICES.basic },
+  { productId: 'mid', label: 'Mid report', credits: TIER_CREDIT_COST.mid, price: TIER_PRICES.mid },
+  { productId: 'premium', label: 'Premium report', credits: TIER_CREDIT_COST.premium, price: TIER_PRICES.premium },
 ];
 
 export function BuyCreditsModal({ isOpen, credits, onClose }: BuyCreditsModalProps) {
   const [bundles, setBundles] = useState<CreditBundle[]>([]);
   const [loadingBundles, setLoadingBundles] = useState(false);
+  const [checkoutProductId, setCheckoutProductId] = useState<string | null>(null);
+  const [checkoutError, setCheckoutError] = useState('');
 
   useEffect(() => {
     if (!isOpen) {
@@ -65,6 +67,44 @@ export function BuyCreditsModal({ isOpen, credits, onClose }: BuyCreditsModalPro
     };
   }, [isOpen]);
 
+  useEffect(() => {
+    if (!isOpen) {
+      setCheckoutError('');
+      setCheckoutProductId(null);
+    }
+  }, [isOpen]);
+
+  async function startCheckout(productId: string) {
+    setCheckoutError('');
+    setCheckoutProductId(productId);
+
+    try {
+      const response = await authenticatedApiFetch('/payments/checkout-session', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ product_id: productId }),
+      });
+      const body = (await readJsonResponse(response)) as { url?: string; detail?: string } | null;
+
+      if (!response.ok || !body?.url) {
+        const detail =
+          body && typeof body.detail === 'string'
+            ? body.detail
+            : 'Unable to start checkout. Please try again.';
+        throw new Error(detail);
+      }
+
+      window.location.href = body.url;
+    } catch (checkoutStartError) {
+      const message =
+        checkoutStartError instanceof Error ? checkoutStartError.message : 'Unable to start checkout.';
+      setCheckoutError(message);
+      setCheckoutProductId(null);
+    }
+  }
+
   if (!isOpen) {
     return null;
   }
@@ -96,19 +136,30 @@ export function BuyCreditsModal({ isOpen, credits, onClose }: BuyCreditsModalPro
 
         <CreditBreakdown variant="panel" />
 
+        {checkoutError ? (
+          <p className="field-group__message field-group__message--error">{checkoutError}</p>
+        ) : null}
+
         <div className="buy-credits-modal__section">
           <h3>Single purchases</h3>
           <ul className="buy-credits-modal__options">
             {SINGLE_PURCHASES.map((option) => (
-              <li key={option.label} className="buy-credits-modal__option">
+              <li key={option.productId} className="buy-credits-modal__option">
                 <div>
                   <strong>{option.label}</strong>
                   <span>
                     {option.credits} credit{option.credits === 1 ? '' : 's'} · {option.price}
                   </span>
                 </div>
-                <button type="button" className="button button--secondary" disabled title="Stripe checkout coming soon">
-                  Buy
+                <button
+                  type="button"
+                  className="button button--secondary"
+                  disabled={checkoutProductId !== null}
+                  onClick={() => {
+                    void startCheckout(option.productId);
+                  }}
+                >
+                  {checkoutProductId === option.productId ? 'Redirecting...' : 'Buy'}
                 </button>
               </li>
             ))}
@@ -131,8 +182,15 @@ export function BuyCreditsModal({ isOpen, credits, onClose }: BuyCreditsModalPro
                   </span>
                   <span className="buy-credits-modal__option-note">{bundle.description}</span>
                 </div>
-                <button type="button" className="button button--secondary" disabled title="Stripe checkout coming soon">
-                  Buy bundle
+                <button
+                  type="button"
+                  className="button button--secondary"
+                  disabled={checkoutProductId !== null}
+                  onClick={() => {
+                    void startCheckout(bundle.bundle_id);
+                  }}
+                >
+                  {checkoutProductId === bundle.bundle_id ? 'Redirecting...' : 'Buy bundle'}
                 </button>
               </li>
             ))}
@@ -140,7 +198,7 @@ export function BuyCreditsModal({ isOpen, credits, onClose }: BuyCreditsModalPro
         </div>
 
         <p className="buy-credits-modal__notice">
-          Secure checkout via Stripe is coming soon. Until then, contact support if you need credits added manually.
+          Secure checkout is powered by Stripe. You&apos;ll be redirected to complete payment, then returned here.
         </p>
       </div>
     </div>

@@ -18,7 +18,6 @@ type ReportSummary = {
   embeddingSimilarity: string;
   combinedFitScore: string;
   fitLabel: string;
-  analysisMode: string;
 };
 
 type FitBandLabel = {
@@ -670,8 +669,7 @@ export function buildMergedReportPdfHtml(input: ReportPdfInput): string {
 <body>
   <header class="doc-header">
     <h1>Revue Report</h1>
-    <p class="doc-meta">Report ID: ${escapeHtml(input.jobId)} · ${escapeHtml(humanStatus)}</p>
-    <p class="doc-meta">Analysis mode: ${escapeHtml(input.reportSummary.analysisMode)} · Tier: ${escapeHtml(input.access.report_tier)}</p>
+    <p class="doc-meta">Report ID: ${escapeHtml(input.jobId)} · ${escapeHtml(humanStatus)} · Tier: ${escapeHtml(input.access.report_tier)}</p>
     <p class="doc-meta">This PDF merges the same tab content visible in your report workflow.</p>
   </header>
   ${tabSections.join('')}

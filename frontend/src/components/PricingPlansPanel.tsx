@@ -28,8 +28,8 @@ export function PricingPlansPanel({
       <div className="account-plan-grid">
         {pricingPlans.map((plan) => (
           <article key={plan.name} className={plan.cardClass} aria-label={`${plan.name} plan`}>
-            <p className="account-plan-card__badge">{plan.badge}</p>
             <div className="account-plan-card__header">
+              <p className="account-plan-card__badge account-plan-card__badge--full">{plan.badge}</p>
               <h3>{plan.name}</h3>
               <p className="account-plan-card__price">
                 {plan.price}

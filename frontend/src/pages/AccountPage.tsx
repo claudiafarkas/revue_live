@@ -144,10 +144,11 @@ function compareSelectionLabel(item: HistoryItem): string {
 export function AccountPage() {
   const router = useRouter();
   const { user, loading } = useAuth();
-  const { credits, loading: creditsLoading } = useCredits();
+  const { credits, loading: creditsLoading, refreshCredits } = useCredits();
   const { previewTier: adminPreviewTier } = useAdminReportTierPreview();
   const [activeTab, setActiveTab] = useState<'profile' | 'history' | 'plans'>('profile');
   const [buyCreditsOpen, setBuyCreditsOpen] = useState(false);
+  const [purchaseNotice, setPurchaseNotice] = useState('');
 
   useEffect(() => {
     const tab = router.query.tab;
@@ -157,7 +158,24 @@ export function AccountPage() {
     if (router.query.buy === '1') {
       setBuyCreditsOpen(true);
     }
-  }, [router.query.tab, router.query.buy]);
+
+    const purchase = router.query.purchase;
+    if (purchase === 'success') {
+      setActiveTab('plans');
+      setPurchaseNotice('Payment received. Credits may take a few seconds to appear.');
+      void refreshCredits();
+      const retryTimer = window.setTimeout(() => {
+        void refreshCredits();
+      }, 4000);
+      return () => {
+        window.clearTimeout(retryTimer);
+      };
+    }
+    if (purchase === 'cancelled') {
+      setActiveTab('plans');
+      setPurchaseNotice('Checkout was cancelled. No charges were made.');
+    }
+  }, [router.query.tab, router.query.buy, router.query.purchase, refreshCredits]);
 
   const [historyItems, setHistoryItems] = useState<HistoryItem[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -584,6 +602,10 @@ export function AccountPage() {
           </section>
         ) : (
           <section className="account-view account-plans" aria-label="Available plans">
+            {purchaseNotice ? (
+              <p className="field-group__message account-plans__purchase-notice">{purchaseNotice}</p>
+            ) : null}
+
             <div className="account-credit-card account-credit-card--plans">
               <div>
                 <p className="eyebrow">Your balance</p>

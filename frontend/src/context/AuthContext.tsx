@@ -14,7 +14,7 @@ import { workflowLog } from '../utils/workflowLogger';
 type AuthContextValue = {
   user: AuthUser | null;
   loading: boolean;
-  signUpWithEmail: (email: string, password: string) => Promise<void>;
+  signUpWithEmail: (email: string, password: string) => Promise<{ requiresEmailVerification: boolean }>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   sendPasswordResetEmail: (email: string) => Promise<void>;
   updatePassword: (password: string) => Promise<void>;
@@ -106,8 +106,13 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
     const session = data.session;
     const user = data.user;
-    if (!session?.access_token || !user?.id || !user.email) {
-      throw new Error('Signup succeeded but no active session was returned.');
+    if (!user?.id || !user.email) {
+      throw new Error('Signup failed. Please try again.');
+    }
+
+    if (!session?.access_token) {
+      workflowLog.info('auth', 'Signup pending email verification', { userId: user.id, email: user.email });
+      return { requiresEmailVerification: true };
     }
 
     const authUser: AuthUser = {
@@ -117,6 +122,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     setAuth(session.access_token, authUser);
     setUser(authUser);
     workflowLog.info('auth', 'Signup complete', { userId: authUser.user_id, email: authUser.email });
+    return { requiresEmailVerification: false };
   }, []);
 
   const signInWithEmail = useCallback(async (email: string, password: string) => {
