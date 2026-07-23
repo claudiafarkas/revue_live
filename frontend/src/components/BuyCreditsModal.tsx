@@ -3,7 +3,7 @@ import { CreditBreakdown } from './CreditBreakdown';
 import { TIER_PRICES } from '../data/pricing';
 import { TIER_CREDIT_COST } from '../types/credits';
 import type { UserCreditsResponse } from '../types/credits';
-import { authenticatedApiFetch, readJsonResponse } from '../utils/api';
+import { authenticatedApiFetch, getApiBaseUrl, readJsonResponse } from '../utils/api';
 import { formatPriceCents } from '../utils/formatPrice';
 
 type CreditBundle = {
@@ -14,6 +14,11 @@ type CreditBundle = {
   total_credits: number;
   price_cents: number;
   description: string;
+};
+
+type PaymentsStatus = {
+  checkout_enabled: boolean;
+  configured_products: string[];
 };
 
 type BuyCreditsModalProps = {
@@ -28,9 +33,24 @@ const SINGLE_PURCHASES = [
   { productId: 'premium', label: 'Premium report', credits: TIER_CREDIT_COST.premium, price: TIER_PRICES.premium },
 ];
 
+async function fetchPaymentsStatus(): Promise<PaymentsStatus | null> {
+  try {
+    const response = await fetch(`${getApiBaseUrl()}/payments/status`);
+    const body = (await readJsonResponse(response)) as PaymentsStatus | null;
+    if (!response.ok || !body || typeof body.checkout_enabled !== 'boolean') {
+      return null;
+    }
+    return body;
+  } catch {
+    return null;
+  }
+}
+
 export function BuyCreditsModal({ isOpen, credits, onClose }: BuyCreditsModalProps) {
   const [bundles, setBundles] = useState<CreditBundle[]>([]);
   const [loadingBundles, setLoadingBundles] = useState(false);
+  const [paymentsStatus, setPaymentsStatus] = useState<PaymentsStatus | null>(null);
+  const [loadingStatus, setLoadingStatus] = useState(false);
   const [checkoutProductId, setCheckoutProductId] = useState<string | null>(null);
   const [checkoutError, setCheckoutError] = useState('');
 
@@ -41,26 +61,33 @@ export function BuyCreditsModal({ isOpen, credits, onClose }: BuyCreditsModalPro
 
     let cancelled = false;
 
-    async function loadBundles() {
+    async function loadModalData() {
       setLoadingBundles(true);
-      try {
-        const response = await authenticatedApiFetch('/user/bundles');
-        const body = (await readJsonResponse(response)) as CreditBundle[] | { detail?: string } | null;
-        if (!cancelled && response.ok && Array.isArray(body)) {
-          setBundles(body);
-        }
-      } catch {
-        if (!cancelled) {
-          setBundles([]);
-        }
-      } finally {
-        if (!cancelled) {
-          setLoadingBundles(false);
-        }
+      setLoadingStatus(true);
+      setCheckoutError('');
+
+      const [bundlesResponse, status] = await Promise.all([
+        authenticatedApiFetch('/user/bundles').catch(() => null),
+        fetchPaymentsStatus(),
+      ]);
+
+      if (cancelled) {
+        return;
       }
+
+      if (bundlesResponse?.ok) {
+        const body = (await readJsonResponse(bundlesResponse)) as CreditBundle[] | null;
+        setBundles(Array.isArray(body) ? body : []);
+      } else {
+        setBundles([]);
+      }
+
+      setPaymentsStatus(status);
+      setLoadingBundles(false);
+      setLoadingStatus(false);
     }
 
-    void loadBundles();
+    void loadModalData();
 
     return () => {
       cancelled = true;
@@ -111,6 +138,27 @@ export function BuyCreditsModal({ isOpen, credits, onClose }: BuyCreditsModalPro
 
   const creditBalance = credits?.credit_balance ?? 0;
   const onTrial = credits?.is_admin || (credits?.free_reports_remaining ?? 0) > 0;
+  const checkoutReady = paymentsStatus?.checkout_enabled === true;
+
+  function isProductReady(productId: string): boolean {
+    return checkoutReady && (paymentsStatus?.configured_products.includes(productId) ?? false);
+  }
+
+  function checkoutDisabledReason(productId: string): string | undefined {
+    if (loadingStatus) {
+      return 'Checking checkout availability...';
+    }
+    if (!paymentsStatus) {
+      return 'Unable to reach the payment service. Is the backend running?';
+    }
+    if (!paymentsStatus.checkout_enabled) {
+      return 'Stripe is not configured on the server yet.';
+    }
+    if (!isProductReady(productId)) {
+      return 'This product is missing a Stripe price ID in server config.';
+    }
+    return undefined;
+  }
 
   return (
     <div className="buy-credits-modal" role="dialog" aria-modal="true" aria-labelledby="buy-credits-title">
@@ -136,6 +184,14 @@ export function BuyCreditsModal({ isOpen, credits, onClose }: BuyCreditsModalPro
 
         <CreditBreakdown variant="panel" />
 
+        {loadingStatus ? <p className="field-group__message">Checking checkout availability...</p> : null}
+        {!loadingStatus && !checkoutReady ? (
+          <p className="field-group__message field-group__message--error">
+            {checkoutDisabledReason('basic') ??
+              'Checkout is unavailable. Add Stripe keys to the backend .env and restart the API.'}
+          </p>
+        ) : null}
+
         {checkoutError ? (
           <p className="field-group__message field-group__message--error">{checkoutError}</p>
         ) : null}
@@ -143,26 +199,33 @@ export function BuyCreditsModal({ isOpen, credits, onClose }: BuyCreditsModalPro
         <div className="buy-credits-modal__section">
           <h3>Single purchases</h3>
           <ul className="buy-credits-modal__options">
-            {SINGLE_PURCHASES.map((option) => (
-              <li key={option.productId} className="buy-credits-modal__option">
-                <div>
-                  <strong>{option.label}</strong>
-                  <span>
-                    {option.credits} credit{option.credits === 1 ? '' : 's'} · {option.price}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  className="button button--secondary"
-                  disabled={checkoutProductId !== null}
-                  onClick={() => {
-                    void startCheckout(option.productId);
-                  }}
-                >
-                  {checkoutProductId === option.productId ? 'Redirecting...' : 'Buy'}
-                </button>
-              </li>
-            ))}
+            {SINGLE_PURCHASES.map((option) => {
+              const productReady = isProductReady(option.productId);
+              const disabledReason = checkoutDisabledReason(option.productId);
+              const isRedirecting = checkoutProductId === option.productId;
+
+              return (
+                <li key={option.productId} className="buy-credits-modal__option">
+                  <div>
+                    <strong>{option.label}</strong>
+                    <span>
+                      {option.credits} credit{option.credits === 1 ? '' : 's'} · {option.price}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className={productReady ? 'button button--primary' : 'button button--secondary'}
+                    disabled={!productReady || checkoutProductId !== null}
+                    title={disabledReason}
+                    onClick={() => {
+                      void startCheckout(option.productId);
+                    }}
+                  >
+                    {isRedirecting ? 'Redirecting...' : 'Buy'}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         </div>
 
@@ -173,32 +236,41 @@ export function BuyCreditsModal({ isOpen, credits, onClose }: BuyCreditsModalPro
             <p className="field-group__message">Bundle options are unavailable right now.</p>
           ) : null}
           <ul className="buy-credits-modal__options">
-            {bundles.map((bundle) => (
-              <li key={bundle.bundle_id} className="buy-credits-modal__option buy-credits-modal__option--bundle">
-                <div>
-                  <strong>{bundle.name}</strong>
-                  <span>
-                    {bundle.total_credits} credits · {formatPriceCents(bundle.price_cents)}
-                  </span>
-                  <span className="buy-credits-modal__option-note">{bundle.description}</span>
-                </div>
-                <button
-                  type="button"
-                  className="button button--secondary"
-                  disabled={checkoutProductId !== null}
-                  onClick={() => {
-                    void startCheckout(bundle.bundle_id);
-                  }}
-                >
-                  {checkoutProductId === bundle.bundle_id ? 'Redirecting...' : 'Buy bundle'}
-                </button>
-              </li>
-            ))}
+            {bundles.map((bundle) => {
+              const productReady = isProductReady(bundle.bundle_id);
+              const disabledReason = checkoutDisabledReason(bundle.bundle_id);
+              const isRedirecting = checkoutProductId === bundle.bundle_id;
+
+              return (
+                <li key={bundle.bundle_id} className="buy-credits-modal__option buy-credits-modal__option--bundle">
+                  <div>
+                    <strong>{bundle.name}</strong>
+                    <span>
+                      {bundle.total_credits} credits · {formatPriceCents(bundle.price_cents)}
+                    </span>
+                    <span className="buy-credits-modal__option-note">{bundle.description}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className={productReady ? 'button button--primary' : 'button button--secondary'}
+                    disabled={!productReady || checkoutProductId !== null}
+                    title={disabledReason}
+                    onClick={() => {
+                      void startCheckout(bundle.bundle_id);
+                    }}
+                  >
+                    {isRedirecting ? 'Redirecting...' : 'Buy bundle'}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         </div>
 
         <p className="buy-credits-modal__notice">
-          Secure checkout is powered by Stripe. You&apos;ll be redirected to complete payment, then returned here.
+          {checkoutReady
+            ? "Secure checkout is powered by Stripe. You'll be redirected to complete payment, then returned here."
+            : 'Once Stripe is configured locally, restart the backend and reopen this modal.'}
         </p>
       </div>
     </div>
