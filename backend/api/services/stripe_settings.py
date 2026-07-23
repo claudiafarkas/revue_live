@@ -20,6 +20,9 @@ PRODUCT_STRIPE_PRICE_ENV_KEYS: dict[str, str] = {
     "full_search": "STRIPE_PRICE_BUNDLE_FULL_SEARCH",
 }
 
+# Managed Payments requires Stripe API 2025-03-31.basil or later.
+DEFAULT_STRIPE_API_VERSION = "2025-03-31.basil"
+
 
 @dataclass(frozen=True)
 class StripeSettings:
@@ -30,6 +33,8 @@ class StripeSettings:
     success_url: str
     cancel_url: str
     price_ids_by_product: dict[str, str]
+    api_version: str
+    managed_payments: bool
 
     @property
     def configured(self) -> bool:
@@ -56,6 +61,10 @@ def get_stripe_settings() -> StripeSettings:
             "http://localhost:3101/account?tab=plans&purchase=cancelled",
         ).strip(),
         price_ids_by_product=price_ids_by_product,
+        api_version=os.getenv("STRIPE_API_VERSION", DEFAULT_STRIPE_API_VERSION).strip()
+        or DEFAULT_STRIPE_API_VERSION,
+        managed_payments=os.getenv("STRIPE_MANAGED_PAYMENTS", "true").strip().lower()
+        in {"1", "true", "yes"},
     )
 
 

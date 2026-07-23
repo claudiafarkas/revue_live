@@ -46,6 +46,26 @@ class StripeWebhookError(Exception):
 
 def _configure_stripe(settings: StripeSettings) -> None:
     stripe.api_key = settings.secret_key
+    stripe.api_version = settings.api_version
+
+
+def _checkout_session_params(settings: StripeSettings, *, user_uid: str, product: PurchasableProduct, price_id: str) -> dict[str, Any]:
+    """Build Stripe Checkout Session params for one-time credit purchase."""
+    params: dict[str, Any] = {
+        "mode": "payment",
+        "line_items": [{"price": price_id, "quantity": 1}],
+        "success_url": settings.success_url,
+        "cancel_url": settings.cancel_url,
+        "client_reference_id": user_uid,
+        "metadata": {
+            "user_uid": user_uid,
+            "product_id": product.product_id,
+            "credits_to_grant": str(product.credits),
+        },
+    }
+    if settings.managed_payments:
+        params["managed_payments"] = {"enabled": True}
+    return params
 
 
 def create_checkout_session(*, user_uid: str, product_id: str) -> str:
@@ -79,16 +99,12 @@ def create_checkout_session(*, user_uid: str, product_id: str) -> str:
 
     try:
         session = stripe.checkout.Session.create(
-            mode="payment",
-            line_items=[{"price": price_id, "quantity": 1}],
-            success_url=settings.success_url,
-            cancel_url=settings.cancel_url,
-            client_reference_id=user_uid,
-            metadata={
-                "user_uid": user_uid,
-                "product_id": product.product_id,
-                "credits_to_grant": str(product.credits),
-            },
+            **_checkout_session_params(
+                settings,
+                user_uid=user_uid,
+                product=product,
+                price_id=price_id,
+            )
         )
     except stripe.StripeError as exc:
         stripe_message, stripe_code = _format_stripe_error(exc)
