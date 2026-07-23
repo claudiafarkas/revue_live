@@ -20,3 +20,20 @@ class PaymentsStatusResponse(BaseModel):
 
     checkout_enabled: bool
     configured_products: list[str]
+
+
+class PaymentProductDiagnostic(BaseModel):
+    """Stripe validation result for one configured product."""
+
+    product_id: str
+    price_id_suffix: str
+    ok: bool
+    error: str | None = None
+
+
+class PaymentsDiagnosticsResponse(BaseModel):
+    """Stripe configuration diagnostics for local debugging."""
+
+    checkout_enabled: bool
+    secret_key_mode: str | None = None
+    products: list[PaymentProductDiagnostic]

@@ -6,14 +6,22 @@ import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
-from api.schemas.payments import CheckoutSessionRequest, CheckoutSessionResponse, PaymentsStatusResponse
+from api.schemas.payments import (
+    CheckoutSessionRequest,
+    CheckoutSessionResponse,
+    PaymentProductDiagnostic,
+    PaymentsDiagnosticsResponse,
+    PaymentsStatusResponse,
+)
 from api.services.auth import AuthenticatedUser, get_current_user
+from api.services.settings import get_settings
 from api.services.stripe_payments import (
     StripeCheckoutError,
     StripeConfigurationError,
     StripeWebhookError,
     construct_stripe_event,
     create_checkout_session,
+    diagnose_stripe_products,
     process_checkout_session_completed,
 )
 from api.services.stripe_settings import get_stripe_settings, stripe_checkout_enabled
@@ -31,6 +39,31 @@ def payments_status_route() -> PaymentsStatusResponse:
     return PaymentsStatusResponse(
         checkout_enabled=stripe_checkout_enabled(),
         configured_products=sorted(settings.price_ids_by_product.keys()),
+    )
+
+
+@router.get("/diagnostics", response_model=PaymentsDiagnosticsResponse)
+def payments_diagnostics_route() -> PaymentsDiagnosticsResponse:
+    """Validate Stripe price IDs (local/staging only)."""
+    if get_settings().is_production:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Not found.",
+        )
+
+    settings = get_stripe_settings()
+    secret_key = settings.secret_key
+    secret_key_mode = None
+    if secret_key.startswith("sk_test_"):
+        secret_key_mode = "test"
+    elif secret_key.startswith("sk_live_"):
+        secret_key_mode = "live"
+
+    diagnostics = diagnose_stripe_products()
+    return PaymentsDiagnosticsResponse(
+        checkout_enabled=stripe_checkout_enabled(),
+        secret_key_mode=secret_key_mode,
+        products=[PaymentProductDiagnostic(**item) for item in diagnostics],
     )
 
 

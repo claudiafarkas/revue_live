@@ -4,6 +4,12 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+# Ensure project-root .env is loaded before reading Stripe vars (backend may start from backend/).
+load_dotenv(Path(__file__).resolve().parents[3] / ".env")
 
 
 PRODUCT_STRIPE_PRICE_ENV_KEYS: dict[str, str] = {

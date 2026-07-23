@@ -9,7 +9,6 @@ import stripe
 
 from api.services.credits import grant_purchased_credits
 from api.services.stripe_settings import StripeSettings, get_stripe_settings, validate_stripe_price_id
-from api.services.settings import get_settings
 from api.services.tiers import PurchasableProduct, get_purchasable_product
 
 logger = logging.getLogger(__name__)
@@ -100,13 +99,17 @@ def create_checkout_session(*, user_uid: str, product_id: str) -> str:
             stripe_code,
             stripe_message,
         )
-        app_settings = get_settings()
-        if app_settings.app_env == "local":
-            detail = f"Stripe error: {stripe_message}"
-            if stripe_code:
-                detail = f"{detail} ({stripe_code})"
-            raise StripeCheckoutError(detail, stripe_code=stripe_code) from exc
-        raise StripeCheckoutError("Unable to create Stripe checkout session.", stripe_code=stripe_code) from exc
+        detail = stripe_message or "Unable to create Stripe checkout session."
+        if stripe_code:
+            detail = f"{detail} ({stripe_code})"
+        raise StripeCheckoutError(detail, stripe_code=stripe_code) from exc
+    except Exception as exc:
+        logger.exception(
+            "Unexpected checkout session failure: uid=%s product_id=%s",
+            user_uid,
+            product_id,
+        )
+        raise StripeCheckoutError(f"Checkout setup failed: {exc}") from exc
 
     checkout_url = session.url
     if not isinstance(checkout_url, str) or not checkout_url:
@@ -119,6 +122,54 @@ def create_checkout_session(*, user_uid: str, product_id: str) -> str:
         session.id,
     )
     return checkout_url
+
+
+def diagnose_stripe_products() -> list[dict[str, str | bool | None]]:
+    """Validate configured Stripe price IDs against the Stripe API."""
+    settings = get_stripe_settings()
+    results: list[dict[str, str | bool | None]] = []
+
+    if not settings.secret_key:
+        return results
+
+    _configure_stripe(settings)
+
+    for product_id, price_id in sorted(settings.price_ids_by_product.items()):
+        suffix = price_id[-8:] if len(price_id) >= 8 else price_id
+        config_error = validate_stripe_price_id(product_id, price_id)
+        if config_error:
+            results.append(
+                {
+                    "product_id": product_id,
+                    "price_id_suffix": suffix,
+                    "ok": False,
+                    "error": config_error,
+                }
+            )
+            continue
+
+        try:
+            stripe.Price.retrieve(price_id)
+            results.append(
+                {
+                    "product_id": product_id,
+                    "price_id_suffix": suffix,
+                    "ok": True,
+                    "error": None,
+                }
+            )
+        except stripe.StripeError as exc:
+            message, _code = _format_stripe_error(exc)
+            results.append(
+                {
+                    "product_id": product_id,
+                    "price_id_suffix": suffix,
+                    "ok": False,
+                    "error": message,
+                }
+            )
+
+    return results
 
 
 def _product_description(product: PurchasableProduct) -> str:
