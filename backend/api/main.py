@@ -12,6 +12,7 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
 from api.routes.admin import router as admin_router
+from api.routes.payments import router as payments_router, webhook_router as stripe_webhook_router
 from api.routes.user import router as user_router
 from api.routes.job_postings import router as job_postings_router
 from api.routes.report import router as report_router
@@ -145,6 +146,8 @@ def create_app() -> FastAPI:
     app.include_router(share_router, prefix="/api")
     app.include_router(report_router, prefix="/api")
     app.include_router(admin_router, prefix="/api")
+    app.include_router(payments_router, prefix="/api")
+    app.include_router(stripe_webhook_router, prefix="/api")
 
     @app.on_event("startup")
     def setup_database() -> None:

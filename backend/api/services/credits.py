@@ -171,6 +171,128 @@ def check_workflow_eligibility(
     return snapshot
 
 
+@dataclass(frozen=True)
+class CreditPurchaseResult:
+    """Result of granting purchased credits from Stripe."""
+
+    user_uid: str
+    credits_granted: int
+    credit_balance: int
+    already_processed: bool
+
+
+def grant_purchased_credits(
+    user_uid: str,
+    *,
+    credits: int,
+    product_id: str,
+    description: str,
+    stripe_session_id: str,
+    stripe_event_id: str,
+) -> CreditPurchaseResult:
+    """Grant credits idempotently after a successful Stripe checkout session."""
+    if credits <= 0:
+        raise ValueError("credits must be positive")
+
+    with psycopg.connect(connection_string()) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO user_credits (user_uid)
+                VALUES (%s)
+                ON CONFLICT (user_uid) DO NOTHING;
+                """,
+                (user_uid,),
+            )
+            cur.execute(
+                """
+                INSERT INTO stripe_checkout_events (
+                    stripe_event_id,
+                    stripe_session_id,
+                    user_uid,
+                    product_id,
+                    credits_granted
+                )
+                VALUES (%s, %s, %s, %s, %s)
+                ON CONFLICT (stripe_event_id) DO NOTHING
+                RETURNING stripe_event_id;
+                """,
+                (stripe_event_id, stripe_session_id, user_uid, product_id, credits),
+            )
+            inserted_event = cur.fetchone()
+            if inserted_event is None:
+                cur.execute(
+                    """
+                    SELECT credit_balance
+                    FROM user_credits
+                    WHERE user_uid = %s;
+                    """,
+                    (user_uid,),
+                )
+                balance_row = cur.fetchone()
+                balance = int(balance_row[0]) if balance_row is not None else 0
+                conn.commit()
+                logger.info(
+                    "Stripe checkout already processed: event_id=%s session_id=%s uid=%s",
+                    stripe_event_id,
+                    stripe_session_id,
+                    user_uid,
+                )
+                return CreditPurchaseResult(
+                    user_uid=user_uid,
+                    credits_granted=0,
+                    credit_balance=balance,
+                    already_processed=True,
+                )
+
+            cur.execute(
+                """
+                UPDATE user_credits
+                SET
+                    credit_balance = credit_balance + %s,
+                    updated_at = NOW()
+                WHERE user_uid = %s
+                RETURNING credit_balance;
+                """,
+                (credits, user_uid),
+            )
+            balance_row = cur.fetchone()
+            if balance_row is None:
+                raise RuntimeError(f"Unable to update credit balance for user_uid={user_uid}")
+
+            bundle_id = product_id if product_id in {"job_search", "full_search"} else None
+            cur.execute(
+                """
+                INSERT INTO credit_transactions (
+                    user_uid,
+                    amount,
+                    transaction_type,
+                    bundle_id,
+                    description
+                )
+                VALUES (%s, %s, 'purchase', %s, %s);
+                """,
+                (user_uid, credits, bundle_id, description),
+            )
+            conn.commit()
+
+    new_balance = int(balance_row[0])
+    logger.info(
+        "Granted purchased credits: uid=%s product_id=%s credits=%d balance=%d session_id=%s",
+        user_uid,
+        product_id,
+        credits,
+        new_balance,
+        stripe_session_id,
+    )
+    return CreditPurchaseResult(
+        user_uid=user_uid,
+        credits_granted=credits,
+        credit_balance=new_balance,
+        already_processed=False,
+    )
+
+
 def build_workflow_start_payload(
     user_uid: str,
     workflow_tier: ReportTier,

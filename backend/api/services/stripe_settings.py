@@ -1,0 +1,59 @@
+"""Stripe configuration loaded from environment variables."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+
+
+PRODUCT_STRIPE_PRICE_ENV_KEYS: dict[str, str] = {
+    "basic": "STRIPE_PRICE_BASIC",
+    "mid": "STRIPE_PRICE_MID",
+    "premium": "STRIPE_PRICE_PREMIUM",
+    "job_search": "STRIPE_PRICE_BUNDLE_JOB_SEARCH",
+    "full_search": "STRIPE_PRICE_BUNDLE_FULL_SEARCH",
+}
+
+
+@dataclass(frozen=True)
+class StripeSettings:
+    """Runtime Stripe settings for checkout and webhooks."""
+
+    secret_key: str
+    webhook_secret: str
+    success_url: str
+    cancel_url: str
+    price_ids_by_product: dict[str, str]
+
+    @property
+    def configured(self) -> bool:
+        return bool(self.secret_key and self.price_ids_by_product)
+
+
+def get_stripe_settings() -> StripeSettings:
+    """Load Stripe settings from environment variables."""
+    price_ids_by_product: dict[str, str] = {}
+    for product_id, env_key in PRODUCT_STRIPE_PRICE_ENV_KEYS.items():
+        value = os.getenv(env_key, "").strip()
+        if value:
+            price_ids_by_product[product_id] = value
+
+    return StripeSettings(
+        secret_key=os.getenv("STRIPE_SECRET_KEY", "").strip(),
+        webhook_secret=os.getenv("STRIPE_WEBHOOK_SECRET", "").strip(),
+        success_url=os.getenv(
+            "STRIPE_SUCCESS_URL",
+            "http://localhost:3101/account?tab=plans&purchase=success",
+        ).strip(),
+        cancel_url=os.getenv(
+            "STRIPE_CANCEL_URL",
+            "http://localhost:3101/account?tab=plans&purchase=cancelled",
+        ).strip(),
+        price_ids_by_product=price_ids_by_product,
+    )
+
+
+def stripe_checkout_enabled() -> bool:
+    """Return True when checkout can be created for at least one product."""
+    settings = get_stripe_settings()
+    return bool(settings.secret_key and settings.success_url and settings.cancel_url and settings.price_ids_by_product)
