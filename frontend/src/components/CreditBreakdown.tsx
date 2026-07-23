@@ -13,14 +13,44 @@ const BREAKDOWN_ROWS = [
 ];
 
 export function CreditBreakdown({ variant = 'inline', className = '' }: CreditBreakdownProps) {
+  if (variant === 'panel') {
+    return (
+      <div
+        className={`credit-breakdown credit-breakdown--panel${className ? ` ${className}` : ''}`}
+        aria-label="Credit pricing breakdown"
+      >
+        <p className="credit-breakdown__heading">Credits per report</p>
+        <div className="credit-breakdown__table-wrap">
+          <table className="credit-breakdown__table">
+            <thead>
+              <tr>
+                <th scope="col">Tier</th>
+                <th scope="col">Credits</th>
+                <th scope="col">Price</th>
+              </tr>
+            </thead>
+            <tbody>
+              {BREAKDOWN_ROWS.map((row) => (
+                <tr key={row.tier}>
+                  <td>{row.tier}</td>
+                  <td>
+                    {row.credits} credit{row.credits === 1 ? '' : 's'}
+                  </td>
+                  <td>{row.price}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
-      className={`credit-breakdown credit-breakdown--${variant}${className ? ` ${className}` : ''}`}
+      className={`credit-breakdown credit-breakdown--inline${className ? ` ${className}` : ''}`}
       aria-label="Credit pricing breakdown"
     >
-      {variant === 'panel' ? (
-        <p className="credit-breakdown__heading">Credits per report</p>
-      ) : null}
       <ul className="credit-breakdown__list">
         {BREAKDOWN_ROWS.map((row) => (
           <li key={row.tier} className="credit-breakdown__item">

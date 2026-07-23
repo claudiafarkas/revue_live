@@ -1560,11 +1560,6 @@ main {
   gap: 8px;
 }
 
-.credit-breakdown--panel .credit-breakdown__list {
-  display: grid;
-  gap: 8px;
-}
-
 .credit-breakdown__item {
   display: inline-flex;
   align-items: center;
@@ -1574,11 +1569,6 @@ main {
   border: 1px solid rgba(29, 42, 38, 0.12);
   background: rgba(255, 255, 255, 0.82);
   font-size: 0.86rem;
-}
-
-.credit-breakdown--panel .credit-breakdown__item {
-  border-radius: 12px;
-  justify-content: space-between;
 }
 
 .credit-breakdown__credits {
@@ -1593,6 +1583,50 @@ main {
 .credit-breakdown__price {
   font-weight: 600;
   color: #3f5d52;
+}
+
+.credit-breakdown--panel {
+  display: grid;
+  gap: 8px;
+}
+
+.credit-breakdown__table-wrap {
+  overflow-x: auto;
+  border: 1px solid rgba(29, 42, 38, 0.1);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.58);
+}
+
+.credit-breakdown__table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 280px;
+}
+
+.credit-breakdown__table th,
+.credit-breakdown__table td {
+  text-align: left;
+  padding: 10px 14px;
+  border-bottom: 1px solid rgba(29, 42, 38, 0.08);
+  font-size: 0.9rem;
+}
+
+.credit-breakdown__table th {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.72rem;
+  color: #5f6f69;
+  background: rgba(248, 244, 236, 0.82);
+}
+
+.credit-breakdown__table tr:last-child td {
+  border-bottom: none;
+}
+
+.credit-breakdown__table td:nth-child(2),
+.credit-breakdown__table td:nth-child(3) {
+  font-weight: 600;
+  color: #1c2925;
 }
 
 .pricing-plans-panel__breakdown {
@@ -1721,11 +1755,18 @@ main {
 .account-transactions {
   display: grid;
   gap: 12px;
-  margin-top: 28px;
+}
+
+.account-transactions--compact {
+  margin-top: 0;
 }
 
 .account-transactions__intro {
   margin-bottom: 0;
+}
+
+.account-transactions__intro h2 {
+  font-size: 1.35rem;
 }
 
 .account-transactions__table-wrap {
@@ -1733,6 +1774,17 @@ main {
   border: 1px solid rgba(29, 42, 38, 0.1);
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.58);
+}
+
+.account-transactions__table-wrap--scroll {
+  overflow-y: auto;
+  max-height: calc(2.65rem + (2.65rem * 5));
+}
+
+.account-transactions__table-wrap--scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
 }
 
 .account-transactions__table {
@@ -2181,7 +2233,7 @@ main {
   letter-spacing: 0.11em;
   color: #51615b;
   background: rgba(255, 255, 255, 0.65);
-  justify-content: center;
+  justify-content: flex-start;
   margin-top: 1px;
 }
 
@@ -2190,6 +2242,8 @@ main {
   box-sizing: border-box;
   white-space: nowrap;
   margin-top: 0;
+  justify-content: flex-start;
+  text-align: left;
 }
 
 .account-plan-card__header {
@@ -2259,7 +2313,11 @@ main {
 }
 
 .account-plans__trial-banner {
-  margin-bottom: 8px;
+  margin-bottom: 0;
+}
+
+.account-plans__credit-table {
+  margin-top: -4px;
 }
 
 .account-plans__bundles-intro {

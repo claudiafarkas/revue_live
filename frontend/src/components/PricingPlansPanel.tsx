@@ -69,8 +69,8 @@ export function PricingPlansPanel({
           <div className="bundle-grid bundle-grid--pricing">
             {creditBundles.map((bundle) => (
               <article key={bundle.name} className={bundle.cardClass} aria-label={`${bundle.name} bundle`}>
-                <p className="account-plan-card__badge">{bundle.badge}</p>
                 <div className="account-plan-card__header account-plan-card__header--bundle">
+                  <p className="account-plan-card__badge account-plan-card__badge--full">{bundle.badge}</p>
                   <h3>{bundle.name}</h3>
                   <p className="account-plan-card__price">{bundle.price}</p>
                 </div>

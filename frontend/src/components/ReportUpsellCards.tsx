@@ -31,12 +31,14 @@ export function ReportUpsellCards({ currentTier, onUpgrade, upgrading = false }:
       <div className="report-upsell__grid">
         {showMid && midPlan ? (
           <article className={`report-upsell__card ${midPlan.cardClass}`}>
-            <span className="account-plan-card__badge">{midPlan.badge}</span>
-            <h3>{midPlan.name}</h3>
-            <p className="account-plan-card__price">
-              {midPlan.price}
-              <span>{midPlan.cadence}</span>
-            </p>
+            <div className="account-plan-card__header">
+              <p className="account-plan-card__badge account-plan-card__badge--full">{midPlan.badge}</p>
+              <h3>{midPlan.name}</h3>
+              <p className="account-plan-card__price">
+                {midPlan.price}
+                <span>{midPlan.cadence}</span>
+              </p>
+            </div>
             <ul className="account-plan-card__features">
               {midPlan.features.slice(0, 4).map((feature) => (
                 <li key={feature}>{feature}</li>
@@ -54,12 +56,14 @@ export function ReportUpsellCards({ currentTier, onUpgrade, upgrading = false }:
         ) : null}
         {showPremium && premiumPlan ? (
           <article className={`report-upsell__card ${premiumPlan.cardClass}`}>
-            <span className="account-plan-card__badge">{premiumPlan.badge}</span>
-            <h3>{premiumPlan.name}</h3>
-            <p className="account-plan-card__price">
-              {premiumPlan.price}
-              <span>{premiumPlan.cadence}</span>
-            </p>
+            <div className="account-plan-card__header">
+              <p className="account-plan-card__badge account-plan-card__badge--full">{premiumPlan.badge}</p>
+              <h3>{premiumPlan.name}</h3>
+              <p className="account-plan-card__price">
+                {premiumPlan.price}
+                <span>{premiumPlan.cadence}</span>
+              </p>
+            </div>
             <ul className="account-plan-card__features">
               {premiumPlan.features.slice(0, 4).map((feature) => (
                 <li key={feature}>{feature}</li>

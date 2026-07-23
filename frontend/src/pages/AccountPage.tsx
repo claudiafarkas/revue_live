@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { buildPreviewHtml, type ReportContent } from './ReportPage';
 import { AdminTierSwitcher } from '../components/AdminTierSwitcher';
 import { BuyCreditsModal } from '../components/BuyCreditsModal';
+import { CreditActivityPanel } from '../components/CreditActivityPanel';
 import { CreditBreakdown } from '../components/CreditBreakdown';
 import { PricingPlansPanel } from '../components/PricingPlansPanel';
 import { StepShell } from '../components/StepShell';
@@ -621,7 +622,14 @@ export function AccountPage() {
               </button>
             </div>
 
-            <CreditBreakdown variant="panel" />
+            <CreditActivityPanel
+              transactions={transactions}
+              loading={transactionsLoading}
+              error={transactionsError}
+              formatDate={formatDate}
+              formatTransactionType={formatTransactionType}
+              formatTransactionAmount={formatTransactionAmount}
+            />
 
             <div className="pricing-trial-banner account-plans__trial-banner" aria-label="Free trial status">
               <div>
@@ -643,55 +651,9 @@ export function AccountPage() {
               </div>
             </div>
 
+            <CreditBreakdown variant="panel" className="account-plans__credit-table" />
+
             <PricingPlansPanel showSectionIntro={false} onBuyCredits={() => setBuyCreditsOpen(true)} />
-
-            <div className="account-transactions" aria-label="Transaction history">
-              <div className="section-intro account-transactions__intro">
-                <p className="eyebrow">Transaction history</p>
-                <h2>Credit activity</h2>
-                <p className="lede lede--full-span">
-                  Purchases, spends, and upgrades recorded in your account ledger.
-                </p>
-              </div>
-
-              {transactionsError ? (
-                <p className="field-group__message field-group__message--error">{transactionsError}</p>
-              ) : null}
-              {transactionsLoading ? <p className="field-group__message">Loading transactions...</p> : null}
-              {!transactionsLoading && !transactions.length ? (
-                <p className="field-group__message">No credit transactions yet.</p>
-              ) : null}
-
-              {transactions.length ? (
-                <div className="account-transactions__table-wrap">
-                  <table className="account-transactions__table">
-                    <thead>
-                      <tr>
-                        <th scope="col">Date</th>
-                        <th scope="col">Type</th>
-                        <th scope="col">Amount</th>
-                        <th scope="col">Details</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {transactions.map((transaction) => (
-                        <tr key={transaction.id}>
-                          <td>{formatDate(transaction.created_at)}</td>
-                          <td>{formatTransactionType(transaction.transaction_type)}</td>
-                          <td>{formatTransactionAmount(transaction.amount)}</td>
-                          <td>
-                            {transaction.description ||
-                              transaction.report_job_id ||
-                              transaction.bundle_id ||
-                              '—'}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : null}
-            </div>
           </section>
         )}
       </section>
