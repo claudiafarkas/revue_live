@@ -8,7 +8,8 @@ from typing import Any
 import stripe
 
 from api.services.credits import grant_purchased_credits
-from api.services.stripe_settings import StripeSettings, get_stripe_settings
+from api.services.stripe_settings import StripeSettings, get_stripe_settings, validate_stripe_price_id
+from api.services.settings import get_settings
 from api.services.tiers import PurchasableProduct, get_purchasable_product
 
 logger = logging.getLogger(__name__)
@@ -20,6 +21,24 @@ class StripeConfigurationError(Exception):
 
 class StripeCheckoutError(Exception):
     """Raised when Stripe checkout session creation fails."""
+
+    def __init__(self, message: str, *, stripe_code: str | None = None) -> None:
+        super().__init__(message)
+        self.stripe_code = stripe_code
+
+
+def _format_stripe_error(exc: stripe.StripeError) -> tuple[str, str | None]:
+    """Return a safe user-facing message and optional Stripe error code."""
+    error_obj = getattr(exc, "error", None)
+    stripe_code = getattr(error_obj, "code", None) if error_obj is not None else None
+    stripe_message = getattr(error_obj, "message", None) if error_obj is not None else None
+    user_message = getattr(exc, "user_message", None)
+
+    if isinstance(stripe_message, str) and stripe_message.strip():
+        return stripe_message.strip(), stripe_code if isinstance(stripe_code, str) else None
+    if isinstance(user_message, str) and user_message.strip():
+        return user_message.strip(), stripe_code if isinstance(stripe_code, str) else None
+    return str(exc).strip(), stripe_code if isinstance(stripe_code, str) else None
 
 
 class StripeWebhookError(Exception):
@@ -44,6 +63,16 @@ def create_checkout_session(*, user_uid: str, product_id: str) -> str:
     if not price_id:
         raise StripeConfigurationError(f"Stripe price is not configured for product '{product_id}'.")
 
+    price_config_error = validate_stripe_price_id(product_id, price_id)
+    if price_config_error:
+        raise StripeConfigurationError(price_config_error)
+
+    secret_key = settings.secret_key
+    if not (secret_key.startswith("sk_test_") or secret_key.startswith("sk_live_")):
+        raise StripeConfigurationError(
+            "STRIPE_SECRET_KEY must start with sk_test_ or sk_live_. Check for extra quotes or spaces in .env."
+        )
+
     if not settings.success_url or not settings.cancel_url:
         raise StripeConfigurationError("Stripe success and cancel URLs must be configured.")
 
@@ -63,8 +92,21 @@ def create_checkout_session(*, user_uid: str, product_id: str) -> str:
             },
         )
     except stripe.StripeError as exc:
-        logger.exception("Stripe checkout session creation failed: uid=%s product_id=%s", user_uid, product_id)
-        raise StripeCheckoutError("Unable to create Stripe checkout session.") from exc
+        stripe_message, stripe_code = _format_stripe_error(exc)
+        logger.exception(
+            "Stripe checkout session creation failed: uid=%s product_id=%s stripe_code=%s stripe_message=%s",
+            user_uid,
+            product_id,
+            stripe_code,
+            stripe_message,
+        )
+        app_settings = get_settings()
+        if app_settings.app_env == "local":
+            detail = f"Stripe error: {stripe_message}"
+            if stripe_code:
+                detail = f"{detail} ({stripe_code})"
+            raise StripeCheckoutError(detail, stripe_code=stripe_code) from exc
+        raise StripeCheckoutError("Unable to create Stripe checkout session.", stripe_code=stripe_code) from exc
 
     checkout_url = session.url
     if not isinstance(checkout_url, str) or not checkout_url:

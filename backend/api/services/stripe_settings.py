@@ -57,3 +57,18 @@ def stripe_checkout_enabled() -> bool:
     """Return True when checkout can be created for at least one product."""
     settings = get_stripe_settings()
     return bool(settings.secret_key and settings.success_url and settings.cancel_url and settings.price_ids_by_product)
+
+
+def validate_stripe_price_id(product_id: str, price_id: str) -> str | None:
+    """Return a human-readable config error when a price id looks invalid."""
+    if price_id.startswith("prod_"):
+        env_key = PRODUCT_STRIPE_PRICE_ENV_KEYS.get(product_id, "STRIPE_PRICE_*")
+        return (
+            f"{env_key} looks like a Product ID (prod_...). "
+            "Open the product in Stripe and copy the Price ID (price_...) instead."
+        )
+    if not price_id.startswith("price_"):
+        env_key = PRODUCT_STRIPE_PRICE_ENV_KEYS.get(product_id, "STRIPE_PRICE_*")
+        return f"{env_key} must start with price_. Check the value in your .env file."
+    return None
+
