@@ -1,6 +1,7 @@
 import { useCredits } from '../context/CreditsContext';
 import { UsageCounter } from './UsageCounter';
 import { AdminReportTierDropdown } from './AdminReportTierDropdown';
+import { SiteFooter } from './SiteFooter';
 import Link from 'next/link';
 import type { PropsWithChildren } from 'react';
 import { useRouter } from 'next/router';
@@ -62,6 +63,7 @@ export function SiteFrame({ children }: PropsWithChildren) {
 
       <main>{children}</main>
 
+      <SiteFooter />
     </div>
   );
 }
