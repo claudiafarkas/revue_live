@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import html
+import re
 
 from api.schemas.report_pdf import ReportPdfDocument, ReportPdfUnlockHint
 from api.services.report_pdf_transform import (
+    PdfFitScoringView,
     PdfInterviewView,
     PdfRecruiterDeepDive,
     PdfRecruiterGlanceView,
@@ -28,27 +30,53 @@ body {
   background: #fff;
 }
 h1, h2, h3, h4, h5, p, ul, ol, pre { margin: 0; }
-.doc-header {
-  border-bottom: 2px solid #111;
-  padding-bottom: 12px;
+.cover-page {
+  min-height: 9in;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  page-break-after: always;
+}
+.cover-page h1 {
+  font-size: 32pt;
+  font-weight: 700;
+  margin-bottom: 24px;
+  letter-spacing: -0.02em;
+}
+.cover-meta {
+  font-size: 11pt;
+  line-height: 1.8;
+  color: #333;
+}
+.cover-meta p { margin-bottom: 6px; }
+.toc-page {
+  page-break-after: always;
+  padding-top: 8px;
+}
+.toc-title {
+  font-size: 18pt;
+  font-weight: 700;
   margin-bottom: 20px;
 }
-.doc-header h1 {
-  font-size: 22pt;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+.toc-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
 }
-.doc-meta {
-  margin-top: 8px;
-  font-size: 9pt;
-  color: #444;
-  line-height: 1.6;
+.toc-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 10px 0;
+  border-bottom: 1px solid #ddd;
+  font-size: 10.5pt;
 }
+.toc-list li span:first-child { font-weight: 600; }
+.toc-list li span:last-child { color: #666; font-size: 9pt; }
 .section-page {
   page-break-before: always;
   padding-top: 8px;
 }
-.section-page--first { page-break-before: auto; }
 .section-kicker {
   font-size: 8pt;
   letter-spacing: 0.14em;
@@ -87,9 +115,10 @@ hr.divider--light {
 .subsection-title {
   font-size: 11pt;
   font-weight: 700;
-  margin-bottom: 8px;
+  margin: 16px 0 8px;
   color: #111;
 }
+.subsection-title:first-child { margin-top: 0; }
 .subsection-label {
   font-size: 8pt;
   letter-spacing: 0.1em;
@@ -106,23 +135,30 @@ hr.divider--light {
 }
 .body-text:last-child { margin-bottom: 0; }
 .bullet-list {
-  margin: 6px 0 0;
+  margin: 6px 0 12px;
   padding-left: 18px;
 }
-.bullet-list li { margin-bottom: 5px; }
-.chip-row {
-  margin-top: 6px;
-  line-height: 1.8;
+.bullet-list li { margin-bottom: 6px; }
+.bullet-list--compact li { margin-bottom: 4px; }
+.chip-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
-.chip {
-  display: inline-block;
-  margin: 0 6px 6px 0;
-  padding: 2px 8px;
-  border: 1px solid #999;
-  border-radius: 999px;
+.chip-list li {
+  display: block;
+  padding: 5px 11px;
+  border: 1px solid #888;
+  border-radius: 5px;
   font-size: 9pt;
   color: #222;
+  line-height: 1.3;
 }
+.takeaway-block { margin-bottom: 14px; }
+.takeaway-block:last-child { margin-bottom: 0; }
 .fit-formula-table {
   width: 100%;
   border-collapse: separate;
@@ -133,7 +169,7 @@ hr.divider--light {
 .metric-cell, .fit-emphasis {
   padding: 14px 10px;
   border: 1.5px solid #111;
-  border-radius: 14px;
+  border-radius: 6px;
   background: #fff;
 }
 .fit-emphasis { width: 34%; }
@@ -158,41 +194,55 @@ hr.divider--light {
   margin-top: 6px;
   font-size: 18pt;
 }
+.fit-band-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 10px 0 14px;
+  font-size: 9pt;
+}
+.fit-band-table th,
+.fit-band-table td {
+  border: 1px solid #bbb;
+  padding: 8px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+.fit-band-table th {
+  background: #f5f5f5;
+  font-weight: 700;
+}
+.fit-band-table tr.active td {
+  font-weight: 600;
+}
+.fit-tracks {
+  margin: 10px 0 14px;
+}
+.fit-track-row {
+  margin-bottom: 6px;
+  font-size: 10pt;
+}
 .recruiter-score strong {
   font-size: 20pt;
   margin-right: 8px;
 }
-.signal-grid {
-  margin-top: 10px;
-}
-.signal-item {
-  margin-bottom: 10px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid #ddd;
-}
-.signal-item:last-child { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }
+.signal-grid { margin-top: 10px; }
+.signal-item { margin-bottom: 12px; }
+.signal-item:last-child { margin-bottom: 0; }
 .signal-top {
   display: flex;
   justify-content: space-between;
   font-weight: 600;
   margin-bottom: 4px;
 }
-.deep-dive-item {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid #ddd;
-}
+.deep-dive-item { margin-top: 14px; }
+.deep-dive-item:first-of-type { margin-top: 10px; }
 .deep-dive-item h4 {
   font-size: 10pt;
   font-weight: 700;
   margin-bottom: 6px;
 }
-.rewrite-item {
-  margin-top: 14px;
-  padding-top: 14px;
-  border-top: 1px solid #ddd;
-}
-.rewrite-item:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.rewrite-item { margin-bottom: 16px; }
+.rewrite-item:last-child { margin-bottom: 0; }
 .rewrite-tag {
   display: inline-block;
   margin-right: 6px;
@@ -207,21 +257,16 @@ hr.divider--light {
   font-size: 9.5pt;
   color: #444;
 }
-.pivot-item {
-  margin-top: 14px;
-  padding-top: 14px;
-  border-top: 1px solid #ddd;
+.pivot-item { margin-bottom: 18px; }
+.pivot-item:last-child { margin-bottom: 0; }
+.tip-item { margin-bottom: 16px; }
+.tip-item:last-child { margin-bottom: 0; }
+.role-family {
+  font-size: 12pt;
+  font-weight: 700;
+  margin: 4px 0 10px;
 }
-.pivot-item:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
-.tip-item {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid #ddd;
-}
-.tip-item:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
-.interview-path {
-  margin-top: 14px;
-}
+.interview-path { margin-top: 14px; }
 .interview-path:first-child { margin-top: 0; }
 .interview-path h4 {
   font-size: 10pt;
@@ -233,9 +278,7 @@ hr.divider--light {
   font-weight: 700;
   margin-bottom: 8px;
 }
-.source-block {
-  margin-top: 16px;
-}
+.source-block { margin-top: 16px; }
 .source-block h4 {
   font-size: 10pt;
   font-weight: 700;
@@ -247,10 +290,10 @@ hr.divider--light {
   font-size: 9pt;
   color: #555;
 }
-.source-text, .ats-resume, .jd-preview, pre {
+.source-text, .jd-preview, pre.raw-block {
   padding: 12px;
   border: 1px solid #999;
-  border-radius: 8px;
+  border-radius: 6px;
   background: #fff;
   white-space: pre-wrap;
   word-break: break-word;
@@ -259,11 +302,27 @@ hr.divider--light {
   line-height: 1.5;
   color: #222;
 }
+.ats-resume-doc {
+  margin-top: 10px;
+  padding: 14px;
+  border: 1px solid #999;
+  border-radius: 6px;
+}
+.ats-section { margin-bottom: 14px; }
+.ats-section:last-child { margin-bottom: 0; }
+.ats-section h4 {
+  font-size: 9pt;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 700;
+  margin-bottom: 6px;
+  color: #333;
+}
 .locked-block {
   margin-top: 12px;
   padding: 14px;
   border: 1px dashed #999;
-  border-radius: 8px;
+  border-radius: 6px;
 }
 .unlock-note {
   margin-top: 8px;
@@ -297,12 +356,23 @@ def _divider(light: bool = False) -> str:
     return f'<hr class="{css_class}" />'
 
 
-def _render_chips(items: list[str]) -> str:
+def _render_chip_list(items: list[str]) -> str:
     cleaned = [item.strip() for item in items if isinstance(item, str) and item.strip()]
     if not cleaned:
         return ""
-    inner = "".join(f'<span class="chip">{_esc(item)}</span>' for item in cleaned)
-    return f'<div class="chip-row">{inner}</div>'
+    inner = "".join(f"<li>{_esc(item)}</li>" for item in cleaned)
+    return f'<ul class="chip-list">{inner}</ul>'
+
+
+def _render_takeaway_subsection(title: str, items: list[str]) -> str:
+    if not items:
+        return ""
+    return f"""
+    <div class="takeaway-block">
+      <h4 class="subsection-title">{_esc(title)}</h4>
+      {_render_chip_list(items)}
+    </div>
+    """
 
 
 def _fit_formula_markup(summary: dict[str, str]) -> str:
@@ -329,47 +399,51 @@ def _fit_formula_markup(summary: dict[str, str]) -> str:
     """
 
 
-def _build_overview_tab(view: PdfReportView) -> str:
-    overview = view.overview
-    bullets_markup = "".join(f"<li>{_esc(item)}</li>" for item in overview.highlight_bullets)
-    rec_markup = ""
-    if overview.recommendation_items:
-        rec_items = "".join(f"<li>{_esc(item)}</li>" for item in overview.recommendation_items)
-        rec_markup = f"""
-        <h3 class="subsection-title">Recommended next steps</h3>
-        <ul class="bullet-list">{rec_items}</ul>
+def _fit_scoring_markup(fit: PdfFitScoringView, combined_fit_score: str) -> str:
+    band_rows = ""
+    for band in fit.fit_bands:
+        active = ' class="active"' if band.is_active else ""
+        combined_cell = f"<td>{_esc(combined_fit_score)}</td>" if band.is_active else "<td>—</td>"
+        band_rows += f"""
+        <tr{active}>
+          <td>{_esc(band.label)}</td>
+          <td>{_esc(band.min_match_score)}</td>
+          <td>{_esc(band.min_embedding_similarity)}</td>
+          {combined_cell}
+          <td>{_esc(band.guidance)}</td>
+        </tr>
         """
 
-    chip_blocks = ""
-    if overview.tool_chips:
-        chip_blocks += f'<h3 class="subsection-title">Common tools &amp; requirements</h3>{_render_chips(overview.tool_chips)}'
-    if overview.strength_chips:
-        chip_blocks += f'{_divider(True)}<h3 class="subsection-title">Where you are strongest</h3>{_render_chips(overview.strength_chips)}'
-    if overview.gap_chips:
-        chip_blocks += f'{_divider(True)}<h3 class="subsection-title">Top gaps to address</h3>{_render_chips(overview.gap_chips)}'
-
-    bio_markup = ""
-    if overview.bio:
-        bio_markup = f"""
-        {_divider()}
-        <h3 class="subsection-title">Who you are on paper</h3>
-        {_format_body_paragraphs(overview.bio)}
-        """
+    guidance_parts = [f"Current: {fit.active_band_label}."]
+    if fit.active_band_guidance:
+        guidance_parts.append(fit.active_band_guidance)
+    if fit.legend_guidance:
+        guidance_parts.append(fit.legend_guidance)
 
     return f"""
-    <section class="section-page section-page--first">
-      {_section_header('Overview', 'Fit overview', 'Your scores, assessment, and priority actions. Later sections add role-specific detail without repeating this context.')}
-      <p class="verdict">{_esc(overview.headline_verdict)}</p>
-      {_fit_formula_markup(view.report_summary)}
-      <h3 class="subsection-title">Why this score</h3>
-      <p class="body-text">{_esc(overview.why_explanation)}</p>
-      {bio_markup}
-      {_divider()}
-      <h3 class="subsection-title">Priority takeaways</h3>
-      <ul class="bullet-list">{bullets_markup}</ul>
-      {rec_markup}
-      {f'{_divider()}{chip_blocks}' if chip_blocks else ''}
-    </section>
+    {_divider()}
+    <h3 class="subsection-title">{_esc(fit.guide_title)}</h3>
+    <p class="body-text">{_esc(fit.guide_body)}</p>
+    {_divider(True)}
+    <h3 class="subsection-title">Fit Legend</h3>
+    <p class="body-text">{_esc(fit.legend_summary)}</p>
+    <div class="fit-tracks">
+      <p class="fit-track-row"><strong>Keyword Track:</strong> {_esc(fit.match_band_label)} · {_esc(fit.match_band_score)}</p>
+      <p class="fit-track-row"><strong>Alignment Track:</strong> {_esc(fit.embedding_band_label)} · {_esc(fit.embedding_band_score)}</p>
+    </div>
+    <table class="fit-band-table">
+      <thead>
+        <tr>
+          <th>Fit Level</th>
+          <th>Match Score</th>
+          <th>Alignment Similarity</th>
+          <th>Your combined fit</th>
+          <th>Guidance</th>
+        </tr>
+      </thead>
+      <tbody>{band_rows}</tbody>
+    </table>
+    <p class="body-text">{_esc(' '.join(guidance_parts))}</p>
     """
 
 
@@ -378,6 +452,163 @@ def _format_body_paragraphs(body: str) -> str:
     if not parts:
         parts = [body.strip()] if body.strip() else []
     return "".join(f'<p class="body-text">{_esc(part)}</p>' for part in parts)
+
+
+def _format_resume_body(body: str) -> str:
+    lines = body.split("\n")
+    chunks: list[str] = []
+    bullet_items: list[str] = []
+    paragraph_lines: list[str] = []
+
+    def flush_bullets() -> None:
+        nonlocal bullet_items
+        if bullet_items:
+            items = "".join(f"<li>{_esc(item)}</li>" for item in bullet_items)
+            chunks.append(f'<ul class="bullet-list bullet-list--compact">{items}</ul>')
+            bullet_items = []
+
+    def flush_paragraph() -> None:
+        nonlocal paragraph_lines
+        if paragraph_lines:
+            chunks.append(f'<p class="body-text">{_esc(" ".join(paragraph_lines))}</p>')
+            paragraph_lines = []
+
+    for line in lines:
+        stripped = line.strip()
+        if not stripped:
+            flush_bullets()
+            flush_paragraph()
+            continue
+        if stripped.startswith("- ") or stripped.startswith("• "):
+            flush_paragraph()
+            bullet_items.append(stripped[2:].strip())
+            continue
+        if stripped.startswith("-"):
+            flush_paragraph()
+            bullet_items.append(stripped[1:].strip())
+            continue
+        flush_bullets()
+        paragraph_lines.append(stripped)
+
+    flush_bullets()
+    flush_paragraph()
+    return "".join(chunks)
+
+
+def _format_ats_resume(text: str) -> str:
+    cleaned = text.strip()
+    if not cleaned:
+        return ""
+
+    blocks = re.split(r"\n\n+", cleaned)
+    sections: list[str] = []
+
+    for block in blocks:
+        block = block.strip()
+        if not block:
+            continue
+        lines = block.split("\n", 1)
+        header = lines[0].strip()
+        body = lines[1].strip() if len(lines) > 1 else ""
+        if header.isupper() and len(header) <= 40:
+            title = header.title()
+            body_markup = _format_resume_body(body) if body else ""
+            sections.append(f'<div class="ats-section"><h4>{_esc(title)}</h4>{body_markup}</div>')
+        else:
+            sections.append(f'<div class="ats-section">{_format_resume_body(block)}</div>')
+
+    return f'<div class="ats-resume-doc">{"".join(sections)}</div>'
+
+
+def _build_cover_page(view: PdfReportView) -> str:
+    role_line = ""
+    if view.target_role and view.target_role.primary_role:
+        role_line = f"<p><strong>Role family:</strong> {_esc(view.target_role.primary_role)}</p>"
+    elif view.overview.headline_verdict:
+        role_line = f"<p><strong>Summary:</strong> {_esc(view.overview.headline_verdict)}</p>"
+
+    return f"""
+    <section class="cover-page">
+      <h1>Revue Report</h1>
+      <div class="cover-meta">
+        <p><strong>Report ID:</strong> {_esc(view.job_id)}</p>
+        <p><strong>Status:</strong> {_esc(view.status_label)}</p>
+        <p><strong>Report tier:</strong> {_esc(view.report_tier)}</p>
+        {role_line}
+      </div>
+    </section>
+    """
+
+
+def _build_table_of_contents(view: PdfReportView) -> str:
+    entries = [
+        ("Overview", "Fit overview, scores, assessment, and priority takeaways"),
+    ]
+    if view.target_role or view.target_role_locked:
+        entries.append(("Target Role", "Role snapshot, pivot plan, and tailored tips"))
+    if view.rewrite or view.rewrite_locked:
+        entries.append(("Rewrite", "Recruiter review, bullet rewrites, and ATS draft"))
+    if view.interview or view.interview_locked:
+        entries.append(("Interview Prep", "Interview paths and personalized questions"))
+    if view.source_documents:
+        entries.append(("Source Documents", "Uploaded resume and job postings"))
+
+    items = "".join(
+        f'<li><span>{_esc(title)}</span><span>{_esc(description)}</span></li>'
+        for title, description in entries
+    )
+    return f"""
+    <section class="toc-page">
+      <h2 class="toc-title">Table of Contents</h2>
+      <ul class="toc-list">{items}</ul>
+    </section>
+    """
+
+
+def _build_overview_tab(view: PdfReportView) -> str:
+    overview = view.overview
+    bullets_markup = "".join(f"<li>{_esc(item)}</li>" for item in overview.highlight_bullets)
+
+    takeaway_sections = (
+        _render_takeaway_subsection("Most Common Tools and Requirements", overview.tool_chips)
+        + _render_takeaway_subsection("Where Your Resume Is Strongest", overview.strength_chips)
+        + _render_takeaway_subsection("What's Missing or Under-Emphasized", overview.gap_chips)
+    )
+
+    rec_markup = ""
+    if overview.recommendation_items:
+        rec_items = "".join(f"<li>{_esc(item)}</li>" for item in overview.recommendation_items)
+        rec_markup = f"""
+        <h3 class="subsection-title">Recommended next steps</h3>
+        <ul class="bullet-list">{rec_items}</ul>
+        """
+
+    bio_markup = ""
+    if overview.bio:
+        bio_markup = f"""
+        {_divider()}
+        <h3 class="subsection-title">Overall Assessment</h3>
+        {_format_body_paragraphs(overview.bio)}
+        """
+
+    fit_markup = _fit_scoring_markup(view.fit_scoring, view.report_summary["combined_fit_score"]) if view.fit_scoring else ""
+
+    return f"""
+    <section class="section-page">
+      {_section_header('Overview', 'Fit overview', 'Your scores, assessment, and priority actions. Later sections add role-specific detail without repeating this context.')}
+      <p class="verdict">{_esc(overview.headline_verdict)}</p>
+      {_fit_formula_markup(view.report_summary)}
+      {fit_markup}
+      <h3 class="subsection-title">Why this score</h3>
+      <p class="body-text">{_esc(overview.why_explanation)}</p>
+      {bio_markup}
+      {_divider()}
+      <h3 class="subsection-title">Priority takeaways</h3>
+      <ul class="bullet-list">{bullets_markup}</ul>
+      {takeaway_sections}
+      {rec_markup}
+    </section>
+    """
 
 
 def _locked_tab(
@@ -408,16 +639,47 @@ def _locked_tab(
     """
 
 
-def _posting_similarities_markup(role_view: PdfTargetRoleView) -> str:
-    if not role_view.posting_similarities:
-        return ""
-    items = "".join(
-        f"<li>{_esc(sim.label)}: <strong>{_esc(sim.score)}</strong></li>"
-        for sim in role_view.posting_similarities
-    )
+def _role_snapshot_markup(role_view: PdfTargetRoleView) -> str:
+    target_posting = ""
+    if role_view.target_posting_label:
+        score_part = f" · {role_view.target_posting_fit_score} similarity" if role_view.target_posting_fit_score else ""
+        target_posting = f'<p class="body-text"><strong>Target posting:</strong> {_esc(role_view.target_posting_label)}{_esc(score_part)}</p>'
+
+    posting_sims = ""
+    if role_view.posting_similarities:
+        items = "".join(
+            f"<li>{_esc(sim.label)}: <strong>{_esc(sim.score)}</strong></li>"
+            for sim in role_view.posting_similarities
+        )
+        posting_sims = f"""
+        <p class="subsection-label" style="margin-top:10px;">Posting similarity scores</p>
+        <ul class="bullet-list">{items}</ul>
+        """
+
+    summary = ""
+    if role_view.snapshot_summary:
+        summary = f'<p class="body-text">{_esc(role_view.snapshot_summary)}</p>'
+
+    role_family = ""
+    if role_view.primary_role:
+        role_family = f"""
+        <p class="subsection-label">Identified role family</p>
+        <p class="role-family">{_esc(role_view.primary_role)}</p>
+        """
+
+    strengths = _render_takeaway_subsection("Top strengths", role_view.strength_chips) if role_view.strength_chips else ""
+    gaps = _render_takeaway_subsection("Top gaps", role_view.gap_chips) if role_view.gap_chips else ""
+    adjacent = _render_takeaway_subsection("Top adjacent roles right now", role_view.adjacent_roles) if role_view.adjacent_roles else ""
+
     return f"""
-    <h3 class="subsection-title">Posting similarity scores</h3>
-    <ul class="bullet-list">{items}</ul>
+    <h3 class="subsection-title">Role snapshot</h3>
+    {role_family}
+    {target_posting}
+    {summary}
+    {posting_sims}
+    {strengths}
+    {gaps}
+    {adjacent}
     """
 
 
@@ -444,11 +706,6 @@ def _build_target_role_tab(view: PdfReportView) -> str:
             hint=None,
         )
 
-    target_posting = ""
-    if role_view.target_posting_label:
-        score_part = f" · {role_view.target_posting_fit_score} similarity" if role_view.target_posting_fit_score else ""
-        target_posting = f'<p class="body-text"><strong>Target posting:</strong> {_esc(role_view.target_posting_label)}{_esc(score_part)}</p>'
-
     pivot_markup = ""
     if role_view.pivot_plan:
         cards = []
@@ -459,7 +716,7 @@ def _build_target_role_tab(view: PdfReportView) -> str:
                 <div class="pivot-item">
                   <p class="body-text"><strong>{_esc(milestone.phase)}</strong> · {_esc(milestone.timeframe)}</p>
                   <p class="body-text">{_esc(milestone.focus)}</p>
-                  {f'<ul class="bullet-list">{action_markup}</ul>' if action_markup else ''}
+                  {f'<ul class="bullet-list bullet-list--compact">{action_markup}</ul>' if action_markup else ''}
                 </div>
                 """
             )
@@ -488,21 +745,12 @@ def _build_target_role_tab(view: PdfReportView) -> str:
         {_format_body_paragraphs(role_view.positioning_statement)}
         """
 
-    chips_markup = f"""
-    {_divider()}
-    <h3 class="subsection-title">Role signals</h3>
-    {target_posting}
-    {_posting_similarities_markup(role_view)}
-    {f'<p class="subsection-label" style="margin-top:10px;">Top strengths</p>{_render_chips(role_view.strength_chips)}' if role_view.strength_chips else ''}
-    {f'<p class="subsection-label" style="margin-top:10px;">Top gaps</p>{_render_chips(role_view.gap_chips)}' if role_view.gap_chips else ''}
-    {f'<p class="subsection-label" style="margin-top:10px;">Top adjacent roles</p>{_render_chips(role_view.adjacent_roles)}' if role_view.adjacent_roles else ''}
-    """
-
     return f"""
     <section class="section-page">
       {_section_header('Target Role', 'Target role deep-dive', 'Positioning, posting fit, and pivot actions — bio and score context are in Overview.')}
       <p class="verdict">{_esc(role_view.verdict)}</p>
-      {chips_markup}
+      {_divider()}
+      {_role_snapshot_markup(role_view)}
       {positioning_markup}
       {pivot_markup}
       {tips_markup}
@@ -608,7 +856,7 @@ def _build_rewrite_tab(view: PdfReportView) -> str:
     ats_markup = ""
     if rewrite.ats_resume_text:
         notes = "".join(f"<li>{_esc(note)}</li>" for note in rewrite.formatting_notes)
-        notes_block = f'<ul class="bullet-list">{notes}</ul>' if notes else ""
+        notes_block = f'<ul class="bullet-list bullet-list--compact">{notes}</ul>' if notes else ""
         keywords_block = ""
         if rewrite.keywords_added:
             keywords_block = f'<p class="body-text"><strong>Keywords to surface explicitly:</strong> {_esc(", ".join(rewrite.keywords_added))}</p>'
@@ -618,7 +866,7 @@ def _build_rewrite_tab(view: PdfReportView) -> str:
         <p class="body-text">Generated from your uploaded resume, premium rewrites, and posting keyword gaps.</p>
         {notes_block}
         {keywords_block}
-        <pre class="ats-resume">{_esc(rewrite.ats_resume_text)}</pre>
+        {_format_ats_resume(rewrite.ats_resume_text)}
         """
 
     return f"""
@@ -642,7 +890,7 @@ def _interview_question_block(title: str, items: list[str]) -> str:
     return f"""
     <div class="interview-path">
       <h4>{_esc(title)}</h4>
-      <ul class="bullet-list">{list_markup}</ul>
+      <ul class="bullet-list bullet-list--compact">{list_markup}</ul>
     </div>
     """
 
@@ -737,14 +985,16 @@ def _build_source_documents_tab(source: PdfSourceDocuments) -> str:
 def build_merged_report_pdf_html(doc: ReportPdfDocument) -> str:
     """Render the full multi-tab PDF HTML document from a de-duplicated PDF view."""
     view = transform_report_for_pdf(doc)
-    tabs = [
+    body_sections = [
+        _build_cover_page(view),
+        _build_table_of_contents(view),
         _build_overview_tab(view),
         _build_target_role_tab(view),
         _build_rewrite_tab(view),
         _build_interview_tab(view),
     ]
     if view.source_documents:
-        tabs.append(_build_source_documents_tab(view.source_documents))
+        body_sections.append(_build_source_documents_tab(view.source_documents))
 
     return f"""<!doctype html>
 <html>
@@ -754,15 +1004,7 @@ def build_merged_report_pdf_html(doc: ReportPdfDocument) -> str:
   <style>{PDF_STYLES}</style>
 </head>
 <body>
-  <header class="doc-header">
-    <h1>Revue Report</h1>
-    <div class="doc-meta">
-      <p><strong>Report ID:</strong> {_esc(view.job_id)}</p>
-      <p><strong>Status:</strong> {_esc(view.status_label)}</p>
-      <p><strong>Report tier:</strong> {_esc(view.report_tier)}</p>
-    </div>
-  </header>
-  {''.join(tab for tab in tabs if tab)}
+  {''.join(section for section in body_sections if section)}
   <p class="doc-footer">Generated by Revue.ai</p>
 </body>
 </html>"""

@@ -10,6 +10,30 @@ from api.schemas.report_pdf import ReportPdfDocument, ReportPdfRewriteEntry, Rep
 
 
 @dataclass
+class PdfFitBand:
+    label: str
+    min_match_score: str
+    min_embedding_similarity: str
+    guidance: str
+    is_active: bool = False
+
+
+@dataclass
+class PdfFitScoringView:
+    guide_title: str
+    guide_body: str
+    legend_summary: str
+    match_band_label: str
+    match_band_score: str
+    embedding_band_label: str
+    embedding_band_score: str
+    active_band_label: str
+    active_band_guidance: str
+    legend_guidance: str
+    fit_bands: list[PdfFitBand] = field(default_factory=list)
+
+
+@dataclass
 class PdfOverviewView:
     headline_verdict: str
     why_explanation: str
@@ -38,6 +62,8 @@ class PdfPivotMilestone:
 @dataclass
 class PdfTargetRoleView:
     verdict: str
+    primary_role: str | None = None
+    snapshot_summary: str | None = None
     target_posting_label: str | None = None
     target_posting_fit_score: str | None = None
     posting_similarities: list[PdfPostingSimilarity] = field(default_factory=list)
@@ -123,6 +149,7 @@ class PdfReportView:
     report_tier: str
     report_summary: dict[str, str]
     overview: PdfOverviewView
+    fit_scoring: PdfFitScoringView | None = None
     target_role: PdfTargetRoleView | None = None
     rewrite: PdfRewriteView | None = None
     interview: PdfInterviewView | None = None
@@ -278,6 +305,54 @@ def _collect_recommendations(doc: ReportPdfDocument) -> list[str]:
     return _dedupe_strings(items)
 
 
+def _build_fit_scoring(doc: ReportPdfDocument) -> PdfFitScoringView:
+    summary = doc.report_summary
+    fit_scores = doc.fit_scores if isinstance(doc.fit_scores, dict) else {}
+    match_raw = fit_scores.get("match_score")
+    embed_raw = fit_scores.get("embedding_similarity")
+    match_pct = f"{round(float(match_raw) * 100)}%" if isinstance(match_raw, (int, float)) else summary.match_score
+    embed_pct = f"{round(float(embed_raw) * 100)}%" if isinstance(embed_raw, (int, float)) else summary.embedding_similarity
+
+    match_band = doc.match_band if isinstance(doc.match_band, dict) else {}
+    embed_band = doc.embedding_band if isinstance(doc.embedding_band, dict) else {}
+    active_band = doc.active_fit_band if isinstance(doc.active_fit_band, dict) else {}
+
+    bands: list[PdfFitBand] = []
+    active_label = (summary.fit_label or "").upper()
+    for band in doc.fit_bands:
+        if not isinstance(band, dict):
+            continue
+        label = str(band.get("label", ""))
+        min_match = band.get("min_match_score")
+        min_embed = band.get("min_embedding_similarity")
+        bands.append(
+            PdfFitBand(
+                label=label,
+                min_match_score=f"{round(float(min_match) * 100)}%+" if isinstance(min_match, (int, float)) else str(min_match or ""),
+                min_embedding_similarity=f"{round(float(min_embed) * 100)}%+" if isinstance(min_embed, (int, float)) else str(min_embed or ""),
+                guidance=str(band.get("guidance", "")),
+                is_active=label.upper() == active_label,
+            )
+        )
+
+    return PdfFitScoringView(
+        guide_title=doc.fit_guide_title or "How to read these scores",
+        guide_body=doc.fit_guide_body.strip(),
+        legend_summary=(
+            f"Fit Level is the band below when both metrics meet the thresholds. "
+            f"Your combined average is {summary.combined_fit_score or 'n/a'}."
+        ),
+        match_band_label=str(match_band.get("label", "")),
+        match_band_score=match_pct,
+        embedding_band_label=str(embed_band.get("label", "")),
+        embedding_band_score=embed_pct,
+        active_band_label=str(active_band.get("label", summary.fit_label.title() if summary.fit_label else "")),
+        active_band_guidance=str(active_band.get("guidance", "")),
+        legend_guidance=doc.legend_guidance.strip(),
+        fit_bands=bands,
+    )
+
+
 def _build_overview(doc: ReportPdfDocument) -> PdfOverviewView:
     summary = doc.report_summary
     role_name = doc.role_guidance.primary_role if doc.role_guidance and doc.role_guidance.primary_role else "this role"
@@ -365,6 +440,8 @@ def _build_target_role(doc: ReportPdfDocument, overview: PdfOverviewView) -> Pdf
 
     view = PdfTargetRoleView(
         verdict=verdict,
+        primary_role=role.primary_role,
+        snapshot_summary=str(snapshot.get("snapshot_summary") or "").strip() or None,
         target_posting_label=str(snapshot.get("target_posting_label") or "") or None,
         target_posting_fit_score=target_score_label,
         posting_similarities=_posting_similarities(snapshot),
@@ -601,6 +678,7 @@ def _format_pipeline_status(status: str, stage: str) -> str:
 def transform_report_for_pdf(doc: ReportPdfDocument) -> PdfReportView:
     """Build a de-duplicated PDF-only view from the validated report payload."""
     overview = _build_overview(doc)
+    fit_scoring = _build_fit_scoring(doc)
     target_role = _build_target_role(doc, overview)
     rewrite = _build_rewrite(doc, overview)
     interview = _build_interview(doc, overview)
@@ -638,6 +716,7 @@ def transform_report_for_pdf(doc: ReportPdfDocument) -> PdfReportView:
             "fit_label": doc.report_summary.fit_label,
         },
         overview=overview,
+        fit_scoring=fit_scoring,
         target_role=target_role,
         rewrite=rewrite,
         interview=interview,

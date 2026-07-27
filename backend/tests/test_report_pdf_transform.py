@@ -148,8 +148,20 @@ def _rich_pdf_document() -> ReportPdfDocument:
                 "target_posting_index": 0,
             },
             "active_fit_band": {"label": "Moderate", "guidance": "Good baseline alignment."},
+            "match_band": {"label": "Moderate", "guidance": "Keyword track guidance."},
+            "embedding_band": {"label": "Strong", "guidance": "Alignment track guidance."},
             "legend_guidance": "Focus on missing high-signal requirements.",
+            "fit_guide_title": "How to read these scores",
             "fit_guide_body": "Match Score tracks keyword overlap with your postings; Alignment Similarity tracks broader experience fit.",
+            "fit_bands": [
+                {
+                    "label": "Moderate",
+                    "min_match_score": 0.4,
+                    "min_embedding_similarity": 0.62,
+                    "guidance": "Good baseline alignment.",
+                }
+            ],
+            "fit_scores": {"match_score": 0.64, "embedding_similarity": 0.68},
         }
     )
 
@@ -159,7 +171,10 @@ def test_transform_preserves_unique_content() -> None:
 
     assert view.overview.bio
     assert len(view.overview.highlight_bullets) == 3
+    assert view.fit_scoring is not None
+    assert view.fit_scoring.guide_body
     assert view.target_role is not None
+    assert view.target_role.primary_role == "Data Engineer"
     assert len(view.target_role.pivot_plan) == 2
     assert len(view.target_role.pivot_plan[0].actions) == 3
     assert len(view.target_role.posting_similarities) == 3
@@ -190,7 +205,14 @@ def test_transform_skips_overlapping_positioning_only() -> None:
 def test_pdf_html_is_comprehensive_black_and_white_deliverable() -> None:
     html = build_merged_report_pdf_html(_rich_pdf_document())
 
-    assert "Fit Legend" not in html
+    assert "Revue Report" in html
+    assert "Table of Contents" in html
+    assert "Fit Legend" in html
+    assert "How to read these scores" in html
+    assert "Overall Assessment" in html
+    assert "Role snapshot" in html
+    assert "Identified role family" in html
+    assert "Most Common Tools and Requirements" in html
     assert "Revue Rewrite tab" not in html
     assert "Revue Interview Prep tab" not in html
     assert "additional questions available" not in html
@@ -202,8 +224,6 @@ def test_pdf_html_is_comprehensive_black_and_white_deliverable() -> None:
     assert "Lead with these strengths" in html
     assert "Questions mapped to this JD" in html
     assert "Source Documents" in html
-    assert "Uploaded resume" in html
-    assert "Job posting 1" in html
-    assert "#eef4ef" not in html
-    assert "#fbf8f2" not in html
-    assert "border-radius: 14px" in html
+    assert "chip-list" in html
+    assert "border-radius: 6px" in html
+    assert "border-radius: 14px" not in html
