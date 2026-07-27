@@ -533,6 +533,17 @@ main {
   font-weight: 600;
 }
 
+.site-footer__ai-note {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #8a9892;
+}
+
+.site-footer__ai-note a {
+  color: #5a7268;
+  font-weight: 600;
+}
+
 .site-footer__copy {
   margin: 0;
   font-size: 0.8rem;
@@ -558,6 +569,17 @@ main {
   color: var(--muted);
 }
 
+.legal-page__see-also {
+  margin: 8px 0 0;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.legal-page__see-also a {
+  color: #3f5d52;
+  font-weight: 600;
+}
+
 .legal-page__panel {
   padding: 20px 22px;
   border-radius: 18px;
@@ -574,9 +596,15 @@ main {
 }
 
 .legal-page__body h2 {
-  margin: 12px 0 0;
+  margin: 20px 0 0;
+  padding-top: 8px;
   font-size: 1.15rem;
   color: #1c2925;
+}
+
+.legal-page__body h2:first-child {
+  margin-top: 0;
+  padding-top: 0;
 }
 
 .legal-page__body p,
