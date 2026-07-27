@@ -156,6 +156,76 @@ def _sample_pdf_document() -> ReportPdfDocument:
     )
 
 
+def test_report_pdf_document_accepts_fit_band_objects_from_frontend() -> None:
+    doc = ReportPdfDocument.model_validate(
+        {
+            "job_id": "revue-test123456",
+            "status": "completed",
+            "stage": "report_ready",
+            "access": {
+                "report_tier": "premium",
+                "target_role_tab": "full",
+                "rewrite_tab": "full",
+                "interview_tab": "full",
+                "pdf_download": True,
+            },
+            "report_summary": {
+                "match_score": "64%",
+                "embedding_similarity": "68%",
+                "combined_fit_score": "66%",
+                "fit_label": "MODERATE",
+            },
+            "active_fit_band": {
+                "label": "Moderate",
+                "minMatchScore": 0.4,
+                "minEmbeddingSimilarity": 0.62,
+                "guidance": "Good baseline alignment.",
+            },
+            "match_band": {
+                "label": "Moderate",
+                "minMatchScore": 0.4,
+                "minEmbeddingSimilarity": 0.62,
+                "guidance": "Keyword track guidance.",
+            },
+            "embedding_band": {
+                "label": "Strong",
+                "minMatchScore": 0.55,
+                "minEmbeddingSimilarity": 0.75,
+                "guidance": "Alignment track guidance.",
+            },
+            "unlock_hints": {
+                "target_role": {"unlock_tier": "premium", "credit_cost": 0, "price_label": "$9.99"},
+                "rewrite": {"unlock_tier": "premium", "credit_cost": 0, "price_label": "$9.99"},
+                "interview": {"unlock_tier": "premium", "credit_cost": 0, "price_label": "$9.99"},
+            },
+            "interview_prep": {
+                "chosen_jd": {
+                    "index": 0,
+                    "preview": "Python and SQL required.",
+                    "role_title": None,
+                    "explicitly_chosen": False,
+                    "posting_label": None,
+                },
+                "paths": {
+                    "primary_label": "Technical",
+                    "primary_questions": ["Walk through a pipeline you owned."],
+                    "secondary_label": "Behavioral",
+                    "secondary_questions": [],
+                },
+                "personalized": {
+                    "strengths": [],
+                    "gap_questions": [],
+                    "jd_specific_questions": [],
+                    "talking_points": [],
+                },
+            },
+        }
+    )
+
+    assert doc.active_fit_band["label"] == "Moderate"
+    assert doc.match_band["minMatchScore"] == 0.4
+
+
 def test_build_merged_report_pdf_html_separates_keywords() -> None:
     doc = _sample_pdf_document()
     html = build_merged_report_pdf_html(doc)

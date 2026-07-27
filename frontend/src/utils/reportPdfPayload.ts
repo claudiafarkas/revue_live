@@ -25,6 +25,10 @@ type ReportSummary = {
 
 type FitBandLabel = { label: string };
 
+function serializeFitBand(band: FitBandLabel) {
+  return { label: band.label };
+}
+
 export type ReportPdfPayloadInput = {
   jobId: string;
   status: string;
@@ -219,9 +223,9 @@ export function buildReportPdfPayload(input: ReportPdfPayloadInput): Record<stri
     interview_prep: serializeInterviewPrep(input.interviewPrep),
     resume_text: input.resumeText,
     legend_guidance: input.legendGuidance,
-    active_fit_band: input.activeFitBand,
-    match_band: input.matchBand,
-    embedding_band: input.embeddingBand,
+    active_fit_band: serializeFitBand(input.activeFitBand),
+    match_band: serializeFitBand(input.matchBand),
+    embedding_band: serializeFitBand(input.embeddingBand),
     premium_target_role: serializePremiumTargetRole(input),
     premium_rewrite: serializePremiumRewrite(input),
     unlock_hints: {

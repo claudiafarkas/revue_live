@@ -503,6 +503,7 @@ async def download_report(
 		try:
 			payload = ReportPdfDocument.model_validate_json(raw_body)
 		except ValidationError as exc:
+			logger.warning("Invalid PDF payload for job_id=%s: %s", job_id, exc.errors())
 			raise HTTPException(
 				status_code=status.HTTP_400_BAD_REQUEST,
 				detail="PDF download requires a valid structured report payload.",

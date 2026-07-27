@@ -72,9 +72,9 @@ class ReportPdfDocument(BaseModel):
     interview_prep: ReportPdfInterviewPrep | None = None
     resume_text: str = ""
     legend_guidance: str = ""
-    active_fit_band: dict[str, str] = Field(default_factory=dict)
-    match_band: dict[str, str] = Field(default_factory=dict)
-    embedding_band: dict[str, str] = Field(default_factory=dict)
+    active_fit_band: dict[str, Any] = Field(default_factory=dict)
+    match_band: dict[str, Any] = Field(default_factory=dict)
+    embedding_band: dict[str, Any] = Field(default_factory=dict)
     premium_target_role: dict[str, Any] | None = None
     premium_rewrite: dict[str, Any] | None = None
     unlock_hints: dict[str, ReportPdfUnlockHint] = Field(default_factory=dict)
