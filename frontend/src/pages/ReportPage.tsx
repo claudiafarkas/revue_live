@@ -7,6 +7,7 @@ import { ReportUpgradeButton } from '../components/ReportUpgradeButton';
 import { ReportUpsellCards } from '../components/ReportUpsellCards';
 import { InterviewPrepTab } from '../components/report/InterviewPrepTab';
 import { RewriteTab } from '../components/report/RewriteTab';
+import { SourceDocumentsSection } from '../components/report/SourceDocumentsSection';
 import { TargetRoleTab } from '../components/report/TargetRoleTab';
 import { StepShell } from '../components/StepShell';
 import { UsageCounter } from '../components/UsageCounter';
@@ -33,11 +34,13 @@ import { escapeHtml, escapeHtmlWithBreaks } from '../utils/escapeHtml';
 import { getUpgradePaths, nextTierForFeature, upgradeCreditDelta } from '../utils/reportUpgrade';
 import { formatPipelineStatus } from '../utils/status';
 import {
+  FIT_BANDS,
   FIT_METRIC_SUBTITLES,
   FIT_SCORE_GUIDE_BODY,
   FIT_SCORE_GUIDE_TITLE,
   averageFitScore,
   formatAverageFitScore,
+  type FitBand,
 } from '../utils/fitMetrics';
 import { buildReportPdfPayload } from '../utils/reportPdfPayload';
 import { workflowLog } from '../utils/workflowLogger';
@@ -475,40 +478,6 @@ type RoleGuidance = {
   pivotSummary: string;
   pivotTips: string[];
 };
-
-type FitBand = {
-  label: 'Limited' | 'Emerging' | 'Moderate' | 'Strong';
-  minMatchScore: number;
-  minEmbeddingSimilarity: number;
-  guidance: string;
-};
-
-const FIT_BANDS: FitBand[] = [
-  {
-    label: 'Limited',
-    minMatchScore: 0,
-    minEmbeddingSimilarity: 0,
-    guidance: 'Start with the top requirement gaps and add direct, evidence-backed bullets for each one.',
-  },
-  {
-    label: 'Emerging',
-    minMatchScore: 0.25,
-    minEmbeddingSimilarity: 0.5,
-    guidance: 'You have partial overlap. Prioritize requirement language and add measurable outcomes for each missing signal.',
-  },
-  {
-    label: 'Moderate',
-    minMatchScore: 0.4,
-    minEmbeddingSimilarity: 0.62,
-    guidance: 'Good baseline alignment. Tighten phrasing to mirror requirements and deepen proof for your key tools.',
-  },
-  {
-    label: 'Strong',
-    minMatchScore: 0.58,
-    minEmbeddingSimilarity: 0.74,
-    guidance: 'Strong fit. Focus on role-specific tailoring and quantifiable impact to maximize competitiveness.',
-  },
-];
 
 function toPercent(value: number | undefined): string {
   if (typeof value !== 'number' || Number.isNaN(value)) {
@@ -1528,6 +1497,10 @@ export function ReportPage() {
         embeddingBand,
         deepDiveContent: premiumTargetRoleView.deepDive,
         rewriteWorkspaceContent,
+        snapshotContent: premiumTargetRoleView.snapshot,
+        fitScores,
+        postings: reportContent.source_documents?.postings || [],
+        targetPostingIndex: reportContent.source_documents?.target_posting_index,
       });
       const response = await authenticatedApiFetch(
         `/report/${encodeURIComponent(activeJobId)}/download${previewQuery}`,
@@ -1829,7 +1802,7 @@ export function ReportPage() {
             <span className="report-fit-formula__operator" aria-hidden="true">
               =
             </span>
-            <article className="report-metric-card report-metric-card--fit report-metric-card--hero">
+            <article className="report-metric-card report-metric-card--fit report-metric-card--emphasis">
               <p>3. Fit Level</p>
               <strong>{reportSummary.fitLabel}</strong>
               <span className="report-metric-card__combined">{reportSummary.combinedFitScore}</span>
@@ -1976,6 +1949,12 @@ export function ReportPage() {
               </div>
             </article>
           ) : null}
+
+          <SourceDocumentsSection
+            resumeText={reportContent?.source_documents?.resume_text}
+            postings={reportContent?.source_documents?.postings}
+            targetPostingIndex={reportContent?.source_documents?.target_posting_index}
+          />
         </section>
           </>
         ) : null}

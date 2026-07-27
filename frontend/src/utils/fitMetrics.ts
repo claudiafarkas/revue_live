@@ -1,3 +1,37 @@
+export type FitBand = {
+  label: 'Limited' | 'Emerging' | 'Moderate' | 'Strong';
+  minMatchScore: number;
+  minEmbeddingSimilarity: number;
+  guidance: string;
+};
+
+export const FIT_BANDS: FitBand[] = [
+  {
+    label: 'Limited',
+    minMatchScore: 0,
+    minEmbeddingSimilarity: 0,
+    guidance: 'Start with the top requirement gaps and add direct, evidence-backed bullets for each one.',
+  },
+  {
+    label: 'Emerging',
+    minMatchScore: 0.25,
+    minEmbeddingSimilarity: 0.5,
+    guidance: 'You have partial overlap. Prioritize requirement language and add measurable outcomes for each missing signal.',
+  },
+  {
+    label: 'Moderate',
+    minMatchScore: 0.4,
+    minEmbeddingSimilarity: 0.62,
+    guidance: 'Good baseline alignment. Tighten phrasing to mirror requirements and deepen proof for your key tools.',
+  },
+  {
+    label: 'Strong',
+    minMatchScore: 0.58,
+    minEmbeddingSimilarity: 0.74,
+    guidance: 'Strong fit. Focus on role-specific tailoring and quantifiable impact to maximize competitiveness.',
+  },
+];
+
 /** Simple average of keyword match and semantic alignment (0–1 each). */
 export function averageFitScore(matchScore: number, embeddingSimilarity: number): number {
   return (matchScore + embeddingSimilarity) / 2;

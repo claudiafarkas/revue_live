@@ -18,7 +18,7 @@ function QuestionList({ title, items, limit }: { title: string; items: string[];
 
   return (
     <div className="report-interview-prep__block">
-      <h4 className="report-interview-prep__subtitle">{title}</h4>
+      <p className="report-tab-tile__title">{title}</p>
       <ul>
         {visibleItems.map((item) => (
           <li key={item}>{item}</li>
@@ -36,18 +36,16 @@ function InterviewPrepContent({
   variant: 'teaser' | 'full';
 }) {
   const limit = variant === 'full' ? undefined : 2;
+  const roleLabel = interviewPrep.chosenJd.roleTitle || interviewPrep.chosenJd.postingLabel || 'Primary posting';
+  const sourceLabel = interviewPrep.chosenJd.explicitlyChosen
+    ? 'Based on your chosen JD from the postings page'
+    : 'Based on your primary posting for this report';
 
   return (
     <div className="report-tab-body">
-      <section className="report-tab-section report-tab-section--first report-interview-jd">
-        <h3 className="report-tab-section__title">
-          {interviewPrep.chosenJd.explicitlyChosen
-            ? 'Based on your chosen JD from the postings page'
-            : 'Based on your primary posting for this report'}
-        </h3>
-        <p className="report-interview-jd__label">
-          {interviewPrep.chosenJd.roleTitle || interviewPrep.chosenJd.postingLabel}
-        </p>
+      <section className="report-tab-tile report-interview-jd-tile">
+        <p className="report-interview-jd__source">{sourceLabel}</p>
+        <p className="report-interview-jd__role">{roleLabel}</p>
         <pre className="report-interview-jd__preview">{interviewPrep.chosenJd.preview}</pre>
         {!interviewPrep.chosenJd.explicitlyChosen ? (
           <p className="report-interview-jd__note">
@@ -56,9 +54,9 @@ function InterviewPrepContent({
         ) : null}
       </section>
 
-      <section className="report-tab-section">
-        <h3 className="report-tab-section__title">Interview paths</h3>
-        <p className="report-tab-section__body">
+      <section className="report-tab-tile">
+        <p className="report-tab-tile__title">Interview paths</p>
+        <p className="report-tab-tile__body">
           Rehearse both domain-depth and behavioral questions tailored to this role and your resume.
         </p>
         <div className="report-interview-paths">
@@ -79,8 +77,8 @@ function InterviewPrepContent({
         </div>
       </section>
 
-      <section className="report-tab-section report-interview-personalized">
-        <h3 className="report-tab-section__title">Personalized for this role + your resume</h3>
+      <section className="report-tab-tile report-interview-personalized">
+        <p className="report-tab-tile__title">Personalized for this role + your resume</p>
         <QuestionList title="Lead with these strengths" items={interviewPrep.personalized.strengths} limit={limit} />
         <QuestionList
           title="Gap-focused questions to rehearse"

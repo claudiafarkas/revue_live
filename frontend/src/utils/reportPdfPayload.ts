@@ -4,10 +4,10 @@ import type { PaidReportTier, ReportTier } from '../types/credits';
 import type { ReportAccessResponse } from '../types/report';
 import type { ExpandedInterviewPrep } from './interviewPrep';
 import { TIER_PRICES } from '../data/pricing';
-import { FIT_SCORE_GUIDE_BODY, FIT_SCORE_GUIDE_TITLE } from './fitMetrics';
+import { FIT_BANDS, FIT_SCORE_GUIDE_BODY, FIT_SCORE_GUIDE_TITLE } from './fitMetrics';
 import { buildAtsResumeResult } from './atsResume';
 import { buildPremiumTargetRoleContent } from './premiumTargetRole';
-import type { TargetRoleDeepDiveContent, RewriteWorkspaceContent } from '../types/premiumSections';
+import type { TargetRoleDeepDiveContent, RewriteWorkspaceContent, TargetRoleSnapshotContent } from '../types/premiumSections';
 import { nextTierForFeature, upgradeCreditDelta } from './reportUpgrade';
 
 type ReportSection = {
@@ -23,10 +23,28 @@ type ReportSummary = {
   fitLabel: string;
 };
 
-type FitBandLabel = { label: string };
+type FitBandLabel = { label: string; guidance?: string };
 
 function serializeFitBand(band: FitBandLabel) {
-  return { label: band.label };
+  return {
+    label: band.label,
+    guidance: band.guidance ?? '',
+  };
+}
+
+function serializeTargetRoleSnapshot(snapshot: TargetRoleSnapshotContent | null | undefined) {
+  if (!snapshot) {
+    return null;
+  }
+
+  return {
+    target_posting_label: snapshot.target_posting_label,
+    target_posting_fit_score: snapshot.target_posting_fit_score,
+    snapshot_summary: snapshot.snapshot_summary,
+    top_strengths: snapshot.top_strengths || [],
+    top_gaps: snapshot.top_gaps || [],
+    posting_similarities: snapshot.posting_similarities || [],
+  };
 }
 
 export type ReportPdfPayloadInput = {
@@ -50,6 +68,10 @@ export type ReportPdfPayloadInput = {
   embeddingBand: FitBandLabel;
   deepDiveContent?: TargetRoleDeepDiveContent | null;
   rewriteWorkspaceContent?: RewriteWorkspaceContent | null;
+  snapshotContent?: TargetRoleSnapshotContent | null;
+  fitScores: { matchScore: number; embeddingSimilarity: number };
+  postings: string[];
+  targetPostingIndex?: number | null;
 };
 
 function unlockHint(currentTier: ReportTier, feature: 'target_role' | 'rewrite' | 'interview') {
@@ -116,15 +138,6 @@ function serializePremiumRewrite(input: ReportPdfPayloadInput): Record<string, u
   }
 
   const workspace = input.rewriteWorkspaceContent;
-  if (workspace?.recruiter_glance || workspace?.ats_resume_text) {
-    return {
-      glance: workspace.recruiter_glance,
-      ats_resume_text: workspace.ats_resume_text,
-      formatting_notes: workspace.formatting_notes || [],
-      keywords_added: workspace.keywords_added || [],
-    };
-  }
-
   const atsResult = buildAtsResumeResult({
     resumeText: input.resumeText,
     rewrites: input.rewriteRecommendations,
@@ -133,6 +146,16 @@ function serializePremiumRewrite(input: ReportPdfPayloadInput): Record<string, u
     primaryRole: input.roleGuidance?.primaryRole || null,
     fitLabel: input.reportSummary.fitLabel,
   });
+
+  if (workspace?.recruiter_glance || workspace?.ats_resume_text) {
+    return {
+      glance: workspace.recruiter_glance || atsResult?.glance || null,
+      deep_dive: atsResult?.deepDive || null,
+      ats_resume_text: workspace.ats_resume_text,
+      formatting_notes: workspace.formatting_notes || [],
+      keywords_added: workspace.keywords_added || [],
+    };
+  }
 
   if (!atsResult) {
     return null;
@@ -235,5 +258,21 @@ export function buildReportPdfPayload(input: ReportPdfPayloadInput): Record<stri
     },
     fit_guide_title: FIT_SCORE_GUIDE_TITLE,
     fit_guide_body: FIT_SCORE_GUIDE_BODY,
+    fit_bands: FIT_BANDS.map((band) => ({
+      label: band.label,
+      min_match_score: band.minMatchScore,
+      min_embedding_similarity: band.minEmbeddingSimilarity,
+      guidance: band.guidance,
+    })),
+    fit_scores: {
+      match_score: input.fitScores.matchScore,
+      embedding_similarity: input.fitScores.embeddingSimilarity,
+    },
+    source_documents: {
+      resume_text: input.resumeText,
+      postings: input.postings,
+      target_posting_index: input.targetPostingIndex ?? null,
+    },
+    target_role_snapshot: serializeTargetRoleSnapshot(input.snapshotContent),
   };
 }

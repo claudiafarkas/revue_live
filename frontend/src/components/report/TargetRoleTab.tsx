@@ -37,7 +37,7 @@ function RoleSnapshot({
   const postingSimilarities = snapshotContent?.posting_similarities || [];
 
   return (
-    <section className="report-role-guidance">
+    <section className="report-role-guidance report-role-guidance--flat">
       <p className="report-role-guidance__eyebrow">Role snapshot</p>
       {roleGuidance.primaryRole ? (
         <>
@@ -60,7 +60,7 @@ function RoleSnapshot({
         <p className="report-role-guidance__lead">{snapshotContent.snapshot_summary}</p>
       ) : null}
       {roleGuidance.betterFitRoles.length ? (
-        <>
+        <div className="report-role-guidance__subsection">
           <p className="report-role-guidance__label">Top adjacent roles right now</p>
           <div className="report-role-guidance__roles">
             {roleGuidance.betterFitRoles.map((role) => (
@@ -69,10 +69,10 @@ function RoleSnapshot({
               </span>
             ))}
           </div>
-        </>
+        </div>
       ) : null}
       {topStrengths.length || topGaps.length ? (
-        <div className="report-role-guidance__signals">
+        <div className="report-role-guidance__signals report-role-guidance__subsection">
           {topStrengths.length ? (
             <div>
               <p className="report-role-guidance__label">Top strengths</p>
@@ -100,7 +100,7 @@ function RoleSnapshot({
         </div>
       ) : null}
       {postingSimilarities.length ? (
-        <div className="report-posting-similarities">
+        <div className="report-posting-similarities report-role-guidance__subsection">
           <p className="report-role-guidance__label">Posting similarity scores</p>
           <ul className="report-posting-similarities__list">
             {postingSimilarities.map((score, index) => (
@@ -132,18 +132,18 @@ function PremiumTargetRoleDeepDive({
 
   return (
     <div className="report-tab-body report-premium-target-role">
-      <section className="report-tab-section report-tab-section--first">
+      <section className="report-tab-tile">
         <RoleSnapshot roleGuidance={roleGuidance} snapshotContent={snapshotContent} />
       </section>
 
-      <section className="report-tab-section">
-        <h3 className="report-tab-section__title">Positioning narrative</h3>
-        <p className="report-tab-section__body">{positioningStatement}</p>
+      <section className="report-tab-tile">
+        <p className="report-tab-tile__title">Positioning narrative</p>
+        <p className="report-tab-tile__body">{positioningStatement}</p>
       </section>
 
       {pivotPlan.length ? (
-        <section className="report-tab-section">
-          <h3 className="report-tab-section__title">4-week pivot plan</h3>
+        <section className="report-tab-tile">
+          <p className="report-tab-tile__title">4-week pivot plan</p>
           <div className="report-pivot-plan">
             {pivotPlan.map((milestone) => (
               <article key={milestone.phase} className="report-pivot-plan__card">
@@ -164,8 +164,8 @@ function PremiumTargetRoleDeepDive({
       ) : null}
 
       {tailoredTips.length ? (
-        <section className="report-tab-section">
-          <h3 className="report-tab-section__title">Tailored tips</h3>
+        <section className="report-tab-tile">
+          <p className="report-tab-tile__title">Tailored tips</p>
           <div className="report-tailored-tips">
             {tailoredTips.map((item) => (
               <article key={`${item.area}-${item.tip}`} className="report-tailored-tips__card">
@@ -246,7 +246,7 @@ export function TargetRoleTab({
             A quick read on your current role family and adjacent matches. Upgrade to Premium for the full pivot plan and tailored tips.
           </p>
           <div className="report-tab-body">
-            <section className="report-tab-section report-tab-section--first">
+            <section className="report-tab-tile">
               <RoleSnapshot roleGuidance={roleGuidance} snapshotContent={snapshotContent} />
             </section>
           </div>

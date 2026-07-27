@@ -80,3 +80,7 @@ class ReportPdfDocument(BaseModel):
     unlock_hints: dict[str, ReportPdfUnlockHint] = Field(default_factory=dict)
     fit_guide_title: str = "How to read these scores"
     fit_guide_body: str = ""
+    fit_bands: list[dict[str, Any]] = Field(default_factory=list)
+    fit_scores: dict[str, float] = Field(default_factory=dict)
+    source_documents: dict[str, Any] = Field(default_factory=dict)
+    target_role_snapshot: dict[str, Any] | None = None

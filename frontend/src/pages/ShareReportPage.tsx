@@ -204,7 +204,7 @@ export function ShareReportPage() {
                 <span className="report-fit-formula__operator" aria-hidden="true">
                   =
                 </span>
-                <article className="report-metric-card report-metric-card--fit report-metric-card--hero">
+                <article className="report-metric-card report-metric-card--fit report-metric-card--emphasis">
                   <p>3. Fit Level</p>
                   <strong>{summary.fit_label ? summary.fit_label.toUpperCase() : 'N/A'}</strong>
                   <span className="report-metric-card__combined">{combinedFitScore}</span>
