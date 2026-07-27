@@ -586,10 +586,24 @@ def build_report_pdf_html(
 def render_report_pdf(html_content: str) -> bytes:
     """Convert HTML content into a PDF byte stream."""
     buffer = io.BytesIO()
-    result = pisa.CreatePDF(src=html_content, dest=buffer, encoding="utf-8")
+    result = pisa.CreatePDF(
+        src=html_content,
+        dest=buffer,
+        encoding="utf-8",
+        link_callback=_pdf_link_callback,
+    )
     if result.err:
         raise RuntimeError("PDF generation failed.")
     return buffer.getvalue()
+
+
+def _pdf_link_callback(uri: str, rel: str) -> str:
+    """Block remote resource fetches during PDF rendering (SSRF hardening)."""
+    normalized = uri.strip().lower()
+    if normalized.startswith(("http://", "https://", "ftp://", "file://", "//")):
+        logger.warning("Blocked remote PDF resource fetch: uri=%s rel=%s", uri, rel)
+        return ""
+    return uri
 
 
 def generate_report_pdf_bytes(

@@ -75,3 +75,12 @@ def test_render_report_pdf_returns_bytes() -> None:
 
     assert isinstance(pdf_bytes, bytes)
     assert pdf_bytes.startswith(b"%PDF")
+
+
+def test_render_report_pdf_blocks_remote_resources() -> None:
+    html = """<!doctype html>
+<html><body><img src="https://example.com/logo.png" alt="logo"><p>ok</p></body></html>"""
+    pdf_bytes = render_report_pdf(html)
+
+    assert isinstance(pdf_bytes, bytes)
+    assert pdf_bytes.startswith(b"%PDF")

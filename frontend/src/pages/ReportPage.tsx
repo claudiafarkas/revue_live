@@ -39,7 +39,6 @@ import {
   averageFitScore,
   formatAverageFitScore,
 } from '../utils/fitMetrics';
-import { buildMergedReportPdfHtml } from '../utils/reportPdfHtml';
 import { workflowLog } from '../utils/workflowLogger';
 
 const REPORT_STOPWORDS = new Set([
@@ -1502,45 +1501,13 @@ export function ReportPage() {
     setDownloadMessage('');
 
     try {
-      const html = buildMergedReportPdfHtml({
-        jobId: reportContent.job_id,
-        status: reportContent.status,
-        stage: reportContent.stage,
-        access: effectiveReportAccess,
-        reportSummary,
-        coreSections,
-        recommendationSection,
-        roleGuidance,
-        groupedRecommendations,
-        matchedKeywords,
-        missingKeywords,
-        rewriteRecommendations,
-        interviewPrep,
-        resumeText: reportContent.source_documents?.resume_text || '',
-        legendGuidance,
-        activeFitBand,
-        matchBand,
-        embeddingBand,
-      });
-
       const previewQuery =
         isAdminPreviewing && adminPreviewTier
           ? `?preview_tier=${encodeURIComponent(adminPreviewTier)}`
           : '';
-      let response = await authenticatedApiFetch(
+      const response = await authenticatedApiFetch(
         `/report/${encodeURIComponent(activeJobId)}/download${previewQuery}`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ html }),
-        },
       );
-
-      if (response.status === 405) {
-        response = await authenticatedApiFetch(`/report/${encodeURIComponent(activeJobId)}/download${previewQuery}`);
-      }
       if (!response.ok) {
         const body = (await readJsonResponse(response)) as { detail?: string } | null;
         const detail =

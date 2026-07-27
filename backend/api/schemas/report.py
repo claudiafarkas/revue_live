@@ -69,12 +69,6 @@ class WorkflowHistoryResponse(BaseModel):
     items: list[WorkflowHistoryItem]
 
 
-class ReportPdfRenderRequest(BaseModel):
-    """Client-built report HTML to convert into a formatted PDF."""
-
-    html: str = Field(..., min_length=32, max_length=5_000_000)
-
-
 class PremiumSectionGenerateResponse(BaseModel):
     """Result of generating one cached premium section."""
 
