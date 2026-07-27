@@ -67,7 +67,12 @@ def _rich_pdf_document() -> ReportPdfDocument:
                     "before": "Built dashboards.",
                     "after": "Built SQL-backed dashboards for 4 stakeholders.",
                     "why": "Adds scope and tools.",
-                }
+                },
+                {
+                    "before": "Used Python.",
+                    "after": "Used Python to automate ETL for 2 pipelines.",
+                    "why": "Adds orchestration context.",
+                },
             ],
             "premium_target_role": {
                 "positioning_statement": positioning,
@@ -77,29 +82,51 @@ def _rich_pdf_document() -> ReportPdfDocument:
                         "timeframe": "Days 1-7",
                         "focus": "Add orchestration proof.",
                         "actions": ["Action one", "Action two", "Action three"],
-                    }
+                    },
+                    {
+                        "phase": "Week 4",
+                        "timeframe": "Days 22-28",
+                        "focus": "Finalize portfolio narrative.",
+                        "actions": ["Action A", "Action B"],
+                    },
                 ],
             },
             "premium_rewrite": {
                 "glance": {
-                    "overall": "72",
+                    "overall": "84",
                     "label": "Strong",
                     "headline": "Recruiters can scan your tools quickly.",
+                    "signals": [
+                        {"label": "6-second scan", "score": "84", "note": "Role story is visible."},
+                        {"label": "Keyword alignment", "score": "100", "note": "Posting keywords represented."},
+                        {"label": "Impact evidence", "score": "75", "note": "Add more metrics."},
+                    ],
                 },
-                "deep_dive": {"summary": "Needs stronger impact metrics.", "sections": []},
-                "ats_resume_text": "FULL RESUME TEXT " * 200,
+                "deep_dive": {
+                    "summary": "Needs stronger impact metrics.",
+                    "sections": [
+                        {
+                            "title": "Summary / headline",
+                            "assessment": "Summary is concise.",
+                            "fix": "Open with target role and one metric.",
+                        }
+                    ],
+                },
+                "ats_resume_text": "SUMMARY\nData engineer with SQL and Python depth.",
+                "formatting_notes": ["Use a single-column layout."],
+                "keywords_added": ["airflow"],
             },
             "interview_prep": {
                 "chosen_jd": {
                     "role_title": "Data Engineer",
-                    "preview": "We need Python and SQL. " * 40,
+                    "preview": "We need Python and SQL.",
                     "explicitly_chosen": True,
                 },
                 "paths": {
                     "primary_label": "Technical",
-                    "primary_questions": ["Q1", "Q2", "Q3"],
+                    "primary_questions": ["Q1", "Q2", "Q3", "Q4"],
                     "secondary_label": "Behavioral",
-                    "secondary_questions": ["Q4", "Q5", "Q6"],
+                    "secondary_questions": ["Q5", "Q6", "Q7"],
                 },
                 "personalized": {
                     "strengths": ["python"],
@@ -111,10 +138,14 @@ def _rich_pdf_document() -> ReportPdfDocument:
             "target_role_snapshot": {
                 "top_strengths": ["python"],
                 "top_gaps": ["airflow"],
+                "posting_similarities": [0.73, 0.82, 0.73],
+                "target_posting_label": "Data Engineer at Acme",
+                "target_posting_fit_score": 0.82,
             },
             "source_documents": {
-                "resume_text": "FULL RESUME TEXT " * 200,
-                "postings": ["Posting body " * 100],
+                "resume_text": "Jane Doe\nData Engineer\nBuilt dashboards.",
+                "postings": ["We need Python and SQL.", "Looking for Airflow experience."],
+                "target_posting_index": 0,
             },
             "active_fit_band": {"label": "Moderate", "guidance": "Good baseline alignment."},
             "legend_guidance": "Focus on missing high-signal requirements.",
@@ -123,31 +154,56 @@ def _rich_pdf_document() -> ReportPdfDocument:
     )
 
 
-def test_transform_deduplicates_bio_and_caps_interview_questions() -> None:
+def test_transform_preserves_unique_content() -> None:
     view = transform_report_for_pdf(_rich_pdf_document())
 
     assert view.overview.bio
     assert len(view.overview.highlight_bullets) == 3
-    assert view.interview is not None
-    assert len(view.interview.questions) <= 5
-    assert len(view.interview.talking_points) <= 3
+    assert view.target_role is not None
+    assert len(view.target_role.pivot_plan) == 2
+    assert len(view.target_role.pivot_plan[0].actions) == 3
+    assert len(view.target_role.posting_similarities) == 3
+    assert view.target_role.posting_similarities[1].score == "82%"
     assert view.rewrite is not None
+    assert len(view.rewrite.rewrites) == 2
     assert view.rewrite.glance is not None
+    assert len(view.rewrite.glance.signals) == 3
+    assert view.rewrite.deep_dive is not None
+    assert view.rewrite.ats_resume_text
+    assert view.interview is not None
+    assert len(view.interview.paths) == 2
+    assert len(view.interview.paths[0].questions) == 4
+    assert view.interview.strengths
+    assert view.interview.jd_specific_questions
+    assert view.source_documents is not None
+    assert view.source_documents.resume_text
+    assert len(view.source_documents.postings) == 2
 
 
-def test_transform_skips_overlapping_positioning_and_limits_pivot_actions() -> None:
+def test_transform_skips_overlapping_positioning_only() -> None:
     view = transform_report_for_pdf(_rich_pdf_document())
 
     assert view.target_role is not None
     assert view.target_role.positioning_statement is None
-    assert view.target_role.pivot_plan
-    assert len(view.target_role.pivot_plan[0].actions) <= 2
 
 
-def test_pdf_html_excludes_fit_legend_and_raw_resume() -> None:
+def test_pdf_html_is_comprehensive_black_and_white_deliverable() -> None:
     html = build_merged_report_pdf_html(_rich_pdf_document())
 
     assert "Fit Legend" not in html
-    assert "FULL RESUME TEXT" not in html
-    assert "Priority takeaways" in html
-    assert "As shown in your Overview" in html
+    assert "Revue Rewrite tab" not in html
+    assert "Revue Interview Prep tab" not in html
+    assert "additional questions available" not in html
+    assert "Posting similarity scores" in html
+    assert "6-second scan" in html
+    assert "Deeper recruiter read" in html
+    assert "ATS-friendly resume draft" in html
+    assert "Technical" in html
+    assert "Lead with these strengths" in html
+    assert "Questions mapped to this JD" in html
+    assert "Source Documents" in html
+    assert "Uploaded resume" in html
+    assert "Job posting 1" in html
+    assert "#eef4ef" not in html
+    assert "#fbf8f2" not in html
+    assert "border-radius: 14px" in html

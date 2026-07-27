@@ -6,315 +6,275 @@ import html
 
 from api.schemas.report_pdf import ReportPdfDocument, ReportPdfUnlockHint
 from api.services.report_pdf_transform import (
+    PdfInterviewView,
+    PdfRecruiterDeepDive,
     PdfRecruiterGlanceView,
     PdfReportView,
+    PdfRewriteView,
+    PdfSourceDocuments,
+    PdfTargetRoleView,
     transform_report_for_pdf,
 )
 
 PDF_STYLES = """
-@page { size: letter; margin: 0.6in; }
+@page { size: letter; margin: 0.65in; }
 * { box-sizing: border-box; }
 body {
   margin: 0;
-  color: #1d2a26;
+  color: #111;
   font-family: Helvetica, Arial, sans-serif;
   font-size: 10pt;
   line-height: 1.55;
   background: #fff;
 }
+h1, h2, h3, h4, h5, p, ul, ol, pre { margin: 0; }
 .doc-header {
-  border-bottom: 2px solid #1d2a26;
-  padding-bottom: 14px;
-  margin-bottom: 22px;
+  border-bottom: 2px solid #111;
+  padding-bottom: 12px;
+  margin-bottom: 20px;
 }
 .doc-header h1 {
-  margin: 0 0 10px;
-  font-family: Helvetica, Arial, sans-serif;
-  font-size: 20pt;
+  font-size: 22pt;
+  font-weight: 700;
   letter-spacing: -0.01em;
 }
-.report-metadata {
-  margin: 0 0 18px;
-  padding: 14px 16px;
-  border: 1px solid #d8cdb8;
-  border-radius: 12px;
-  background: #fbf8f2;
+.doc-meta {
+  margin-top: 8px;
+  font-size: 9pt;
+  color: #444;
+  line-height: 1.6;
 }
-.report-metadata__title {
-  margin: 0 0 10px;
-  font-size: 8pt;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: #6d7a74;
-  font-weight: 600;
-}
-.report-metadata__line {
-  margin: 0 0 4px;
-  color: #2d3834;
-  font-size: 9.5pt;
-}
-.report-metadata__line:last-child { margin-bottom: 0; }
-.workflow-page {
+.section-page {
   page-break-before: always;
-  padding-top: 10px;
+  padding-top: 8px;
 }
-.workflow-page--overview { page-break-before: auto; }
-.workflow-step {
-  margin: 0 0 8px;
+.section-page--first { page-break-before: auto; }
+.section-kicker {
   font-size: 8pt;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #6d7a74;
+  color: #666;
   font-weight: 700;
+  margin-bottom: 4px;
 }
-.workflow-title {
-  margin: 0 0 6px;
-  font-family: Helvetica, Arial, sans-serif;
-  font-size: 14pt;
+.section-title {
+  font-size: 16pt;
   font-weight: 700;
-  color: #1f2a27;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  margin-bottom: 6px;
+  color: #111;
 }
-.workflow-description {
-  margin: 0 0 18px;
-  color: #4f5d58;
+.section-lede {
   font-size: 9.5pt;
+  color: #444;
+  margin-bottom: 16px;
   line-height: 1.55;
 }
-.eyebrow {
-  margin: 0 0 6px;
+hr.divider {
+  border: 0;
+  border-top: 1px solid #111;
+  margin: 18px 0;
+}
+hr.divider--light {
+  border-top-color: #ccc;
+}
+.verdict {
+  font-size: 11pt;
+  font-weight: 700;
+  line-height: 1.5;
+  margin-bottom: 14px;
+  color: #111;
+}
+.subsection-title {
+  font-size: 11pt;
+  font-weight: 700;
+  margin-bottom: 8px;
+  color: #111;
+}
+.subsection-label {
   font-size: 8pt;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #6d7a74;
+  color: #666;
   font-weight: 600;
+  margin-bottom: 6px;
 }
-.label {
-  margin: 14px 0 6px;
-  font-size: 8pt;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #6d7a74;
-  font-weight: 600;
-}
-.body, p.body {
-  margin: 8px 0 0;
+.body-text {
+  font-size: 10pt;
   line-height: 1.65;
-  color: #2d3834;
+  color: #222;
+  margin-bottom: 8px;
 }
-.verdict-line {
-  margin: 0 0 14px;
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: #eef4ef;
-  border: 1px solid #b8c9bb;
-  font-size: 10.5pt;
-  font-weight: 600;
-  line-height: 1.5;
-  color: #1f2a27;
-}
+.body-text:last-child { margin-bottom: 0; }
 .bullet-list {
-  margin: 10px 0 0;
+  margin: 6px 0 0;
   padding-left: 18px;
 }
-.bullet-list li { margin-bottom: 6px; }
-.reference-line {
-  margin: 8px 0 0;
-  font-size: 9pt;
-  color: #6d7a74;
-  font-style: italic;
+.bullet-list li { margin-bottom: 5px; }
+.chip-row {
+  margin-top: 6px;
+  line-height: 1.8;
 }
-.export-note {
-  margin: 10px 0 0;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: #f2ede3;
-  border: 1px solid #e1d6c3;
+.chip {
+  display: inline-block;
+  margin: 0 6px 6px 0;
+  padding: 2px 8px;
+  border: 1px solid #999;
+  border-radius: 999px;
   font-size: 9pt;
-  color: #3f5d52;
+  color: #222;
 }
 .fit-formula-table {
   width: 100%;
   border-collapse: separate;
-  border-spacing: 8px 0;
-  margin: 0 0 18px;
+  border-spacing: 10px 0;
+  margin: 0 0 16px;
 }
 .fit-formula-table td { vertical-align: middle; text-align: center; }
 .metric-cell, .fit-emphasis {
-  padding: 12px 10px;
-  border: 1px solid #e1d6c3;
-  border-radius: 10px;
-  background: #fbf8f2;
+  padding: 14px 10px;
+  border: 1.5px solid #111;
+  border-radius: 14px;
+  background: #fff;
 }
-.fit-emphasis { width: 34%; padding: 14px 12px; }
+.fit-emphasis { width: 34%; }
 .metric-cell { width: 26%; }
 .fit-operator {
   width: 4%;
   font-size: 18pt;
   font-weight: 700;
-  color: #5e6a66;
+  color: #333;
 }
 .metric-value {
-  margin: 4px 0 0;
+  margin-top: 4px;
   font-size: 18pt;
   font-weight: 700;
   line-height: 1.1;
 }
 .metric-value--emphasis {
-  font-size: 24pt;
-  color: #1a2522;
+  font-size: 22pt;
   letter-spacing: 0.03em;
 }
 .metric-value--combined {
   margin-top: 6px;
+  font-size: 18pt;
+}
+.recruiter-score strong {
   font-size: 20pt;
-  color: #2f4a3a;
+  margin-right: 8px;
 }
-.metric-note {
-  margin: 6px 0 0;
-  font-size: 7.5pt;
-  color: #6d7a74;
-  line-height: 1.4;
+.signal-grid {
+  margin-top: 10px;
 }
-.section-block,
-.tab-tile,
-.fit-guide,
-.fit-legend,
-.report-card,
-.report-conclusion,
-.locked-card {
-  margin-top: 18px;
-  padding: 16px 18px;
-  border: 1px solid #e1d6c3;
-  border-radius: 12px;
-  background: #fbf8f2;
-  page-break-inside: avoid;
+.signal-item {
+  margin-bottom: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #ddd;
 }
-.tab-tile--highlight {
-  border-color: #b8c9bb;
-  background: linear-gradient(180deg, #eef4ef 0%, #fbf8f2 100%);
+.signal-item:last-child { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }
+.signal-top {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 600;
+  margin-bottom: 4px;
 }
-.report-conclusion {
-  background: #fff8ef;
-  border-color: #d9c39a;
+.deep-dive-item {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #ddd;
 }
-.tile-title {
-  margin: 0 0 12px;
-  font-size: 8pt;
-  letter-spacing: 0.11em;
-  text-transform: uppercase;
-  color: #5f6f69;
+.deep-dive-item h4 {
+  font-size: 10pt;
   font-weight: 700;
+  margin-bottom: 6px;
 }
-.card-title {
-  margin: 0 0 10px;
-  font-size: 11pt;
-  font-weight: 700;
-  color: #1d2a26;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-}
-.tag-line {
-  margin: 10px 0 0;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: #f2ede3;
-  border: 1px solid #e1d6c3;
-  font-size: 9.5pt;
-  line-height: 1.6;
-  color: #2d3834;
-}
-.subsection-divider {
+.rewrite-item {
   margin-top: 14px;
   padding-top: 14px;
-  border-top: 1px solid rgba(29, 42, 38, 0.1);
+  border-top: 1px solid #ddd;
 }
-.recommendation-list, ul {
-  margin: 10px 0 0;
-  padding-left: 18px;
-}
-li { margin-bottom: 8px; }
-.inner-card {
-  margin-top: 12px;
-  padding: 12px;
-  border: 1px solid #e1d6c3;
-  border-radius: 10px;
-  background: #fff;
-  page-break-inside: avoid;
-}
-.rewrite-label {
+.rewrite-item:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.rewrite-tag {
   display: inline-block;
-  margin-right: 8px;
-  padding: 2px 7px;
-  border-radius: 999px;
-  border: 1px solid #cdbda4;
-  background: #f0ebe2;
+  margin-right: 6px;
   font-size: 8pt;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-}
-.rewrite-label--updated {
-  border-color: #8eb79a;
-  background: #e4f2e8;
-  color: #2f5a43;
+  font-weight: 700;
+  color: #555;
 }
 .rewrite-why {
-  margin: 8px 0 0;
+  margin-top: 6px;
   font-size: 9.5pt;
-  color: #3b4f49;
+  color: #444;
 }
-.recruiter-score strong { font-size: 20pt; margin-right: 8px; }
-.fit-band-scale { margin: 12px 0; }
-.fit-band-scale__cell {
-  margin-top: 8px;
-  padding: 10px 12px;
-  border: 1px solid #e1d6c3;
-  background: #fff;
-  font-size: 9pt;
+.pivot-item {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #ddd;
 }
-.fit-band-scale__cell--active {
-  border-color: #8eb79a;
-  background: #eef4ef;
+.pivot-item:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.tip-item {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #ddd;
+}
+.tip-item:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.interview-path {
+  margin-top: 14px;
+}
+.interview-path:first-child { margin-top: 0; }
+.interview-path h4 {
+  font-size: 10pt;
+  font-weight: 700;
+  margin-bottom: 6px;
 }
 .jd-role {
-  margin: 0 0 8px;
   font-size: 13pt;
   font-weight: 700;
-  color: #1f2a27;
+  margin-bottom: 8px;
 }
-.jd-source {
-  margin: 0 0 8px;
-  font-size: 8pt;
-  letter-spacing: 0.11em;
-  text-transform: uppercase;
-  color: #5f6f69;
+.source-block {
+  margin-top: 16px;
+}
+.source-block h4 {
+  font-size: 10pt;
   font-weight: 700;
+  margin-bottom: 8px;
 }
-.jd-preview, .ats-resume, .source-text, pre {
-  margin: 10px 0 0;
+.source-block--target h4::after {
+  content: " (target posting)";
+  font-weight: 400;
+  font-size: 9pt;
+  color: #555;
+}
+.source-text, .ats-resume, .jd-preview, pre {
   padding: 12px;
-  border-radius: 10px;
-  border: 1px solid #e1d6c3;
+  border: 1px solid #999;
+  border-radius: 8px;
   background: #fff;
   white-space: pre-wrap;
   word-break: break-word;
   font-family: 'Courier New', monospace;
   font-size: 8.5pt;
   line-height: 1.5;
+  color: #222;
 }
-.locked-card {
-  background: linear-gradient(180deg, #f4efe4 0%, #ebe3d4 100%);
-  border-color: #cdbda4;
+.locked-block {
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px dashed #999;
+  border-radius: 8px;
 }
 .unlock-note {
-  margin: 12px 0 0;
+  margin-top: 8px;
   font-weight: 600;
-  color: #3f5d52;
+  font-size: 9.5pt;
+  color: #333;
 }
 .doc-footer {
-  margin-top: 24px;
+  margin-top: 28px;
   font-size: 8pt;
-  color: #9aada8;
+  color: #888;
   text-align: center;
 }
 """
@@ -324,25 +284,25 @@ def _esc(value: str) -> str:
     return html.escape(value, quote=True)
 
 
-def _workflow_header(step: str, title: str, description: str) -> str:
+def _section_header(kicker: str, title: str, lede: str) -> str:
     return f"""
-    <p class="workflow-step">{_esc(step)}</p>
-    <h2 class="workflow-title">{_esc(title)}</h2>
-    <p class="workflow-description">{_esc(description)}</p>
+    <p class="section-kicker">{_esc(kicker)}</p>
+    <h2 class="section-title">{_esc(title)}</h2>
+    <p class="section-lede">{_esc(lede)}</p>
     """
 
 
-def _format_body_paragraphs(body: str) -> str:
-    parts = [part.strip() for part in body.split("\n\n") if part.strip()]
-    return "".join(f'<p class="body">{_esc(part)}</p>' for part in parts)
+def _divider(light: bool = False) -> str:
+    css_class = "divider divider--light" if light else "divider"
+    return f'<hr class="{css_class}" />'
 
 
-def _render_tag_line(items: list[str]) -> str:
+def _render_chips(items: list[str]) -> str:
     cleaned = [item.strip() for item in items if isinstance(item, str) and item.strip()]
     if not cleaned:
         return ""
-    inner = ", ".join(f"<strong>{_esc(item)}</strong>" for item in cleaned)
-    return f'<p class="tag-line">{inner}</p>'
+    inner = "".join(f'<span class="chip">{_esc(item)}</span>' for item in cleaned)
+    return f'<div class="chip-row">{inner}</div>'
 
 
 def _fit_formula_markup(summary: dict[str, str]) -> str:
@@ -350,17 +310,17 @@ def _fit_formula_markup(summary: dict[str, str]) -> str:
     <table class="fit-formula-table">
       <tr>
         <td class="metric-cell">
-          <p class="eyebrow">1. Match Score</p>
+          <p class="subsection-label">1. Match Score</p>
           <p class="metric-value">{_esc(summary['match_score'])}</p>
         </td>
         <td class="fit-operator">+</td>
         <td class="metric-cell">
-          <p class="eyebrow">2. Alignment Similarity</p>
+          <p class="subsection-label">2. Alignment Similarity</p>
           <p class="metric-value">{_esc(summary['embedding_similarity'])}</p>
         </td>
         <td class="fit-operator">=</td>
         <td class="fit-emphasis">
-          <p class="eyebrow">3. Fit Level</p>
+          <p class="subsection-label">3. Fit Level</p>
           <p class="metric-value metric-value--emphasis">{_esc(summary['fit_label'])}</p>
           <p class="metric-value metric-value--combined">{_esc(summary['combined_fit_score'])}</p>
         </td>
@@ -371,38 +331,58 @@ def _fit_formula_markup(summary: dict[str, str]) -> str:
 
 def _build_overview_tab(view: PdfReportView) -> str:
     overview = view.overview
-    chip_sections = ""
-    if overview.tool_chips:
-        chip_sections += f'<section class="tab-tile section-block"><p class="tile-title">Common tools & requirements</p>{_render_tag_line(overview.tool_chips)}</section>'
-    if overview.strength_chips:
-        chip_sections += f'<section class="tab-tile section-block"><p class="tile-title">Where you are strongest</p>{_render_tag_line(overview.strength_chips)}</section>'
-    if overview.gap_chips:
-        chip_sections += f'<section class="tab-tile section-block"><p class="tile-title">Top gaps to address</p>{_render_tag_line(overview.gap_chips)}</section>'
-
     bullets_markup = "".join(f"<li>{_esc(item)}</li>" for item in overview.highlight_bullets)
+    rec_markup = ""
+    if overview.recommendation_items:
+        rec_items = "".join(f"<li>{_esc(item)}</li>" for item in overview.recommendation_items)
+        rec_markup = f"""
+        <h3 class="subsection-title">Recommended next steps</h3>
+        <ul class="bullet-list">{rec_items}</ul>
+        """
+
+    chip_blocks = ""
+    if overview.tool_chips:
+        chip_blocks += f'<h3 class="subsection-title">Common tools &amp; requirements</h3>{_render_chips(overview.tool_chips)}'
+    if overview.strength_chips:
+        chip_blocks += f'{_divider(True)}<h3 class="subsection-title">Where you are strongest</h3>{_render_chips(overview.strength_chips)}'
+    if overview.gap_chips:
+        chip_blocks += f'{_divider(True)}<h3 class="subsection-title">Top gaps to address</h3>{_render_chips(overview.gap_chips)}'
+
+    bio_markup = ""
+    if overview.bio:
+        bio_markup = f"""
+        {_divider()}
+        <h3 class="subsection-title">Who you are on paper</h3>
+        {_format_body_paragraphs(overview.bio)}
+        """
 
     return f"""
-    <section class="workflow-page workflow-page--overview">
-      {_workflow_header('Overview', 'Fit overview', 'Your single source of truth for scores, bio, and priority actions. Later sections build on this page.')}
-      <p class="verdict-line">{_esc(overview.headline_verdict)}</p>
+    <section class="section-page section-page--first">
+      {_section_header('Overview', 'Fit overview', 'Your scores, assessment, and priority actions. Later sections add role-specific detail without repeating this context.')}
+      <p class="verdict">{_esc(overview.headline_verdict)}</p>
       {_fit_formula_markup(view.report_summary)}
-      <section class="tab-tile section-block">
-        <p class="tile-title">Why this score</p>
-        <p class="body">{_esc(overview.why_explanation)}</p>
-      </section>
-      {f'<section class="tab-tile section-block"><p class="tile-title">Who you are on paper</p><p class="body">{_esc(overview.bio)}</p></section>' if overview.bio else ''}
-      <section class="tab-tile section-block">
-        <p class="tile-title">Priority takeaways</p>
-        <ul class="bullet-list">{bullets_markup}</ul>
-      </section>
-      {chip_sections}
+      <h3 class="subsection-title">Why this score</h3>
+      <p class="body-text">{_esc(overview.why_explanation)}</p>
+      {bio_markup}
+      {_divider()}
+      <h3 class="subsection-title">Priority takeaways</h3>
+      <ul class="bullet-list">{bullets_markup}</ul>
+      {rec_markup}
+      {f'{_divider()}{chip_blocks}' if chip_blocks else ''}
     </section>
     """
 
 
+def _format_body_paragraphs(body: str) -> str:
+    parts = [part.strip() for part in body.split("\n\n") if part.strip()]
+    if not parts:
+        parts = [body.strip()] if body.strip() else []
+    return "".join(f'<p class="body-text">{_esc(part)}</p>' for part in parts)
+
+
 def _locked_tab(
     *,
-    step: str,
+    kicker: str,
     title: str,
     lede: str,
     locked_title: str,
@@ -416,15 +396,28 @@ def _locked_tab(
             f'{hint.credit_cost} credit{"s" if hint.credit_cost != 1 else ""} · {_esc(hint.price_label)}</p>'
         )
     return f"""
-    <section class="workflow-page">
-      {_workflow_header(step, title, lede)}
-      <article class="locked-card section-block">
-        <p class="eyebrow">Premium feature</p>
-        <h3 class="card-title">{_esc(locked_title)}</h3>
-        <p class="body">{_esc(locked_description)}</p>
+    <section class="section-page">
+      {_section_header(kicker, title, lede)}
+      <div class="locked-block">
+        <p class="subsection-label">Premium feature</p>
+        <h3 class="subsection-title">{_esc(locked_title)}</h3>
+        <p class="body-text">{_esc(locked_description)}</p>
         {unlock_markup}
-      </article>
+      </div>
     </section>
+    """
+
+
+def _posting_similarities_markup(role_view: PdfTargetRoleView) -> str:
+    if not role_view.posting_similarities:
+        return ""
+    items = "".join(
+        f"<li>{_esc(sim.label)}: <strong>{_esc(sim.score)}</strong></li>"
+        for sim in role_view.posting_similarities
+    )
+    return f"""
+    <h3 class="subsection-title">Posting similarity scores</h3>
+    <ul class="bullet-list">{items}</ul>
     """
 
 
@@ -432,7 +425,7 @@ def _build_target_role_tab(view: PdfReportView) -> str:
     if view.target_role_locked:
         locked = view.target_role_locked
         return _locked_tab(
-            step="Target Role",
+            kicker="Target Role",
             title="Target role deep-dive",
             lede="Role positioning and pivot guidance for this report.",
             locked_title=locked["title"],
@@ -443,13 +436,18 @@ def _build_target_role_tab(view: PdfReportView) -> str:
     role_view = view.target_role
     if not role_view:
         return _locked_tab(
-            step="Target Role",
+            kicker="Target Role",
             title="Target role snapshot",
             lede="Role positioning for this report.",
             locked_title="Role guidance unavailable",
             locked_description="We could not infer role guidance for this report yet.",
             hint=None,
         )
+
+    target_posting = ""
+    if role_view.target_posting_label:
+        score_part = f" · {role_view.target_posting_fit_score} similarity" if role_view.target_posting_fit_score else ""
+        target_posting = f'<p class="body-text"><strong>Target posting:</strong> {_esc(role_view.target_posting_label)}{_esc(score_part)}</p>'
 
     pivot_markup = ""
     if role_view.pivot_plan:
@@ -458,14 +456,14 @@ def _build_target_role_tab(view: PdfReportView) -> str:
             action_markup = "".join(f"<li>{_esc(action)}</li>" for action in milestone.actions)
             cards.append(
                 f"""
-                <article class="inner-card">
-                  <p class="body"><strong>{_esc(milestone.phase)}</strong> · {_esc(milestone.timeframe)}</p>
-                  <p class="body">{_esc(milestone.focus)}</p>
-                  {f'<ul>{action_markup}</ul>' if action_markup else ''}
-                </article>
+                <div class="pivot-item">
+                  <p class="body-text"><strong>{_esc(milestone.phase)}</strong> · {_esc(milestone.timeframe)}</p>
+                  <p class="body-text">{_esc(milestone.focus)}</p>
+                  {f'<ul class="bullet-list">{action_markup}</ul>' if action_markup else ''}
+                </div>
                 """
             )
-        pivot_markup = f'<section class="tab-tile section-block"><p class="tile-title">4-week pivot plan</p>{"".join(cards)}</section>'
+        pivot_markup = f'{_divider()}<h3 class="subsection-title">4-week pivot plan</h3>{"".join(cards)}'
 
     tips_markup = ""
     if role_view.tailored_tips:
@@ -473,42 +471,88 @@ def _build_target_role_tab(view: PdfReportView) -> str:
         for tip in role_view.tailored_tips:
             tip_cards.append(
                 f"""
-                <article class="inner-card">
-                  <p class="label">{_esc(tip.get('area', ''))}</p>
-                  <p class="body">{_esc(tip.get('tip', ''))}</p>
-                  {f'<p class="body"><strong>Proof prompt:</strong> {_esc(tip.get("evidence_prompt", ""))}</p>' if tip.get('evidence_prompt') else ''}
-                </article>
+                <div class="tip-item">
+                  <p class="subsection-label">{_esc(tip.get('area', ''))}</p>
+                  <p class="body-text">{_esc(tip.get('tip', ''))}</p>
+                  {f'<p class="body-text"><strong>Proof prompt:</strong> {_esc(tip.get("evidence_prompt", ""))}</p>' if tip.get('evidence_prompt') else ''}
+                </div>
                 """
             )
-        tips_markup = f'<section class="tab-tile section-block"><p class="tile-title">Tailored tips</p>{"".join(tip_cards)}</section>'
+        tips_markup = f'{_divider()}<h3 class="subsection-title">Tailored tips</h3>{"".join(tip_cards)}'
 
     positioning_markup = ""
     if role_view.positioning_statement:
         positioning_markup = f"""
-        <section class="tab-tile section-block">
-          <p class="tile-title">Positioning narrative</p>
-          <p class="body">{_esc(role_view.positioning_statement)}</p>
-        </section>
+        {_divider()}
+        <h3 class="subsection-title">Positioning narrative</h3>
+        {_format_body_paragraphs(role_view.positioning_statement)}
         """
 
     chips_markup = f"""
-    <section class="tab-tile section-block">
-      <p class="reference-line">As shown in your Overview — strengths and gaps are not repeated here.</p>
-      {f'<div class="subsection-divider"><p class="label">Top strengths</p>{_render_tag_line(role_view.strength_chips)}</div>' if role_view.strength_chips else ''}
-      {f'<div class="subsection-divider"><p class="label">Top gaps</p>{_render_tag_line(role_view.gap_chips)}</div>' if role_view.gap_chips else ''}
-      {f'<div class="subsection-divider"><p class="label">Top adjacent roles right now</p>{_render_tag_line(role_view.adjacent_roles)}</div>' if role_view.adjacent_roles else ''}
-    </section>
+    {_divider()}
+    <h3 class="subsection-title">Role signals</h3>
+    {target_posting}
+    {_posting_similarities_markup(role_view)}
+    {f'<p class="subsection-label" style="margin-top:10px;">Top strengths</p>{_render_chips(role_view.strength_chips)}' if role_view.strength_chips else ''}
+    {f'<p class="subsection-label" style="margin-top:10px;">Top gaps</p>{_render_chips(role_view.gap_chips)}' if role_view.gap_chips else ''}
+    {f'<p class="subsection-label" style="margin-top:10px;">Top adjacent roles</p>{_render_chips(role_view.adjacent_roles)}' if role_view.adjacent_roles else ''}
     """
 
     return f"""
-    <section class="workflow-page">
-      {_workflow_header('Target Role', 'Target role deep-dive', 'Section-specific positioning and pivot actions — bio and score context live in Overview.')}
-      <p class="verdict-line">{_esc(role_view.verdict)}</p>
+    <section class="section-page">
+      {_section_header('Target Role', 'Target role deep-dive', 'Positioning, posting fit, and pivot actions — bio and score context are in Overview.')}
+      <p class="verdict">{_esc(role_view.verdict)}</p>
       {chips_markup}
       {positioning_markup}
       {pivot_markup}
       {tips_markup}
     </section>
+    """
+
+
+def _recruiter_glance_markup(glance: PdfRecruiterGlanceView) -> str:
+    signals_markup = ""
+    if glance.signals:
+        signal_items = []
+        for signal in glance.signals:
+            signal_items.append(
+                f"""
+                <div class="signal-item">
+                  <div class="signal-top">
+                    <span>{_esc(signal.label)}</span>
+                    <strong>{_esc(signal.score)}</strong>
+                  </div>
+                  <p class="body-text">{_esc(signal.note)}</p>
+                </div>
+                """
+            )
+        signals_markup = f'<div class="signal-grid">{"".join(signal_items)}</div>'
+
+    return f"""
+    {_divider()}
+    <h3 class="subsection-title">Recruiter glance review</h3>
+    <p class="recruiter-score"><strong>{_esc(glance.overall)}</strong> <span>{_esc(glance.label)}</span></p>
+    <p class="body-text">{_esc(glance.headline)}</p>
+    {signals_markup}
+    """
+
+
+def _recruiter_deep_dive_markup(deep_dive: PdfRecruiterDeepDive) -> str:
+    sections_markup = ""
+    for section in deep_dive.sections:
+        sections_markup += f"""
+        <div class="deep-dive-item">
+          <h4>{_esc(section.title)}</h4>
+          <p class="body-text"><strong>Assessment:</strong> {_esc(section.assessment)}</p>
+          <p class="body-text"><strong>Fix:</strong> {_esc(section.fix)}</p>
+        </div>
+        """
+    summary = f'<p class="body-text">{_esc(deep_dive.summary)}</p>' if deep_dive.summary else ""
+    return f"""
+    {_divider(True)}
+    <h3 class="subsection-title">Deeper recruiter read</h3>
+    {summary}
+    {sections_markup}
     """
 
 
@@ -525,32 +569,21 @@ def _rewrite_entries_markup(rewrites: list) -> str:
             continue
         chunks.append(
             f"""
-            <article class="inner-card">
-              <p><span class="rewrite-label">Current</span> <em>{_esc(before)}</em></p>
-              <p><span class="rewrite-label rewrite-label--updated">Updated</span> {_esc(after)}</p>
+            <div class="rewrite-item">
+              <p class="body-text"><span class="rewrite-tag">Current</span> <em>{_esc(before)}</em></p>
+              <p class="body-text"><span class="rewrite-tag">Updated</span> {_esc(after)}</p>
               <p class="rewrite-why">Why this helps: {_esc(why)}</p>
-            </article>
+            </div>
             """
         )
     return "".join(chunks)
-
-
-def _recruiter_glance_markup(glance: PdfRecruiterGlanceView) -> str:
-    return f"""
-    <section class="tab-tile section-block">
-      <p class="tile-title">Recruiter glance review</p>
-      <p class="recruiter-score"><strong>{_esc(glance.overall)}</strong> <span>{_esc(glance.label)}</span></p>
-      <p class="body">{_esc(glance.headline)}</p>
-      <p class="reference-line">{_esc(glance.score_takeaway)}</p>
-    </section>
-    """
 
 
 def _build_rewrite_tab(view: PdfReportView) -> str:
     if view.rewrite_locked:
         locked = view.rewrite_locked
         return _locked_tab(
-            step="Rewrite",
+            kicker="Rewrite",
             title="Resume rewrite workspace",
             lede="Before/after bullet rewrites grounded in your upload.",
             locked_title=locked["title"],
@@ -561,7 +594,7 @@ def _build_rewrite_tab(view: PdfReportView) -> str:
     rewrite = view.rewrite
     if not rewrite or not rewrite.rewrites:
         return _locked_tab(
-            step="Rewrite",
+            kicker="Rewrite",
             title="No rewrite suggestions yet",
             lede="Rewrite guidance for this report.",
             locked_title="Rewrite unavailable",
@@ -570,19 +603,47 @@ def _build_rewrite_tab(view: PdfReportView) -> str:
         )
 
     glance_markup = _recruiter_glance_markup(rewrite.glance) if rewrite.glance else ""
-    export_note = f'<p class="export-note">{_esc(rewrite.ats_export_note)}</p>' if view.access.rewrite_tab == "full" else ""
+    deep_dive_markup = _recruiter_deep_dive_markup(rewrite.deep_dive) if rewrite.deep_dive else ""
+
+    ats_markup = ""
+    if rewrite.ats_resume_text:
+        notes = "".join(f"<li>{_esc(note)}</li>" for note in rewrite.formatting_notes)
+        notes_block = f'<ul class="bullet-list">{notes}</ul>' if notes else ""
+        keywords_block = ""
+        if rewrite.keywords_added:
+            keywords_block = f'<p class="body-text"><strong>Keywords to surface explicitly:</strong> {_esc(", ".join(rewrite.keywords_added))}</p>'
+        ats_markup = f"""
+        {_divider()}
+        <h3 class="subsection-title">ATS-friendly resume draft</h3>
+        <p class="body-text">Generated from your uploaded resume, premium rewrites, and posting keyword gaps.</p>
+        {notes_block}
+        {keywords_block}
+        <pre class="ats-resume">{_esc(rewrite.ats_resume_text)}</pre>
+        """
 
     return f"""
-    <section class="workflow-page">
-      {_workflow_header('Rewrite', 'Resume rewrite workspace', 'Changed bullets only — full resume export stays in your Revue Rewrite tab.')}
-      <p class="verdict-line">{_esc(rewrite.verdict)}</p>
+    <section class="section-page">
+      {_section_header('Rewrite', 'Resume rewrite workspace', 'Recruiter diagnostics, bullet rewrites, and ATS-ready draft.')}
+      <p class="verdict">{_esc(rewrite.verdict)}</p>
       {glance_markup}
-      <section class="tab-tile section-block">
-        <p class="tile-title">Rewrite suggestions</p>
-        {_rewrite_entries_markup(rewrite.rewrites)}
-      </section>
-      {export_note}
+      {deep_dive_markup}
+      {_divider()}
+      <h3 class="subsection-title">Rewrite suggestions</h3>
+      {_rewrite_entries_markup(rewrite.rewrites)}
+      {ats_markup}
     </section>
+    """
+
+
+def _interview_question_block(title: str, items: list[str]) -> str:
+    if not items:
+        return ""
+    list_markup = "".join(f"<li>{_esc(item)}</li>" for item in items)
+    return f"""
+    <div class="interview-path">
+      <h4>{_esc(title)}</h4>
+      <ul class="bullet-list">{list_markup}</ul>
+    </div>
     """
 
 
@@ -590,7 +651,7 @@ def _build_interview_tab(view: PdfReportView) -> str:
     if view.interview_locked:
         locked = view.interview_locked
         return _locked_tab(
-            step="Interview Prep",
+            kicker="Interview Prep",
             title="Interview preparation",
             lede="JD-personalized interview paths for this report.",
             locked_title=locked["title"],
@@ -601,7 +662,7 @@ def _build_interview_tab(view: PdfReportView) -> str:
     interview = view.interview
     if not interview:
         return _locked_tab(
-            step="Interview Prep",
+            kicker="Interview Prep",
             title="Interview preparation",
             lede="Interview paths for this report.",
             locked_title="Interview prep unavailable",
@@ -609,29 +670,66 @@ def _build_interview_tab(view: PdfReportView) -> str:
             hint=None,
         )
 
-    questions_markup = "".join(f"<li>{_esc(question)}</li>" for question in interview.questions)
-    extra_markup = (
-        f'<p class="reference-line">{interview.extra_question_count} additional questions available in your Revue Interview Prep tab.</p>'
-        if interview.extra_question_count
-        else ""
+    paths_markup = "".join(
+        _interview_question_block(path.label, path.questions) for path in interview.paths
     )
-    talking_markup = "".join(f"<li>{_esc(point)}</li>" for point in interview.talking_points)
+    personalized_markup = (
+        _interview_question_block("Lead with these strengths", interview.strengths)
+        + _interview_question_block("Gap-focused questions to rehearse", interview.gap_questions)
+        + _interview_question_block("Questions mapped to this JD", interview.jd_specific_questions)
+        + _interview_question_block("Talking points from your report", interview.talking_points)
+    )
+
+    jd_markup = f'<pre class="jd-preview">{_esc(interview.jd_preview)}</pre>' if interview.jd_preview else ""
 
     return f"""
-    <section class="workflow-page">
-      {_workflow_header('Interview Prep', 'Interview preparation', 'Priority questions only — see your Revue tab for the full pack.')}
-      <p class="verdict-line">{_esc(interview.verdict)}</p>
-      <section class="tab-tile tab-tile--highlight section-block">
-        <p class="jd-source">{_esc(interview.source_label)}</p>
-        <p class="jd-role">{_esc(interview.role_title)}</p>
-        {f'<pre class="jd-preview">{_esc(interview.jd_excerpt)}</pre>' if interview.jd_excerpt else ''}
-      </section>
-      <section class="tab-tile section-block">
-        <p class="tile-title">Priority questions</p>
-        <ul class="bullet-list">{questions_markup}</ul>
-        {extra_markup}
-      </section>
-      {f'<section class="tab-tile section-block"><p class="tile-title">Talking points</p><ul class="bullet-list">{talking_markup}</ul></section>' if talking_markup else ''}
+    <section class="section-page">
+      {_section_header('Interview Prep', 'Interview preparation', 'Technical and behavioral paths personalized to your chosen posting and resume.')}
+      <p class="verdict">{_esc(interview.verdict)}</p>
+      {_divider()}
+      <p class="subsection-label">{_esc(interview.source_label)}</p>
+      <p class="jd-role">{_esc(interview.role_title)}</p>
+      {jd_markup}
+      {_divider()}
+      <h3 class="subsection-title">Interview paths</h3>
+      <p class="body-text">Rehearse both domain-depth and behavioral questions tailored to this role and your resume.</p>
+      {paths_markup}
+      {_divider()}
+      <h3 class="subsection-title">Personalized for this role + your resume</h3>
+      {personalized_markup}
+    </section>
+    """
+
+
+def _build_source_documents_tab(source: PdfSourceDocuments) -> str:
+    resume_markup = ""
+    if source.resume_text:
+        resume_markup = f"""
+        <div class="source-block">
+          <h4>Uploaded resume</h4>
+          <pre class="source-text">{_esc(source.resume_text)}</pre>
+        </div>
+        """
+
+    postings_markup = ""
+    for index, posting in enumerate(source.postings):
+        is_target = source.target_posting_index == index
+        css_class = "source-block source-block--target" if is_target else "source-block"
+        postings_markup += f"""
+        <div class="{css_class}">
+          <h4>Job posting {index + 1}</h4>
+          <pre class="source-text">{_esc(posting)}</pre>
+        </div>
+        """
+
+    if not resume_markup and not postings_markup:
+        return ""
+
+    return f"""
+    <section class="section-page">
+      {_section_header('Source Documents', 'Your uploaded materials', 'Original resume and job postings analyzed for this report.')}
+      {resume_markup}
+      {postings_markup}
     </section>
     """
 
@@ -645,6 +743,8 @@ def build_merged_report_pdf_html(doc: ReportPdfDocument) -> str:
         _build_rewrite_tab(view),
         _build_interview_tab(view),
     ]
+    if view.source_documents:
+        tabs.append(_build_source_documents_tab(view.source_documents))
 
     return f"""<!doctype html>
 <html>
@@ -656,12 +756,11 @@ def build_merged_report_pdf_html(doc: ReportPdfDocument) -> str:
 <body>
   <header class="doc-header">
     <h1>Revue Report</h1>
-    <section class="report-metadata">
-      <p class="report-metadata__title">Report Metadata</p>
-      <p class="report-metadata__line"><strong>Report ID:</strong> {_esc(view.job_id)}</p>
-      <p class="report-metadata__line"><strong>Status:</strong> {_esc(view.status_label)}</p>
-      <p class="report-metadata__line"><strong>Report tier:</strong> {_esc(view.report_tier)}</p>
-    </section>
+    <div class="doc-meta">
+      <p><strong>Report ID:</strong> {_esc(view.job_id)}</p>
+      <p><strong>Status:</strong> {_esc(view.status_label)}</p>
+      <p><strong>Report tier:</strong> {_esc(view.report_tier)}</p>
+    </div>
   </header>
   {''.join(tab for tab in tabs if tab)}
   <p class="doc-footer">Generated by Revue.ai</p>

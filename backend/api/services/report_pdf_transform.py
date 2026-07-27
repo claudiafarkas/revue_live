@@ -18,6 +18,13 @@ class PdfOverviewView:
     tool_chips: list[str] = field(default_factory=list)
     strength_chips: list[str] = field(default_factory=list)
     gap_chips: list[str] = field(default_factory=list)
+    recommendation_items: list[str] = field(default_factory=list)
+
+
+@dataclass
+class PdfPostingSimilarity:
+    label: str
+    score: str
 
 
 @dataclass
@@ -31,6 +38,9 @@ class PdfPivotMilestone:
 @dataclass
 class PdfTargetRoleView:
     verdict: str
+    target_posting_label: str | None = None
+    target_posting_fit_score: str | None = None
+    posting_similarities: list[PdfPostingSimilarity] = field(default_factory=list)
     strength_chips: list[str] = field(default_factory=list)
     gap_chips: list[str] = field(default_factory=list)
     adjacent_roles: list[str] = field(default_factory=list)
@@ -40,22 +50,48 @@ class PdfTargetRoleView:
 
 
 @dataclass
+class PdfGlanceSignal:
+    label: str
+    score: str
+    note: str
+
+
+@dataclass
 class PdfRecruiterGlanceView:
     overall: str
     label: str
     headline: str
-    score_takeaway: str
+    signals: list[PdfGlanceSignal] = field(default_factory=list)
+
+
+@dataclass
+class PdfDeepDiveSection:
+    title: str
+    assessment: str
+    fix: str
+
+
+@dataclass
+class PdfRecruiterDeepDive:
+    summary: str
+    sections: list[PdfDeepDiveSection] = field(default_factory=list)
 
 
 @dataclass
 class PdfRewriteView:
     verdict: str
     glance: PdfRecruiterGlanceView | None = None
+    deep_dive: PdfRecruiterDeepDive | None = None
     rewrites: list[ReportPdfRewriteEntry] = field(default_factory=list)
-    ats_export_note: str = (
-        "Full ATS-friendly resume draft is available in your Revue Rewrite tab — "
-        "this PDF includes only the changed bullets."
-    )
+    ats_resume_text: str = ""
+    formatting_notes: list[str] = field(default_factory=list)
+    keywords_added: list[str] = field(default_factory=list)
+
+
+@dataclass
+class PdfInterviewPath:
+    label: str
+    questions: list[str]
 
 
 @dataclass
@@ -63,15 +99,24 @@ class PdfInterviewView:
     verdict: str
     source_label: str
     role_title: str
-    jd_excerpt: str
-    questions: list[str] = field(default_factory=list)
-    extra_question_count: int = 0
+    jd_preview: str
+    paths: list[PdfInterviewPath] = field(default_factory=list)
+    strengths: list[str] = field(default_factory=list)
+    gap_questions: list[str] = field(default_factory=list)
+    jd_specific_questions: list[str] = field(default_factory=list)
     talking_points: list[str] = field(default_factory=list)
 
 
 @dataclass
+class PdfSourceDocuments:
+    resume_text: str
+    postings: list[str]
+    target_posting_index: int | None = None
+
+
+@dataclass
 class PdfReportView:
-    """Condensed, de-duplicated content used only for PDF rendering."""
+    """De-duplicated PDF view: unique content preserved, repeated bio/score prose omitted."""
 
     job_id: str
     status_label: str
@@ -81,6 +126,7 @@ class PdfReportView:
     target_role: PdfTargetRoleView | None = None
     rewrite: PdfRewriteView | None = None
     interview: PdfInterviewView | None = None
+    source_documents: PdfSourceDocuments | None = None
     access: Any = None
     unlock_hints: dict[str, Any] = field(default_factory=dict)
     target_role_locked: dict[str, str] | None = None
@@ -196,16 +242,17 @@ def _extract_next_step(doc: ReportPdfDocument) -> str:
 
 
 def _extract_bio(doc: ReportPdfDocument) -> str:
+    """Full bio appears once in Overview only."""
     assessment = _section_by_title(doc.core_sections, "Overall Assessment")
     if assessment and assessment.body:
-        return _cap_sentences(assessment.body, 3)
+        return assessment.body.strip()
 
     role = doc.role_guidance
     if role and role.current_resume_read:
-        return _cap_sentences(role.current_resume_read, 3)
+        return role.current_resume_read.strip()
 
     if assessment and assessment.items:
-        return _cap_sentences(_first_item(assessment.items), 3)
+        return _first_item(assessment.items)
 
     return ""
 
@@ -219,6 +266,16 @@ def _fit_reason_sentence(doc: ReportPdfDocument) -> str:
     if not guidance and doc.fit_guide_body:
         guidance = doc.fit_guide_body
     return _cap_sentences(guidance, 1) or "Solid enough to apply now with targeted improvements."
+
+
+def _collect_recommendations(doc: ReportPdfDocument) -> list[str]:
+    items: list[str] = []
+    if doc.recommendation_section and doc.recommendation_section.items:
+        items.extend(str(item) for item in doc.recommendation_section.items if isinstance(item, str))
+    others = doc.grouped_recommendations.get("others") if isinstance(doc.grouped_recommendations, dict) else []
+    if isinstance(others, list):
+        items.extend(str(item) for item in others if isinstance(item, str))
+    return _dedupe_strings(items)
 
 
 def _build_overview(doc: ReportPdfDocument) -> PdfOverviewView:
@@ -236,8 +293,8 @@ def _build_overview(doc: ReportPdfDocument) -> PdfOverviewView:
     band_guidance = ""
     if isinstance(doc.active_fit_band, dict):
         band_guidance = str(doc.active_fit_band.get("guidance", "") or "")
-    if band_guidance:
-        why_parts.append(_cap_sentences(band_guidance, 1))
+    if band_guidance and band_guidance not in " ".join(why_parts):
+        why_parts.append(_cap_sentences(band_guidance, 2))
     why_explanation = _cap_sentences(" ".join(part for part in why_parts if part), 3)
 
     top_strength = _extract_top_strength(doc)
@@ -262,10 +319,24 @@ def _build_overview(doc: ReportPdfDocument) -> PdfOverviewView:
         why_explanation=why_explanation,
         bio=_extract_bio(doc),
         highlight_bullets=bullets,
-        tool_chips=_dedupe_strings(tools_section.items if tools_section else doc.matched_keywords, limit=10),
-        strength_chips=_dedupe_strings(strengths_section.items if strengths_section else [top_strength], limit=8),
-        gap_chips=_dedupe_strings(gaps_section.items if gaps_section else [top_gap], limit=8),
+        tool_chips=_dedupe_strings(tools_section.items if tools_section else doc.matched_keywords),
+        strength_chips=_dedupe_strings(strengths_section.items if strengths_section else [top_strength]),
+        gap_chips=_dedupe_strings(gaps_section.items if gaps_section else [top_gap]),
+        recommendation_items=_collect_recommendations(doc),
     )
+
+
+def _posting_similarities(snapshot: dict[str, Any]) -> list[PdfPostingSimilarity]:
+    raw = snapshot.get("posting_similarities")
+    if not isinstance(raw, list):
+        return []
+    results: list[PdfPostingSimilarity] = []
+    for index, score in enumerate(raw):
+        if isinstance(score, (int, float)):
+            results.append(PdfPostingSimilarity(label=f"Posting {index + 1}", score=f"{round(score * 100)}%"))
+        elif isinstance(score, str) and score.strip():
+            results.append(PdfPostingSimilarity(label=f"Posting {index + 1}", score=score.strip()))
+    return results
 
 
 def _build_target_role(doc: ReportPdfDocument, overview: PdfOverviewView) -> PdfTargetRoleView | None:
@@ -287,11 +358,19 @@ def _build_target_role(doc: ReportPdfDocument, overview: PdfOverviewView) -> Pdf
     snapshot_strengths = snapshot.get("top_strengths") if isinstance(snapshot.get("top_strengths"), list) else []
     snapshot_gaps = snapshot.get("top_gaps") if isinstance(snapshot.get("top_gaps"), list) else []
 
+    target_score = snapshot.get("target_posting_fit_score")
+    target_score_label = None
+    if isinstance(target_score, (int, float)):
+        target_score_label = f"{round(target_score * 100)}%"
+
     view = PdfTargetRoleView(
         verdict=verdict,
-        strength_chips=_dedupe_strings([str(item) for item in snapshot_strengths if isinstance(item, str)] or overview.strength_chips, limit=6),
-        gap_chips=_dedupe_strings([str(item) for item in snapshot_gaps if isinstance(item, str)] or overview.gap_chips, limit=6),
-        adjacent_roles=_dedupe_strings(role.better_fit_roles, limit=6),
+        target_posting_label=str(snapshot.get("target_posting_label") or "") or None,
+        target_posting_fit_score=target_score_label,
+        posting_similarities=_posting_similarities(snapshot),
+        strength_chips=_dedupe_strings([str(item) for item in snapshot_strengths if isinstance(item, str)] or overview.strength_chips),
+        gap_chips=_dedupe_strings([str(item) for item in snapshot_gaps if isinstance(item, str)] or overview.gap_chips),
+        adjacent_roles=_dedupe_strings(role.better_fit_roles),
     )
 
     if access != "full":
@@ -300,8 +379,8 @@ def _build_target_role(doc: ReportPdfDocument, overview: PdfOverviewView) -> Pdf
                 PdfPivotMilestone(
                     phase="Quick pivot tips",
                     timeframe="Now",
-                    focus="As shown in your Overview — focus on the top gap first.",
-                    actions=role.pivot_tips[:2],
+                    focus="Focus on the top gap identified in your Overview.",
+                    actions=list(role.pivot_tips),
                 )
             ]
         return view
@@ -311,12 +390,12 @@ def _build_target_role(doc: ReportPdfDocument, overview: PdfOverviewView) -> Pdf
     if isinstance(positioning, str) and positioning.strip():
         overlap = max(_overlap_ratio(positioning, overview.bio), _overlap_ratio(positioning, overview.headline_verdict))
         if overlap < 0.45:
-            view.positioning_statement = _cap_sentences(positioning.strip(), 3)
+            view.positioning_statement = positioning.strip()
 
     pivot_plan = premium.get("pivot_plan")
     if isinstance(pivot_plan, list):
         milestones: list[PdfPivotMilestone] = []
-        for milestone in pivot_plan[:4]:
+        for milestone in pivot_plan:
             if not isinstance(milestone, dict):
                 continue
             actions = milestone.get("actions") if isinstance(milestone.get("actions"), list) else []
@@ -324,8 +403,8 @@ def _build_target_role(doc: ReportPdfDocument, overview: PdfOverviewView) -> Pdf
                 PdfPivotMilestone(
                     phase=str(milestone.get("phase", "")),
                     timeframe=str(milestone.get("timeframe", "")),
-                    focus=_cap_sentences(str(milestone.get("focus", "")), 2),
-                    actions=[str(action) for action in actions if isinstance(action, str)][:2],
+                    focus=str(milestone.get("focus", "")).strip(),
+                    actions=[str(action) for action in actions if isinstance(action, str) and action.strip()],
                 )
             )
         view.pivot_plan = milestones
@@ -335,23 +414,58 @@ def _build_target_role(doc: ReportPdfDocument, overview: PdfOverviewView) -> Pdf
         view.tailored_tips = [
             {
                 "area": str(tip.get("area", "")),
-                "tip": _cap_sentences(str(tip.get("tip", "")), 2),
-                "evidence_prompt": _cap_sentences(str(tip.get("evidence_prompt", "")), 2),
+                "tip": str(tip.get("tip", "")).strip(),
+                "evidence_prompt": str(tip.get("evidence_prompt", "")).strip(),
             }
-            for tip in tips[:4]
+            for tip in tips
             if isinstance(tip, dict)
         ]
 
     return view
 
 
-def _score_takeaway(label: str, combined: str) -> str:
-    normalized = label.lower()
-    if "strong" in normalized or "excellent" in normalized:
-        return f"{combined} — strong signal, polish impact stories"
-    if "moderate" in normalized or "emerging" in normalized:
-        return f"{combined} — credible to apply, close key gaps"
-    return f"{combined} — needs stronger requirement alignment"
+def _parse_glance(raw: dict[str, Any]) -> PdfRecruiterGlanceView:
+    signals: list[PdfGlanceSignal] = []
+    raw_signals = raw.get("signals")
+    if isinstance(raw_signals, list):
+        for signal in raw_signals:
+            if not isinstance(signal, dict):
+                continue
+            signals.append(
+                PdfGlanceSignal(
+                    label=str(signal.get("label", "")),
+                    score=str(signal.get("score", "")),
+                    note=str(signal.get("note", "")),
+                )
+            )
+    return PdfRecruiterGlanceView(
+        overall=str(raw.get("overall", "")),
+        label=str(raw.get("label", "")),
+        headline=str(raw.get("headline", "")),
+        signals=signals,
+    )
+
+
+def _parse_deep_dive(raw: dict[str, Any] | None) -> PdfRecruiterDeepDive | None:
+    if not isinstance(raw, dict):
+        return None
+    sections: list[PdfDeepDiveSection] = []
+    raw_sections = raw.get("sections")
+    if isinstance(raw_sections, list):
+        for section in raw_sections:
+            if not isinstance(section, dict):
+                continue
+            sections.append(
+                PdfDeepDiveSection(
+                    title=str(section.get("title", "")),
+                    assessment=str(section.get("assessment", "")),
+                    fix=str(section.get("fix", "")),
+                )
+            )
+    summary = str(raw.get("summary", "")).strip()
+    if not summary and not sections:
+        return None
+    return PdfRecruiterDeepDive(summary=summary, sections=sections)
 
 
 def _build_rewrite(doc: ReportPdfDocument, overview: PdfOverviewView) -> PdfRewriteView | None:
@@ -360,13 +474,18 @@ def _build_rewrite(doc: ReportPdfDocument, overview: PdfOverviewView) -> PdfRewr
         return None
 
     rewrites = doc.rewrite_recommendations[:1] if access == "one_tip" else doc.rewrite_recommendations
+    grouped = doc.grouped_recommendations.get("rewrites") if isinstance(doc.grouped_recommendations, dict) else []
+    if not rewrites and isinstance(grouped, list) and grouped:
+        rewrites = grouped[:1] if access == "one_tip" else grouped
+
     if not rewrites:
         return None
 
     summary = doc.report_summary
+    top_gap = _first_item(overview.gap_chips) or _extract_top_gap(doc)
     verdict = (
-        f"As shown in your Overview ({summary.combined_fit_score} {summary.fit_label.title()} fit), "
-        f"these rewrites target your biggest gap first."
+        f"These rewrites target your biggest gap ({top_gap or 'see Overview'}) "
+        f"while preserving your {summary.combined_fit_score} {summary.fit_label.title()} fit signal."
     )
 
     view = PdfRewriteView(verdict=verdict, rewrites=rewrites)
@@ -374,14 +493,24 @@ def _build_rewrite(doc: ReportPdfDocument, overview: PdfOverviewView) -> PdfRewr
         return view
 
     premium = doc.premium_rewrite if isinstance(doc.premium_rewrite, dict) else {}
-    glance = premium.get("glance") if isinstance(premium.get("glance"), dict) else {}
-    if glance:
-        view.glance = PdfRecruiterGlanceView(
-            overall=str(glance.get("overall", "")),
-            label=str(glance.get("label", "")),
-            headline=_cap_sentences(str(glance.get("headline", "")), 2),
-            score_takeaway=_score_takeaway(summary.fit_label, summary.combined_fit_score),
-        )
+    glance_raw = premium.get("glance")
+    if isinstance(glance_raw, dict):
+        view.glance = _parse_glance(glance_raw)
+
+    view.deep_dive = _parse_deep_dive(premium.get("deep_dive") if isinstance(premium.get("deep_dive"), dict) else None)
+
+    ats_text = premium.get("ats_resume_text")
+    if isinstance(ats_text, str):
+        view.ats_resume_text = ats_text.strip()
+
+    notes = premium.get("formatting_notes")
+    if isinstance(notes, list):
+        view.formatting_notes = [str(note) for note in notes if isinstance(note, str) and note.strip()]
+
+    keywords = premium.get("keywords_added")
+    if isinstance(keywords, list):
+        view.keywords_added = [str(keyword) for keyword in keywords if isinstance(keyword, str) and keyword.strip()]
+
     return view
 
 
@@ -402,50 +531,66 @@ def _build_interview(doc: ReportPdfDocument, overview: PdfOverviewView) -> PdfIn
         if chosen.get("explicitly_chosen")
         else "Based on your primary posting for this report"
     )
-    preview = str(chosen.get("preview") or "")
-    jd_excerpt = preview[:420].rstrip()
-    if len(preview) > 420:
-        jd_excerpt += "…"
+    jd_preview = str(chosen.get("preview") or "").strip()
 
     verdict = (
-        f"{summary.fit_label.title()} fit ({summary.combined_fit_score}) — rehearse these priority questions for {role_title}."
+        f"{summary.fit_label.title()} fit ({summary.combined_fit_score}) — "
+        f"rehearse these interview paths for {role_title}."
     )
 
-    primary = paths.get("primary_questions") if isinstance(paths.get("primary_questions"), list) else []
-    secondary = paths.get("secondary_questions") if isinstance(paths.get("secondary_questions"), list) else []
+    interview_paths: list[PdfInterviewPath] = []
+    primary_label = str(paths.get("primary_label") or "Technical path")
+    secondary_label = str(paths.get("secondary_label") or "Behavioral path")
+    primary_questions = paths.get("primary_questions") if isinstance(paths.get("primary_questions"), list) else []
+    secondary_questions = paths.get("secondary_questions") if isinstance(paths.get("secondary_questions"), list) else []
+
+    if primary_questions:
+        limit = 2 if access != "full" else None
+        questions = [str(q) for q in primary_questions if isinstance(q, str) and q.strip()]
+        interview_paths.append(PdfInterviewPath(label=primary_label, questions=questions[:limit] if limit else questions))
+    if secondary_questions:
+        limit = 2 if access != "full" else None
+        questions = [str(q) for q in secondary_questions if isinstance(q, str) and q.strip()]
+        interview_paths.append(PdfInterviewPath(label=secondary_label, questions=questions[:limit] if limit else questions))
+
+    strengths = personalized.get("strengths") if isinstance(personalized.get("strengths"), list) else []
     gap_questions = personalized.get("gap_questions") if isinstance(personalized.get("gap_questions"), list) else []
     jd_questions = personalized.get("jd_specific_questions") if isinstance(personalized.get("jd_specific_questions"), list) else []
+    talking_points = personalized.get("talking_points") if isinstance(personalized.get("talking_points"), list) else []
 
-    pool: list[str] = []
-    for bucket in (primary, gap_questions, jd_questions, secondary):
-        for item in bucket:
-            if isinstance(item, str) and item.strip():
-                pool.append(item.strip())
+    def _clean(items: list[Any], limit: int | None = None) -> list[str]:
+        cleaned = _dedupe_strings([str(item) for item in items if isinstance(item, str)])
+        return cleaned[:limit] if limit else cleaned
 
-    deduped_pool = _dedupe_strings(pool)
-    max_visible = 4 if access != "full" else 5
-    visible = deduped_pool[:max_visible]
-    extra = max(0, len(deduped_pool) - len(visible))
-
-    top_strength = _first_item(overview.strength_chips) or _extract_top_strength(doc)
-    top_gap = _first_item(overview.gap_chips) or _extract_top_gap(doc)
-    talking_points = _dedupe_strings(
-        [
-            f"Lead with {top_strength} and tie it to a quantified result." if top_strength else "",
-            f"Address {top_gap} with a concrete example or learning plan." if top_gap else "",
-            _cap_sentences(_first_item(personalized.get("talking_points") if isinstance(personalized.get("talking_points"), list) else []), 1),
-        ],
-        limit=3,
-    )
+    teaser_limit = 2 if access != "full" else None
 
     return PdfInterviewView(
         verdict=verdict,
         source_label=source_label,
         role_title=role_title,
-        jd_excerpt=jd_excerpt,
-        questions=visible,
-        extra_question_count=extra,
-        talking_points=talking_points if access == "full" else talking_points[:2],
+        jd_preview=jd_preview,
+        paths=interview_paths,
+        strengths=_clean(strengths, teaser_limit),
+        gap_questions=_clean(gap_questions, teaser_limit),
+        jd_specific_questions=_clean(jd_questions, teaser_limit),
+        talking_points=_clean(talking_points) if access == "full" else _clean(talking_points, 2),
+    )
+
+
+def _build_source_documents(doc: ReportPdfDocument) -> PdfSourceDocuments | None:
+    source = doc.source_documents if isinstance(doc.source_documents, dict) else {}
+    resume = str(source.get("resume_text") or doc.resume_text or "").strip()
+    postings_raw = source.get("postings") if isinstance(source.get("postings"), list) else []
+    postings = [str(posting).strip() for posting in postings_raw if isinstance(posting, str) and str(posting).strip()]
+
+    if not resume and not postings:
+        return None
+
+    target_index = source.get("target_posting_index")
+    return PdfSourceDocuments(
+        resume_text=resume,
+        postings=postings,
+        target_posting_index=target_index if isinstance(target_index, int) else None,
     )
 
 
@@ -459,12 +604,13 @@ def transform_report_for_pdf(doc: ReportPdfDocument) -> PdfReportView:
     target_role = _build_target_role(doc, overview)
     rewrite = _build_rewrite(doc, overview)
     interview = _build_interview(doc, overview)
+    source_documents = _build_source_documents(doc)
 
     target_role_locked = None
     if doc.access.target_role_tab in {"teaser", "none"}:
         target_role_locked = {
             "title": "Target role deep-dive",
-            "description": "Unlock a 4-week pivot plan, tailored tips, and premium positioning guidance beyond the Overview conclusion.",
+            "description": "Unlock a 4-week pivot plan, tailored tips, and premium positioning guidance.",
         }
 
     rewrite_locked = None
@@ -495,6 +641,7 @@ def transform_report_for_pdf(doc: ReportPdfDocument) -> PdfReportView:
         target_role=target_role,
         rewrite=rewrite,
         interview=interview,
+        source_documents=source_documents,
         access=doc.access,
         unlock_hints=doc.unlock_hints,
         target_role_locked=target_role_locked,
