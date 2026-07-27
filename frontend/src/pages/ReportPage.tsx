@@ -39,6 +39,7 @@ import {
   averageFitScore,
   formatAverageFitScore,
 } from '../utils/fitMetrics';
+import { buildReportPdfPayload } from '../utils/reportPdfPayload';
 import { workflowLog } from '../utils/workflowLogger';
 
 const REPORT_STOPWORDS = new Set([
@@ -1462,6 +1463,7 @@ export function ReportPage() {
   const fallbackRewriteRecommendations = groupedRecommendations.rewrites.length
     ? groupedRecommendations.rewrites
     : buildFallbackRewrites(reportContent?.source_documents?.resume_text || '', missingKeywords);
+  const rewriteWorkspaceContent = premiumSections.rewrite_workspace?.content || null;
   const rewriteRecommendations = buildRewriteEntriesFromPremium({
     sections: premiumSections,
     accessLevel: effectiveReportAccess?.rewrite_tab || 'teaser',
@@ -1505,8 +1507,35 @@ export function ReportPage() {
         isAdminPreviewing && adminPreviewTier
           ? `?preview_tier=${encodeURIComponent(adminPreviewTier)}`
           : '';
+      const payload = buildReportPdfPayload({
+        jobId: activeJobId,
+        status: reportContent.status,
+        stage: reportContent.stage,
+        access: effectiveReportAccess,
+        reportSummary,
+        coreSections,
+        recommendationSection,
+        roleGuidance,
+        groupedRecommendations,
+        matchedKeywords,
+        missingKeywords,
+        rewriteRecommendations,
+        interviewPrep,
+        resumeText: reportContent.source_documents?.resume_text || '',
+        legendGuidance,
+        activeFitBand,
+        matchBand,
+        embeddingBand,
+        deepDiveContent: premiumTargetRoleView.deepDive,
+        rewriteWorkspaceContent,
+      });
       const response = await authenticatedApiFetch(
         `/report/${encodeURIComponent(activeJobId)}/download${previewQuery}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        },
       );
       if (!response.ok) {
         const body = (await readJsonResponse(response)) as { detail?: string } | null;
@@ -1783,22 +1812,28 @@ export function ReportPage() {
           <>
         <section className="report-fit-overview">
           <p className="eyebrow report-fit-overview__label">Fit Overview</p>
-          <div className="report-fit-overview__cards">
+          <div className="report-fit-formula">
             <article className="report-metric-card report-metric-card--score">
-              <p>Match Score</p>
+              <p>1. Match Score</p>
               <strong>{reportSummary.matchScore}</strong>
               <span>{FIT_METRIC_SUBTITLES.matchScore}</span>
             </article>
-            <article className="report-metric-card report-metric-card--fit">
-              <p>Fit Level</p>
+            <span className="report-fit-formula__operator" aria-hidden="true">
+              +
+            </span>
+            <article className="report-metric-card report-metric-card--feature">
+              <p>2. Alignment Similarity</p>
+              <strong>{reportSummary.embeddingSimilarity}</strong>
+              <span>{FIT_METRIC_SUBTITLES.alignmentSimilarity}</span>
+            </article>
+            <span className="report-fit-formula__operator" aria-hidden="true">
+              =
+            </span>
+            <article className="report-metric-card report-metric-card--fit report-metric-card--hero">
+              <p>3. Fit Level</p>
               <strong>{reportSummary.fitLabel}</strong>
               <span className="report-metric-card__combined">{reportSummary.combinedFitScore}</span>
               <span>{FIT_METRIC_SUBTITLES.fitLevelCombined}</span>
-            </article>
-            <article className="report-metric-card report-metric-card--feature">
-              <p>Alignment Similarity</p>
-              <strong>{reportSummary.embeddingSimilarity}</strong>
-              <span>{FIT_METRIC_SUBTITLES.alignmentSimilarity}</span>
             </article>
           </div>
           <div className="report-fit-overview__guide">

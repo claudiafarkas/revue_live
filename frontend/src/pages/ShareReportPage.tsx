@@ -187,22 +187,28 @@ export function ShareReportPage() {
           <>
             <section className="report-fit-overview">
               <p className="eyebrow report-fit-overview__label">Fit Overview</p>
-              <div className="report-fit-overview__cards">
+              <div className="report-fit-formula">
                 <article className="report-metric-card report-metric-card--score">
-                  <p>Match Score</p>
+                  <p>1. Match Score</p>
                   <strong>{toPercent(summary.match_score)}</strong>
                   <span>{FIT_METRIC_SUBTITLES.matchScore}</span>
                 </article>
-                <article className="report-metric-card report-metric-card--fit">
-                  <p>Fit Level</p>
+                <span className="report-fit-formula__operator" aria-hidden="true">
+                  +
+                </span>
+                <article className="report-metric-card report-metric-card--feature">
+                  <p>2. Alignment Similarity</p>
+                  <strong>{toPercent(summary.embedding_similarity)}</strong>
+                  <span>{FIT_METRIC_SUBTITLES.alignmentSimilarity}</span>
+                </article>
+                <span className="report-fit-formula__operator" aria-hidden="true">
+                  =
+                </span>
+                <article className="report-metric-card report-metric-card--fit report-metric-card--hero">
+                  <p>3. Fit Level</p>
                   <strong>{summary.fit_label ? summary.fit_label.toUpperCase() : 'N/A'}</strong>
                   <span className="report-metric-card__combined">{combinedFitScore}</span>
                   <span>{FIT_METRIC_SUBTITLES.fitLevelCombined}</span>
-                </article>
-                <article className="report-metric-card report-metric-card--feature">
-                  <p>Alignment Similarity</p>
-                  <strong>{toPercent(summary.embedding_similarity)}</strong>
-                  <span>{FIT_METRIC_SUBTITLES.alignmentSimilarity}</span>
                 </article>
               </div>
               <div className="report-fit-overview__guide">

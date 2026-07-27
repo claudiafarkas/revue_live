@@ -2,8 +2,14 @@
 
 from __future__ import annotations
 
+from fastapi.testclient import TestClient
+
+from api.main import create_app
+from api.services.auth import AuthenticatedUser, get_current_user
 from api.services.report_pdf import render_report_pdf
+from api.services.report_pdf_builder import build_merged_report_pdf_html
 from api.services.report_share import build_shared_overview
+from api.schemas.report_pdf import ReportPdfDocument
 
 
 def _sample_report_json() -> dict:
@@ -84,3 +90,120 @@ def test_render_report_pdf_blocks_remote_resources() -> None:
 
     assert isinstance(pdf_bytes, bytes)
     assert pdf_bytes.startswith(b"%PDF")
+
+
+def _sample_pdf_document() -> ReportPdfDocument:
+    return ReportPdfDocument.model_validate(
+        {
+            "job_id": "revue-test123456",
+            "status": "completed",
+            "stage": "report_ready",
+            "access": {
+                "report_tier": "premium",
+                "target_role_tab": "full",
+                "rewrite_tab": "full",
+                "interview_tab": "full",
+                "pdf_download": True,
+            },
+            "report_summary": {
+                "match_score": "64%",
+                "embedding_similarity": "68%",
+                "combined_fit_score": "66%",
+                "fit_label": "MODERATE",
+            },
+            "core_sections": [
+                {
+                    "title": "Most Common Tools and Requirements",
+                    "items": ["docker", "python", "sql", "aws", "azure", "api", "terraform", "kubernetes"],
+                }
+            ],
+            "role_guidance": {
+                "primary_role": "Data Engineer",
+                "current_resume_read": "Your resume reads as a data-focused engineer.",
+                "better_fit_roles": ["Analytics Engineer"],
+                "pivot_summary": "Add orchestration evidence.",
+                "pivot_tips": ["Document one Airflow pipeline."],
+            },
+            "rewrite_recommendations": [
+                {
+                    "before": "Built dashboards.",
+                    "after": "Built SQL-backed dashboards for 4 stakeholders.",
+                    "why": "Adds scope and tools.",
+                }
+            ],
+            "interview_prep": {
+                "chosen_jd": {"role_title": "Data Engineer", "preview": "We need Python and SQL."},
+                "paths": {
+                    "primary_label": "Technical",
+                    "primary_questions": ["Walk through a pipeline you owned."],
+                    "secondary_label": "Behavioral",
+                    "secondary_questions": ["Tell me about a tradeoff."],
+                },
+                "personalized": {
+                    "strengths": ["Python and SQL overlap"],
+                    "gap_questions": ["How would you add orchestration?"],
+                    "jd_specific_questions": ["Describe your Airflow experience."],
+                    "talking_points": ["Quantify dashboard impact."],
+                },
+            },
+            "active_fit_band": {"label": "Moderate"},
+            "match_band": {"label": "Moderate"},
+            "embedding_band": {"label": "Strong"},
+            "legend_guidance": "Focus on missing high-signal requirements.",
+            "fit_guide_title": "How to read these scores",
+            "fit_guide_body": "Match Score plus Alignment Similarity form your Fit Level.",
+        }
+    )
+
+
+def test_build_merged_report_pdf_html_separates_keywords() -> None:
+    doc = _sample_pdf_document()
+    html = build_merged_report_pdf_html(doc)
+
+    assert "docker" in html
+    assert "kubernetes" in html
+    assert "dockerpython" not in html
+    assert "1. Match Score" in html
+    assert "3. Fit Level" in html
+    assert "Target Role tab" in html
+    assert "Rewrite tab" in html
+    assert "Interview Prep tab" in html
+
+
+def test_structured_pdf_download_post_returns_pdf(monkeypatch) -> None:
+    from api.routes import report as report_routes
+
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("CORS_ALLOW_ORIGINS", "https://app.example.com")
+    monkeypatch.setenv("JWT_SECRET", "production-test-secret-with-enough-length")
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "false")
+
+    client = TestClient(create_app())
+    client.app.dependency_overrides[get_current_user] = lambda: AuthenticatedUser(
+        uid="user-1",
+        email="user@example.com",
+    )
+
+    def _fake_access(job_id: str, uid: str) -> dict:
+        return {
+            "report_tier": "premium",
+            "target_role_tab": "full",
+            "rewrite_tab": "full",
+            "interview_tab": "full",
+            "pdf_download": True,
+            "expired": False,
+        }
+
+    monkeypatch.setattr(report_routes, "get_report_access", _fake_access)
+
+    payload = _sample_pdf_document().model_dump(mode="json")
+    response = client.post(
+        "/api/report/revue-test123456/download",
+        json=payload,
+        headers={"Authorization": "Bearer test-token"},
+    )
+
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.content.startswith(b"%PDF")
+    assert response.headers.get("X-Report-Tier") == "premium"

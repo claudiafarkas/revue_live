@@ -103,6 +103,7 @@ def test_workflow_start_requires_verified_email_in_production(
 
 
 def test_pdf_download_rejects_client_html_post(monkeypatch: pytest.MonkeyPatch) -> None:
+    from api.routes import report as report_routes
     from api.services.auth import AuthenticatedUser, get_current_user
 
     monkeypatch.setenv("APP_ENV", "production")
@@ -116,12 +117,24 @@ def test_pdf_download_rejects_client_html_post(monkeypatch: pytest.MonkeyPatch) 
         email="user@example.com",
     )
 
+    def _fake_access(job_id: str, uid: str) -> dict:
+        return {
+            "report_tier": "mid",
+            "target_role_tab": "snapshot",
+            "rewrite_tab": "one_tip",
+            "interview_tab": "teaser",
+            "pdf_download": True,
+            "expired": False,
+        }
+
+    monkeypatch.setattr(report_routes, "get_report_access", _fake_access)
+
     response = client.post(
         "/api/report/revue-test123456/download",
         json={"html": "<html><body><p>test</p></body></html>"},
         headers={"Authorization": "Bearer test-token"},
     )
-    assert response.status_code == 405
+    assert response.status_code == 400
 
 
 def test_connection_string_requires_ssl_in_production(monkeypatch: pytest.MonkeyPatch) -> None:

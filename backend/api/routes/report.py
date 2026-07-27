@@ -4,6 +4,7 @@ import logging
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from pydantic import ValidationError
 
 from api.schemas.credits import (
     ReportAccessResponse,
@@ -19,6 +20,7 @@ from api.schemas.report import (
     ReportStatusResponse,
     WorkflowHistoryResponse,
 )
+from api.schemas.report_pdf import ReportPdfDocument
 from api.services.auth import AuthenticatedUser, get_current_user, require_verified_user
 from api.services.admin import is_admin_user
 from api.services.credits import (
@@ -38,8 +40,10 @@ from api.services.premium_sections import (
     ordered_sections_for_tier,
 )
 from api.services.report_compare import ReportCompareError, build_report_compare
-from api.services.report_pdf import generate_report_pdf_bytes
+from api.services.report_pdf import generate_report_pdf_bytes, render_report_pdf
+from api.services.report_pdf_builder import build_merged_report_pdf_html
 from api.services.rate_limit import job_rate_limit_key, limiter
+from api.services.settings import get_settings
 
 router = APIRouter(prefix="/report", tags=["report"])
 logger = logging.getLogger(__name__)
@@ -467,7 +471,7 @@ def _pdf_download_response(job_id: str, pdf_bytes: bytes, report_tier: str) -> R
 	)
 
 
-@router.get("/{job_id}/download")
+@router.api_route("/{job_id}/download", methods=["GET", "POST"])
 @limiter.limit("20/hour")
 async def download_report(
 	request: Request,
@@ -475,16 +479,52 @@ async def download_report(
 	preview_tier: str | None = Query(default=None),
 	current_user: AuthenticatedUser = Depends(get_current_user),
 ) -> Response:
-	"""Generate a formatted PDF from stored report content (server-side HTML only)."""
+	"""Generate a formatted PDF from stored report content (structured JSON POST) or DB snapshot (GET)."""
 	logger.info(
-		"Report PDF download requested: job_id=%s uid=%s preview_tier=%s",
+		"Report PDF download requested: job_id=%s uid=%s preview_tier=%s method=%s",
 		job_id,
 		current_user.uid,
 		preview_tier,
+		request.method,
 	)
 
 	pdf_access = _resolve_pdf_download_access(job_id, current_user, preview_tier)
 	report_tier = str(pdf_access.get("report_tier", "unknown"))
+
+	if request.method == "POST":
+		settings = get_settings()
+		raw_body = await request.body()
+		if len(raw_body) > settings.max_request_body_bytes:
+			raise HTTPException(
+				status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+				detail=f"PDF payload exceeds the maximum size of {settings.max_request_body_bytes} bytes.",
+			)
+
+		try:
+			payload = ReportPdfDocument.model_validate_json(raw_body)
+		except ValidationError as exc:
+			raise HTTPException(
+				status_code=status.HTTP_400_BAD_REQUEST,
+				detail="PDF download requires a valid structured report payload.",
+			) from exc
+
+		if payload.job_id != job_id:
+			raise HTTPException(
+				status_code=status.HTTP_400_BAD_REQUEST,
+				detail="PDF payload job_id does not match the requested report.",
+			)
+
+		try:
+			html_content = build_merged_report_pdf_html(payload)
+			pdf_bytes = render_report_pdf(html_content)
+		except Exception as exc:
+			logger.exception("Failed to render structured report PDF: job_id=%s", job_id)
+			raise HTTPException(
+				status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+				detail="Unable to generate report PDF.",
+			) from exc
+
+		return _pdf_download_response(job_id, pdf_bytes, report_tier)
 
 	try:
 		snapshot = get_report_content(job_id, current_user.uid)

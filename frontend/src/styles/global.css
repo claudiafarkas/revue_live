@@ -2729,6 +2729,24 @@ main {
   min-width: 0;
 }
 
+.report-fit-formula {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1.2fr);
+  gap: 10px;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.report-fit-formula__operator {
+  align-self: center;
+  font-size: clamp(1.4rem, 2.4vw, 1.85rem);
+  font-weight: 700;
+  line-height: 1;
+  color: #5e6a66;
+  text-align: center;
+  padding: 0 2px;
+}
+
 .report-fit-overview__guide {
   padding: 12px 14px;
   border-radius: 14px;
@@ -2934,6 +2952,22 @@ main {
   font-size: clamp(1.45rem, 2vw, 1.75rem);
   line-height: 1.05;
   white-space: normal;
+}
+
+.report-metric-card--hero {
+  border-color: rgba(93, 119, 103, 0.34);
+  background: linear-gradient(180deg, rgba(228, 235, 226, 0.92), rgba(255, 255, 255, 0.96));
+  box-shadow: inset 0 0 0 1px rgba(93, 119, 103, 0.12);
+}
+
+.report-metric-card--hero strong {
+  font-size: clamp(2rem, 3.6vw, 2.65rem);
+  letter-spacing: 0.03em;
+  color: #2f4a3a;
+}
+
+.report-metric-card--hero .report-metric-card__combined {
+  font-size: clamp(1.85rem, 3.2vw, 2.35rem);
 }
 
 .report-metric-card__combined {
@@ -3954,8 +3988,13 @@ main {
     gap: 12px;
   }
 
-  .report-fit-overview__cards {
+  .report-fit-overview__cards,
+  .report-fit-formula {
     grid-template-columns: 1fr;
+  }
+
+  .report-fit-formula__operator {
+    display: none;
   }
 
   .report-fit-legend__scale {
