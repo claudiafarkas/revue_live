@@ -1251,6 +1251,30 @@ main {
   outline-offset: 1px;
 }
 
+.auth-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: #384640;
+  cursor: pointer;
+}
+
+.auth-consent input {
+  margin-top: 3px;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  accent-color: #3f5d52;
+  cursor: pointer;
+}
+
+.auth-consent a {
+  color: #3f5d52;
+  font-weight: 600;
+}
+
 .auth-card__error {
   color: #934040;
   font-size: 0.86rem;

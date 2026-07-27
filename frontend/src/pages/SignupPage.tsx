@@ -11,6 +11,7 @@ export function SignupPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -38,6 +39,11 @@ export function SignupPage() {
 
     if (password !== confirmPassword) {
       setError('Passwords do not match.');
+      return;
+    }
+
+    if (!agreedToTerms) {
+      setError('You must agree to the Terms of Service and Privacy Policy to create an account.');
       return;
     }
 
@@ -115,12 +121,34 @@ export function SignupPage() {
               />
             </label>
 
+            <label className="auth-consent">
+              <input
+                type="checkbox"
+                checked={agreedToTerms}
+                onChange={(event) => {
+                  setAgreedToTerms(event.target.checked);
+                  if (event.target.checked) {
+                    setError('');
+                  }
+                }}
+              />
+              <span>
+                I agree to the <Link href="/terms">Terms of Service</Link> and{' '}
+                <Link href="/privacy">Privacy Policy</Link>.
+              </span>
+            </label>
+
             {error ? <p className="auth-card__error">{error}</p> : null}
             {successMessage ? <p className="auth-card__success">{successMessage}</p> : null}
           </div>
 
           <div className="auth-card__actions">
-            <button type="button" className="button button--primary auth-card__button" onClick={handleEmailSignup} disabled={isSubmitting || Boolean(successMessage)}>
+            <button
+              type="button"
+              className="button button--primary auth-card__button"
+              onClick={handleEmailSignup}
+              disabled={isSubmitting || Boolean(successMessage) || !agreedToTerms}
+            >
               {isSubmitting ? 'Creating account...' : successMessage ? 'Check your email' : 'Create account'}
             </button>
           </div>
