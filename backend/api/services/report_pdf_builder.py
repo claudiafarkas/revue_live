@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import html
-import re
 
 from api.schemas.report_pdf import ReportPdfDocument, ReportPdfUnlockHint
 from api.services.report_pdf_transform import (
@@ -59,23 +58,25 @@ h1, h2, h3, h4, h5, p, ul, ol, pre { margin: 0; }
   margin-bottom: 20px;
 }
 .toc-list {
-  list-style: none;
-  padding: 0;
+  list-style: decimal;
+  padding-left: 22px;
   margin: 0;
 }
 .toc-list li {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  padding: 10px 0;
-  border-bottom: 1px solid #ddd;
+  margin-bottom: 10px;
   font-size: 10.5pt;
+  line-height: 1.5;
+  color: #222;
 }
-.toc-list li span:first-child { font-weight: 600; }
-.toc-list li span:last-child { color: #666; font-size: 9pt; }
 .section-page {
   page-break-before: always;
+  break-before: page;
   padding-top: 8px;
+}
+.major-section-head {
+  page-break-after: avoid;
+  break-after: avoid;
+  margin-bottom: 4px;
 }
 .section-kicker {
   font-size: 8pt;
@@ -278,11 +279,12 @@ hr.divider--light {
   font-weight: 700;
   margin-bottom: 8px;
 }
-.source-block { margin-top: 16px; }
+.source-block { margin-top: 20px; }
+.source-block:first-of-type { margin-top: 0; }
 .source-block h4 {
-  font-size: 10pt;
+  font-size: 11pt;
   font-weight: 700;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
 }
 .source-block--target h4::after {
   content: " (target posting)";
@@ -290,33 +292,53 @@ hr.divider--light {
   font-size: 9pt;
   color: #555;
 }
-.source-text, .jd-preview, pre.raw-block {
-  padding: 12px;
-  border: 1px solid #999;
-  border-radius: 6px;
-  background: #fff;
-  white-space: pre-wrap;
-  word-break: break-word;
-  font-family: 'Courier New', monospace;
-  font-size: 8.5pt;
-  line-height: 1.5;
+.source-prose {
+  font-size: 9.5pt;
+  line-height: 1.65;
+  color: #222;
+}
+.doc-section {
+  margin-bottom: 18px;
+}
+.doc-section:last-child { margin-bottom: 0; }
+.doc-section-title {
+  font-size: 10pt;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-weight: 700;
+  margin-bottom: 8px;
+  color: #111;
+}
+.doc-subheading {
+  font-size: 10pt;
+  font-weight: 700;
+  margin: 12px 0 6px;
+  color: #222;
+}
+.doc-paragraph {
+  font-size: 9.5pt;
+  line-height: 1.65;
+  margin-bottom: 10px;
+  color: #222;
+}
+.doc-paragraph:last-child { margin-bottom: 0; }
+.jd-preview {
+  font-size: 9.5pt;
+  line-height: 1.65;
   color: #222;
 }
 .ats-resume-doc {
   margin-top: 10px;
-  padding: 14px;
-  border: 1px solid #999;
-  border-radius: 6px;
 }
-.ats-section { margin-bottom: 14px; }
+.ats-section { margin-bottom: 18px; }
 .ats-section:last-child { margin-bottom: 0; }
 .ats-section h4 {
-  font-size: 9pt;
-  letter-spacing: 0.08em;
+  font-size: 10pt;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   font-weight: 700;
-  margin-bottom: 6px;
-  color: #333;
+  margin-bottom: 8px;
+  color: #111;
 }
 .locked-block {
   margin-top: 12px;
@@ -345,9 +367,11 @@ def _esc(value: str) -> str:
 
 def _section_header(kicker: str, title: str, lede: str) -> str:
     return f"""
-    <p class="section-kicker">{_esc(kicker)}</p>
-    <h2 class="section-title">{_esc(title)}</h2>
-    <p class="section-lede">{_esc(lede)}</p>
+    <div class="major-section-head">
+      <p class="section-kicker">{_esc(kicker)}</p>
+      <h2 class="section-title">{_esc(title)}</h2>
+      <p class="section-lede">{_esc(lede)}</p>
+    </div>
     """
 
 
@@ -454,6 +478,37 @@ def _format_body_paragraphs(body: str) -> str:
     return "".join(f'<p class="body-text">{_esc(part)}</p>' for part in parts)
 
 
+def _is_section_header(line: str) -> bool:
+    stripped = line.strip()
+    if not stripped or len(stripped) > 60:
+        return False
+    letters = [char for char in stripped if char.isalpha()]
+    if not letters:
+        return False
+    if stripped.endswith(":") and len(stripped.split()) <= 8:
+        return True
+    words = stripped.split()
+    if len(words) > 8:
+        return False
+    return stripped.upper() == stripped
+
+
+def _is_bullet_line(line: str) -> bool:
+    stripped = line.strip()
+    return stripped.startswith("- ") or stripped.startswith("• ") or stripped.startswith("* ") or (
+        stripped.startswith("-") and len(stripped) > 1 and stripped[1] != "-"
+    )
+
+
+def _bullet_text(line: str) -> str:
+    stripped = line.strip()
+    if stripped.startswith("- ") or stripped.startswith("• ") or stripped.startswith("* "):
+        return stripped[2:].strip()
+    if stripped.startswith("-"):
+        return stripped[1:].strip()
+    return stripped
+
+
 def _format_resume_body(body: str) -> str:
     lines = body.split("\n")
     chunks: list[str] = []
@@ -470,7 +525,7 @@ def _format_resume_body(body: str) -> str:
     def flush_paragraph() -> None:
         nonlocal paragraph_lines
         if paragraph_lines:
-            chunks.append(f'<p class="body-text">{_esc(" ".join(paragraph_lines))}</p>')
+            chunks.append(f'<p class="doc-paragraph">{_esc(" ".join(paragraph_lines))}</p>')
             paragraph_lines = []
 
     for line in lines:
@@ -479,13 +534,12 @@ def _format_resume_body(body: str) -> str:
             flush_bullets()
             flush_paragraph()
             continue
-        if stripped.startswith("- ") or stripped.startswith("• "):
+        if _is_bullet_line(stripped):
             flush_paragraph()
-            bullet_items.append(stripped[2:].strip())
+            bullet_items.append(_bullet_text(stripped))
             continue
-        if stripped.startswith("-"):
-            flush_paragraph()
-            bullet_items.append(stripped[1:].strip())
+        if bullet_items and not _is_section_header(stripped):
+            bullet_items[-1] = f"{bullet_items[-1]} {stripped}"
             continue
         flush_bullets()
         paragraph_lines.append(stripped)
@@ -495,28 +549,81 @@ def _format_resume_body(body: str) -> str:
     return "".join(chunks)
 
 
-def _format_ats_resume(text: str) -> str:
-    cleaned = text.strip()
+def _format_structured_document(text: str) -> str:
+    cleaned = text.replace("\r\n", "\n").strip()
     if not cleaned:
         return ""
 
-    blocks = re.split(r"\n\n+", cleaned)
+    lines = cleaned.split("\n")
     sections: list[str] = []
+    current_header: str | None = None
+    current_lines: list[str] = []
 
-    for block in blocks:
-        block = block.strip()
-        if not block:
+    def flush_section() -> None:
+        nonlocal current_header, current_lines
+        if not current_header and not current_lines:
+            return
+        header_html = ""
+        if current_header:
+            title = current_header.title() if current_header.isupper() else current_header
+            header_html = f'<h4 class="doc-section-title">{_esc(title.rstrip(":"))}</h4>'
+        body_html = _format_resume_body("\n".join(current_lines))
+        sections.append(f'<div class="doc-section">{header_html}{body_html}</div>')
+        current_header = None
+        current_lines = []
+
+    for line in lines:
+        stripped = line.strip()
+        if not stripped:
+            if current_lines:
+                current_lines.append("")
             continue
-        lines = block.split("\n", 1)
-        header = lines[0].strip()
-        body = lines[1].strip() if len(lines) > 1 else ""
-        if header.isupper() and len(header) <= 40:
-            title = header.title()
-            body_markup = _format_resume_body(body) if body else ""
-            sections.append(f'<div class="ats-section"><h4>{_esc(title)}</h4>{body_markup}</div>')
-        else:
-            sections.append(f'<div class="ats-section">{_format_resume_body(block)}</div>')
+        if _is_section_header(stripped):
+            flush_section()
+            current_header = stripped
+            continue
+        current_lines.append(line)
 
+    flush_section()
+    return f'<div class="source-prose">{"".join(sections)}</div>'
+
+
+def _format_ats_resume(text: str) -> str:
+    cleaned = text.replace("\r\n", "\n").strip()
+    if not cleaned:
+        return ""
+
+    lines = cleaned.split("\n")
+    sections: list[str] = []
+    current_header: str | None = None
+    current_lines: list[str] = []
+
+    def flush_section() -> None:
+        nonlocal current_header, current_lines
+        if not current_header and not current_lines:
+            return
+        header_html = ""
+        if current_header:
+            title = current_header.title() if current_header.isupper() else current_header
+            header_html = f'<h4>{_esc(title.rstrip(":"))}</h4>'
+        body_html = _format_resume_body("\n".join(current_lines))
+        sections.append(f'<div class="ats-section">{header_html}{body_html}</div>')
+        current_header = None
+        current_lines = []
+
+    for line in lines:
+        stripped = line.strip()
+        if not stripped:
+            if current_lines:
+                current_lines.append("")
+            continue
+        if _is_section_header(stripped):
+            flush_section()
+            current_header = stripped
+            continue
+        current_lines.append(line)
+
+    flush_section()
     return f'<div class="ats-resume-doc">{"".join(sections)}</div>'
 
 
@@ -541,26 +648,21 @@ def _build_cover_page(view: PdfReportView) -> str:
 
 
 def _build_table_of_contents(view: PdfReportView) -> str:
-    entries = [
-        ("Overview", "Fit overview, scores, assessment, and priority takeaways"),
-    ]
+    entries: list[str] = ["Fit overview"]
     if view.target_role or view.target_role_locked:
-        entries.append(("Target Role", "Role snapshot, pivot plan, and tailored tips"))
+        entries.append("Target role deep-dive")
     if view.rewrite or view.rewrite_locked:
-        entries.append(("Rewrite", "Recruiter review, bullet rewrites, and ATS draft"))
+        entries.append("Resume rewrite workspace")
     if view.interview or view.interview_locked:
-        entries.append(("Interview Prep", "Interview paths and personalized questions"))
+        entries.append("Interview preparation")
     if view.source_documents:
-        entries.append(("Source Documents", "Uploaded resume and job postings"))
+        entries.append("Your uploaded materials")
 
-    items = "".join(
-        f'<li><span>{_esc(title)}</span><span>{_esc(description)}</span></li>'
-        for title, description in entries
-    )
+    items = "".join(f"<li>{_esc(title)}</li>" for title in entries)
     return f"""
     <section class="toc-page">
       <h2 class="toc-title">Table of Contents</h2>
-      <ul class="toc-list">{items}</ul>
+      <ol class="toc-list">{items}</ol>
     </section>
     """
 
@@ -928,7 +1030,7 @@ def _build_interview_tab(view: PdfReportView) -> str:
         + _interview_question_block("Talking points from your report", interview.talking_points)
     )
 
-    jd_markup = f'<pre class="jd-preview">{_esc(interview.jd_preview)}</pre>' if interview.jd_preview else ""
+    jd_markup = _format_structured_document(interview.jd_preview) if interview.jd_preview else ""
 
     return f"""
     <section class="section-page">
@@ -955,7 +1057,7 @@ def _build_source_documents_tab(source: PdfSourceDocuments) -> str:
         resume_markup = f"""
         <div class="source-block">
           <h4>Uploaded resume</h4>
-          <pre class="source-text">{_esc(source.resume_text)}</pre>
+          {_format_structured_document(source.resume_text)}
         </div>
         """
 
@@ -966,7 +1068,7 @@ def _build_source_documents_tab(source: PdfSourceDocuments) -> str:
         postings_markup += f"""
         <div class="{css_class}">
           <h4>Job posting {index + 1}</h4>
-          <pre class="source-text">{_esc(posting)}</pre>
+          {_format_structured_document(posting)}
         </div>
         """
 
