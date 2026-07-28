@@ -97,18 +97,18 @@ const usecases = [
 const testimonials = [
   {
     quote:
-      '"I stopped rewriting blindly. Revue showed exactly where I was strong and what to fix, and I landed two interviews in three weeks."',
-    author: 'Avery M. | Product Operations Candidate',
+      '"What I liked most was how practical the feedback was. The report broke everything down into clear priorities, so I knew exactly what to improve first instead of spending hours trying to figure it out on my own."',
+    author: 'Noor A. | Machine Learning Engineer Candidate',
   },
   {
     quote:
-      '"I ran three reports against different posting sets and finally understood which gaps were role-specific versus recurring across my search."',
-    author: 'Jordan L. | Data Analyst Candidate',
+      '"The report gave me a clear understanding about how I fit the roles I am trying to target."',
+    author: 'Claudia F. | Data Scientist Candidate',
   },
   {
     quote:
-      '"The fit overview and rewrite tip gave me a clear next step before I spent another weekend guessing what to change on my resume."',
-    author: 'Priya S. | Marketing Coordinator Candidate',
+      '"The website is easy to use and very intuitive. I was able to uplaod my 3 job postings and resume and it generate a very clear report."',
+    author: 'Alex C. | Software Engineer Candidate',
   },
 ];
 
