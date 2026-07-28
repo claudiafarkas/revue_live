@@ -20,6 +20,13 @@ function readyContent<T>(record: PremiumSectionRecord<T> | undefined): T | null 
   return record.content;
 }
 
+function sectionContent<T>(record: PremiumSectionRecord<T> | undefined): T | null {
+  if (!record?.content) {
+    return null;
+  }
+  return record.content;
+}
+
 export function getPremiumSections(reportJson: { premium_sections?: PremiumSections } | undefined): PremiumSections {
   return reportJson?.premium_sections || {};
 }
@@ -61,14 +68,16 @@ export function buildRewriteEntriesFromPremium(input: {
   const { sections, accessLevel, fallbackRewrites } = input;
 
   if (accessLevel === 'one_tip') {
-    const tip = readyContent(sections.rewrite_tip);
+    const tip = sectionContent(sections.rewrite_tip) ?? readyContent(sections.rewrite_tip);
     if (tip) {
       return [{ key: 'premium-rewrite-tip', ...tip }];
     }
   }
 
   if (accessLevel === 'full') {
-    const workspace = readyContent<RewriteWorkspaceContent>(sections.rewrite_workspace);
+    const workspace =
+      sectionContent<RewriteWorkspaceContent>(sections.rewrite_workspace) ??
+      readyContent<RewriteWorkspaceContent>(sections.rewrite_workspace);
     if (workspace?.rewrites?.length) {
       return workspace.rewrites.map((rewrite, index) => ({
         key: `premium-rewrite-${index}`,

@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import base64
 import html
 import re
+from pathlib import Path
 
-from api.schemas.report_pdf import ReportPdfDocument, ReportPdfUnlockHint
+from api.schemas.report_pdf import ReportPdfDocument, ReportPdfRewriteEntry, ReportPdfUnlockHint
 from api.services.report_pdf_transform import (
     PdfFitScoringView,
     PdfInterviewView,
@@ -19,12 +21,21 @@ from api.services.report_pdf_transform import (
     transform_report_for_pdf,
 )
 
-# Site palette (--page, --ink, --sage-strong from global.css)
+_LOGO_PATH = Path(__file__).resolve().parent.parent / "static" / "revue_logo.png"
+
+
+def _logo_data_uri() -> str:
+    if not _LOGO_PATH.is_file():
+        return ""
+    encoded = base64.b64encode(_LOGO_PATH.read_bytes()).decode("ascii")
+    return f"data:image/png;base64,{encoded}"
+
+
+# Site palette (--ink, --sage-strong from global.css). PDF uses white page + dotted metric cards.
 PDF_STYLES = """
 @page {
   size: letter;
   margin: 0.65in;
-  background-color: #f5f2eb;
 }
 * { box-sizing: border-box; }
 body {
@@ -33,7 +44,7 @@ body {
   font-family: Helvetica, Arial, sans-serif;
   font-size: 10pt;
   line-height: 1.68;
-  background: #f5f2eb;
+  background: #ffffff;
 }
 h1, h2, h3, h4 {
   font-family: Georgia, 'Times New Roman', serif;
@@ -44,11 +55,30 @@ h1, h2, h3, h4 {
 h5, p, ul, ol, pre { margin: 0; }
 .cover-page {
   min-height: 9in;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
   page-break-after: always;
-  background: #f5f2eb;
+  background: #ffffff;
+}
+.cover-header {
+  display: table;
+  width: 100%;
+  margin-bottom: 56px;
+}
+.cover-header-spacer {
+  display: table-cell;
+  width: 50%;
+}
+.cover-header-logo {
+  display: table-cell;
+  width: 50%;
+  text-align: right;
+  vertical-align: top;
+}
+.cover-logo {
+  width: 168px;
+  height: auto;
+}
+.cover-body {
+  padding-top: 12px;
 }
 .cover-page h1 {
   font-size: 34pt;
@@ -193,6 +223,13 @@ hr.divider-hairline {
 }
 .bullet-list li { margin-bottom: 7px; line-height: 1.65; }
 .bullet-list--compact li { margin-bottom: 5px; }
+.bullet-list--posting {
+  margin: 4px 0 10px;
+}
+.bullet-list--posting li {
+  margin-bottom: 2px;
+  line-height: 1.42;
+}
 .chip-list {
   list-style: none;
   padding: 0;
@@ -212,35 +249,55 @@ hr.divider-hairline {
 }
 .takeaway-block { margin-bottom: 18px; }
 .takeaway-block:last-child { margin-bottom: 0; }
-.fit-formula-table {
+.fit-formula {
+  display: table;
   width: 100%;
-  border-collapse: separate;
-  border-spacing: 12px 0;
   margin: 0 0 24px;
+  table-layout: fixed;
 }
-.fit-formula-table td { vertical-align: middle; text-align: center; }
-.metric-cell {
-  padding: 16px 12px;
-  border: none;
-  border-radius: 14px;
-  background: rgba(255, 252, 246, 0.95);
-  box-shadow: 0 2px 10px rgba(49, 58, 54, 0.06);
-  width: 26%;
+.fit-formula-item {
+  display: table-cell;
+  vertical-align: middle;
+  padding: 0 8px;
 }
-.fit-emphasis {
-  padding: 18px 12px;
-  border: none;
-  border-radius: 14px;
-  background: rgba(178, 201, 186, 0.38);
-  box-shadow: 0 2px 10px rgba(49, 58, 54, 0.06);
+.fit-formula-item--emphasis {
   width: 34%;
 }
-.fit-operator {
+.fit-formula-item--metric {
+  width: 26%;
+}
+.fit-formula-op {
+  display: table-cell;
   width: 4%;
+  text-align: center;
+  vertical-align: middle;
   font-size: 13pt;
   font-weight: 500;
   color: #b2c9ba;
   font-family: Helvetica, Arial, sans-serif;
+}
+.metric-card {
+  padding: 16px 12px;
+  border: 2px dotted #7d9587;
+  border-radius: 18px;
+  background: rgba(255, 252, 246, 0.95);
+  text-align: center;
+}
+.metric-card--emphasis {
+  border-color: #5d7767;
+  background: rgba(178, 201, 186, 0.32);
+}
+.fit-formula-table {
+  display: none;
+}
+.metric-cell {
+  display: none;
+}
+.fit-emphasis {
+  display: none;
+}
+.fit-operator {
+  display: none;
 }
 .metric-value {
   margin-top: 6px;
@@ -488,6 +545,10 @@ _KNOWN_RESUME_HEADERS = {
     "technical skills",
     "contact",
     "employment",
+    "qualifications",
+    "leadership",
+    "publications",
+    "languages",
 }
 
 
@@ -498,6 +559,10 @@ def _is_resume_section_header(line: str) -> bool:
     normalized = stripped.rstrip(":").strip().lower()
     if normalized in _KNOWN_RESUME_HEADERS:
         return True
+    if stripped.endswith(":") and len(stripped.split()) <= 5:
+        body = stripped.rstrip(":").strip()
+        if body and body[0].isupper() and body.lower() != body.upper():
+            return True
     if stripped.upper() != stripped:
         return False
     words = stripped.split()
@@ -536,25 +601,29 @@ def _render_takeaway_subsection(title: str, items: list[str]) -> str:
 
 def _fit_formula_markup(summary: dict[str, str]) -> str:
     return f"""
-    <table class="fit-formula-table">
-      <tr>
-        <td class="metric-cell">
+    <div class="fit-formula">
+      <div class="fit-formula-item fit-formula-item--metric">
+        <div class="metric-card">
           <p class="subsection-label">1. Match Score</p>
           <p class="metric-value">{_esc(summary['match_score'])}</p>
-        </td>
-        <td class="fit-operator">+</td>
-        <td class="metric-cell">
+        </div>
+      </div>
+      <div class="fit-formula-op">+</div>
+      <div class="fit-formula-item fit-formula-item--metric">
+        <div class="metric-card">
           <p class="subsection-label">2. Alignment Similarity</p>
           <p class="metric-value">{_esc(summary['embedding_similarity'])}</p>
-        </td>
-        <td class="fit-operator">=</td>
-        <td class="fit-emphasis">
+        </div>
+      </div>
+      <div class="fit-formula-op">=</div>
+      <div class="fit-formula-item fit-formula-item--emphasis">
+        <div class="metric-card metric-card--emphasis">
           <p class="subsection-label">3. Fit Level</p>
           <p class="metric-value metric-value--emphasis">{_esc(summary['fit_label'])}</p>
           <p class="metric-value metric-value--combined">{_esc(summary['combined_fit_score'])}</p>
-        </td>
-      </tr>
-    </table>
+        </div>
+      </div>
+    </div>
     """
 
 
@@ -615,13 +684,18 @@ def _format_body_paragraphs(body: str) -> str:
 
 def _is_bullet_line(line: str) -> bool:
     stripped = line.strip()
-    return stripped.startswith("- ") or stripped.startswith("• ") or stripped.startswith("* ") or (
-        stripped.startswith("-") and len(stripped) > 1 and stripped[1] != "-"
-    )
+    if stripped.startswith("- ") or stripped.startswith("• ") or stripped.startswith("* "):
+        return True
+    if stripped.startswith("-") and len(stripped) > 1 and stripped[1] != "-":
+        return True
+    return bool(re.match(r"^\d+[.)]\s+\S", stripped))
 
 
 def _bullet_text(line: str) -> str:
     stripped = line.strip()
+    numbered = re.match(r"^\d+[.)]\s+(?P<body>.+)$", stripped)
+    if numbered:
+        return numbered.group("body").strip()
     if stripped.startswith("- ") or stripped.startswith("• ") or stripped.startswith("* "):
         return stripped[2:].strip()
     if stripped.startswith("-"):
@@ -629,11 +703,16 @@ def _bullet_text(line: str) -> str:
     return stripped
 
 
-def _format_plain_document(text: str) -> str:
-    blocks = [block.strip() for block in re.split(r"\n\s*\n", text) if block.strip()]
+def _format_plain_document(text: str, *, posting: bool = False) -> str:
+    cleaned = text.replace("\r\n", "\n").strip()
+    if not cleaned:
+        return ""
+    blocks = [block.strip() for block in re.split(r"\n\s*\n", cleaned) if block.strip()]
     if not blocks:
-        blocks = [text.strip()]
-    return "".join(f'<div class="doc-block">{_format_resume_body(block)}</div>' for block in blocks)
+        blocks = [cleaned]
+    return "".join(
+        f'<div class="doc-block">{_format_resume_body(block, posting=posting)}</div>' for block in blocks
+    )
 
 
 def _format_resume_body(body: str, *, posting: bool = False) -> str:
@@ -647,7 +726,8 @@ def _format_resume_body(body: str, *, posting: bool = False) -> str:
         nonlocal bullet_items
         if bullet_items:
             items = "".join(f"<li>{_esc(item)}</li>" for item in bullet_items)
-            chunks.append(f'<ul class="bullet-list bullet-list--compact">{items}</ul>')
+            list_class = "bullet-list bullet-list--posting" if posting else "bullet-list bullet-list--compact"
+            chunks.append(f'<ul class="{list_class}">{items}</ul>')
             bullet_items = []
 
     def flush_paragraph() -> None:
@@ -722,7 +802,7 @@ def _format_structured_document(text: str, *, posting: bool = False) -> str:
     flush_section()
     if sections:
         return f'<div class="source-prose">{"".join(sections)}</div>'
-    return f'<div class="source-prose">{_format_plain_document(cleaned)}</div>'
+    return f'<div class="source-prose">{_format_plain_document(cleaned, posting=posting)}</div>'
 
 
 def _format_ats_resume(text: str) -> str:
@@ -773,14 +853,25 @@ def _build_cover_page(view: PdfReportView) -> str:
     elif view.overview.headline_verdict:
         role_line = f"<p><strong>Summary:</strong> {_esc(view.overview.headline_verdict)}</p>"
 
+    logo_uri = _logo_data_uri()
+    logo_markup = (
+        f'<img class="cover-logo" src="{logo_uri}" alt="Revue" />' if logo_uri else ""
+    )
+
     return f"""
     <section class="cover-page">
-      <h1>Revue Report</h1>
-      <div class="cover-meta">
-        <p><strong>Report ID:</strong> {_esc(view.job_id)}</p>
-        <p><strong>Status:</strong> {_esc(view.status_label)}</p>
-        <p><strong>Report tier:</strong> {_esc(view.report_tier)}</p>
-        {role_line}
+      <div class="cover-header">
+        <div class="cover-header-spacer"></div>
+        <div class="cover-header-logo">{logo_markup}</div>
+      </div>
+      <div class="cover-body">
+        <h1>Revue Report</h1>
+        <div class="cover-meta">
+          <p><strong>Report ID:</strong> {_esc(view.job_id)}</p>
+          <p><strong>Status:</strong> {_esc(view.status_label)}</p>
+          <p><strong>Report tier:</strong> {_esc(view.report_tier)}</p>
+          {role_line}
+        </div>
       </div>
     </section>
     """
@@ -1094,7 +1185,21 @@ def _build_rewrite_tab(view: PdfReportView) -> str:
         )
 
     rewrite = view.rewrite
-    if not rewrite or not rewrite.rewrites:
+    if not rewrite:
+        return _locked_tab(
+            view,
+            kicker="Rewrite",
+            title="No rewrite suggestions yet",
+            lede="Rewrite guidance for this report.",
+            locked_title="Rewrite unavailable",
+            locked_description="We could not generate rewrite pairs for this report.",
+            hint=None,
+        )
+
+    has_content = bool(
+        rewrite.rewrites or rewrite.glance or rewrite.deep_dive or rewrite.ats_resume_text
+    )
+    if not has_content:
         return _locked_tab(
             view,
             kicker="Rewrite",
@@ -1107,6 +1212,14 @@ def _build_rewrite_tab(view: PdfReportView) -> str:
 
     glance_markup = _recruiter_glance_markup(rewrite.glance) if rewrite.glance else ""
     deep_dive_markup = _recruiter_deep_dive_markup(rewrite.deep_dive) if rewrite.deep_dive else ""
+
+    rewrites_markup = ""
+    if rewrite.rewrites:
+        rewrites_markup = f"""
+      {_divider()}
+      <h3 class="subsection-title">Rewrite suggestions</h3>
+      {_rewrite_entries_markup(rewrite.rewrites)}
+      """
 
     ats_markup = ""
     if rewrite.ats_resume_text:
@@ -1131,9 +1244,7 @@ def _build_rewrite_tab(view: PdfReportView) -> str:
       <p class="verdict">{_esc(rewrite.verdict)}</p>
       {glance_markup}
       {deep_dive_markup}
-      {_divider()}
-      <h3 class="subsection-title">Rewrite suggestions</h3>
-      {_rewrite_entries_markup(rewrite.rewrites)}
+      {rewrites_markup}
       {ats_markup}
     </section>
     """

@@ -545,31 +545,146 @@ def _parse_deep_dive(raw: dict[str, Any] | None) -> PdfRecruiterDeepDive | None:
     return PdfRecruiterDeepDive(summary=summary, sections=sections)
 
 
+def _parse_rewrite_recommendation(text: str) -> ReportPdfRewriteEntry | None:
+    match = re.match(
+        r'^Rewrite\s+"([\s\S]+?)"\s*->\s*"([\s\S]+?)"\s*\|\s*Why:\s*([\s\S]+)$',
+        text.strip(),
+        flags=re.IGNORECASE,
+    )
+    if not match:
+        return None
+    before, after, why = match.groups()
+    return ReportPdfRewriteEntry(before=before.strip(), after=after.strip(), why=why.strip())
+
+
+def _normalize_rewrite_entry(raw: Any) -> ReportPdfRewriteEntry | None:
+    if isinstance(raw, ReportPdfRewriteEntry):
+        return raw
+    if isinstance(raw, dict):
+        before = str(raw.get("before", "")).strip()
+        after = str(raw.get("after", "")).strip()
+        why = str(raw.get("why", "")).strip()
+        if before and after:
+            return ReportPdfRewriteEntry(before=before, after=after, why=why)
+        return None
+    if isinstance(raw, str):
+        return _parse_rewrite_recommendation(raw)
+    return None
+
+
+def _fallback_rewrite_entries(
+    resume_text: str,
+    missing_keywords: list[str],
+) -> list[ReportPdfRewriteEntry]:
+    cleaned = resume_text.strip()
+    if not cleaned:
+        return []
+
+    candidates = [
+        line.strip()
+        for line in cleaned.split("\n")
+        if 32 <= len(line.strip()) <= 220
+        and not re.search(r"@|http|www\.|linkedin|github\.com", line, flags=re.IGNORECASE)
+    ][:10]
+
+    if not candidates:
+        return []
+
+    gaps = [keyword.strip() for keyword in missing_keywords if isinstance(keyword, str) and keyword.strip()][:3]
+    entries: list[ReportPdfRewriteEntry] = []
+
+    for before in candidates:
+        if len(entries) >= 3:
+            break
+        gap = gaps[len(entries)] if len(entries) < len(gaps) else "the target role requirements"
+        normalized_before = re.sub(r"[.;,:\s]+$", "", before)
+        after = (
+            f"{normalized_before}; used {gap} to deliver measurable business impact "
+            "and clear ownership outcomes."
+        )
+        entries.append(
+            ReportPdfRewriteEntry(
+                before=before,
+                after=after,
+                why=f"Adds role-relevant evidence around {gap} with clearer impact language.",
+            )
+        )
+
+    return entries
+
+
+def _collect_rewrite_entries(doc: ReportPdfDocument, access: str) -> list[ReportPdfRewriteEntry]:
+    entries: list[ReportPdfRewriteEntry] = []
+    seen: set[tuple[str, str]] = set()
+
+    def add(raw: Any) -> None:
+        entry = _normalize_rewrite_entry(raw)
+        if not entry:
+            return
+        key = (entry.before.lower(), entry.after.lower())
+        if key in seen:
+            return
+        seen.add(key)
+        entries.append(entry)
+
+    for raw in doc.rewrite_recommendations:
+        add(raw)
+
+    grouped = doc.grouped_recommendations.get("rewrites") if isinstance(doc.grouped_recommendations, dict) else []
+    if isinstance(grouped, list):
+        for raw in grouped:
+            add(raw)
+
+    if doc.recommendation_section and doc.recommendation_section.items:
+        for item in doc.recommendation_section.items:
+            add(str(item))
+
+    premium = doc.premium_rewrite if isinstance(doc.premium_rewrite, dict) else {}
+    workspace_rewrites = premium.get("rewrites")
+    if isinstance(workspace_rewrites, list):
+        for raw in workspace_rewrites:
+            add(raw)
+
+    if not entries:
+        entries = _fallback_rewrite_entries(doc.resume_text, doc.missing_keywords)
+
+    if access == "one_tip":
+        return entries[:1]
+    return entries
+
+
 def _build_rewrite(doc: ReportPdfDocument, overview: PdfOverviewView) -> PdfRewriteView | None:
     access = doc.access.rewrite_tab
     if access in {"teaser", "none"}:
         return None
 
-    rewrites = doc.rewrite_recommendations[:1] if access == "one_tip" else doc.rewrite_recommendations
-    grouped = doc.grouped_recommendations.get("rewrites") if isinstance(doc.grouped_recommendations, dict) else []
-    if not rewrites and isinstance(grouped, list) and grouped:
-        rewrites = grouped[:1] if access == "one_tip" else grouped
+    rewrites = _collect_rewrite_entries(doc, access)
 
-    if not rewrites:
+    premium = doc.premium_rewrite if isinstance(doc.premium_rewrite, dict) else {}
+    has_premium_content = bool(
+        premium.get("glance") or premium.get("ats_resume_text") or premium.get("deep_dive")
+    )
+
+    if not rewrites and not has_premium_content:
         return None
 
     summary = doc.report_summary
     top_gap = _first_item(overview.gap_chips) or _extract_top_gap(doc)
-    verdict = (
-        f"These rewrites target your biggest gap ({top_gap or 'see Overview'}) "
-        f"while preserving your {summary.combined_fit_score} {summary.fit_label.title()} fit signal."
-    )
+    if rewrites:
+        verdict = (
+            f"These rewrites target your biggest gap ({top_gap or 'see Overview'}) "
+            f"while preserving your {summary.combined_fit_score} {summary.fit_label.title()} fit signal."
+        )
+    else:
+        verdict = (
+            f"Recruiter diagnostics and ATS draft for your {summary.combined_fit_score} "
+            f"{summary.fit_label.title()} fit signal."
+        )
 
     view = PdfRewriteView(verdict=verdict, rewrites=rewrites)
     if access != "full":
         return view
 
-    premium = doc.premium_rewrite if isinstance(doc.premium_rewrite, dict) else {}
     glance_raw = premium.get("glance")
     if isinstance(glance_raw, dict):
         view.glance = _parse_glance(glance_raw)

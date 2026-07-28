@@ -229,7 +229,9 @@ def test_pdf_html_is_comprehensive_black_and_white_deliverable() -> None:
     assert "Job posting 1" in html
     assert "source-prose" in html
     assert "ats-resume-doc" in html
-    assert "#f5f2eb" in html
+    assert "cover-logo" in html
+    assert "border: 2px dotted #7d9587" in html
+    assert "border-radius: 18px" in html
+    assert "background: #ffffff" in html
     assert "5d7767" in html
-    assert "border-radius: 14px" in html
     assert "running-meta" in html
