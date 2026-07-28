@@ -225,8 +225,11 @@ def test_pdf_html_is_comprehensive_black_and_white_deliverable() -> None:
     assert "Lead with these strengths" in html
     assert "Questions mapped to this JD" in html
     assert "Source Documents" in html
+    assert "Uploaded resume" in html
+    assert "Job posting 1" in html
     assert "source-prose" in html
     assert "ats-resume-doc" in html
-    assert "border: 1px solid #999" not in html
-    assert "border-radius: 6px" in html
-    assert "border-radius: 14px" not in html
+    assert "#f5f2eb" in html
+    assert "5d7767" in html
+    assert "border-radius: 14px" in html
+    assert "running-meta" in html

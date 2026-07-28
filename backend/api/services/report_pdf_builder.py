@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import re
 
 from api.schemas.report_pdf import ReportPdfDocument, ReportPdfUnlockHint
 from api.services.report_pdf_transform import (
@@ -14,59 +15,103 @@ from api.services.report_pdf_transform import (
     PdfRewriteView,
     PdfSourceDocuments,
     PdfTargetRoleView,
+    _build_source_documents,
     transform_report_for_pdf,
 )
 
+# Site palette (--page, --ink, --sage-strong from global.css)
 PDF_STYLES = """
-@page { size: letter; margin: 0.65in; }
+@page {
+  size: letter;
+  margin: 0.65in;
+  background-color: #f5f2eb;
+}
 * { box-sizing: border-box; }
 body {
   margin: 0;
-  color: #111;
+  color: #1d2a26;
   font-family: Helvetica, Arial, sans-serif;
   font-size: 10pt;
-  line-height: 1.55;
-  background: #fff;
+  line-height: 1.68;
+  background: #f5f2eb;
 }
-h1, h2, h3, h4, h5, p, ul, ol, pre { margin: 0; }
+h1, h2, h3, h4 {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #1d2a26;
+}
+h5, p, ul, ol, pre { margin: 0; }
 .cover-page {
   min-height: 9in;
   display: flex;
   flex-direction: column;
   justify-content: center;
   page-break-after: always;
+  background: #f5f2eb;
 }
 .cover-page h1 {
-  font-size: 32pt;
-  font-weight: 700;
-  margin-bottom: 24px;
-  letter-spacing: -0.02em;
+  font-size: 34pt;
+  font-weight: 600;
+  margin-bottom: 28px;
 }
 .cover-meta {
-  font-size: 11pt;
-  line-height: 1.8;
-  color: #333;
+  font-size: 9.5pt;
+  line-height: 1.75;
+  color: #5e6a66;
+  font-weight: 400;
 }
-.cover-meta p { margin-bottom: 6px; }
+.cover-meta p { margin-bottom: 5px; }
+.cover-meta strong {
+  font-weight: 500;
+  color: #5e6a66;
+}
 .toc-page {
   page-break-after: always;
   padding-top: 8px;
 }
 .toc-title {
-  font-size: 18pt;
-  font-weight: 700;
-  margin-bottom: 20px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 20pt;
+  font-weight: 600;
+  margin-bottom: 28px;
+  color: #1d2a26;
 }
 .toc-list {
-  list-style: decimal;
-  padding-left: 22px;
+  list-style: none;
+  padding: 0;
   margin: 0;
+  counter-reset: toc;
 }
 .toc-list li {
-  margin-bottom: 10px;
+  position: relative;
+  padding-left: 32px;
+  margin-bottom: 18px;
   font-size: 10.5pt;
-  line-height: 1.5;
-  color: #222;
+  line-height: 1.65;
+  color: #1d2a26;
+}
+.toc-list li::before {
+  counter-increment: toc;
+  content: counter(toc, decimal-leading-zero);
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-size: 8.5pt;
+  letter-spacing: 0.06em;
+  color: #9aada8;
+  font-family: Helvetica, Arial, sans-serif;
+}
+.running-meta {
+  margin: 0 0 18px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #e0dace;
+  font-size: 8pt;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #9aada8;
+  font-family: Helvetica, Arial, sans-serif;
+  font-weight: 400;
 }
 .section-page {
   page-break-before: always;
@@ -76,287 +121,325 @@ h1, h2, h3, h4, h5, p, ul, ol, pre { margin: 0; }
 .major-section-head {
   page-break-after: avoid;
   break-after: avoid;
-  margin-bottom: 4px;
+  margin-bottom: 20px;
 }
 .section-kicker {
-  font-size: 8pt;
-  letter-spacing: 0.14em;
+  font-size: 7.5pt;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: #666;
-  font-weight: 700;
-  margin-bottom: 4px;
+  color: #5d7767;
+  font-weight: 600;
+  margin-bottom: 6px;
+  font-family: Helvetica, Arial, sans-serif;
 }
 .section-title {
-  font-size: 16pt;
-  font-weight: 700;
-  margin-bottom: 6px;
-  color: #111;
+  font-size: 22pt;
+  font-weight: 600;
+  margin-bottom: 8px;
+  color: #1d2a26;
 }
 .section-lede {
   font-size: 9.5pt;
-  color: #444;
-  margin-bottom: 16px;
-  line-height: 1.55;
+  color: #5e6a66;
+  margin-bottom: 0;
+  line-height: 1.7;
+  font-family: Helvetica, Arial, sans-serif;
+  font-weight: 400;
 }
-hr.divider {
+.section-spacer { height: 28px; }
+.section-spacer--sm { height: 18px; }
+hr.divider-hairline {
   border: 0;
-  border-top: 1px solid #111;
-  margin: 18px 0;
-}
-hr.divider--light {
-  border-top-color: #ccc;
+  border-top: 1px solid #e0dace;
+  margin: 28px 0;
 }
 .verdict {
-  font-size: 11pt;
-  font-weight: 700;
-  line-height: 1.5;
-  margin-bottom: 14px;
-  color: #111;
+  font-size: 10.5pt;
+  font-weight: 600;
+  line-height: 1.65;
+  margin-bottom: 18px;
+  color: #1d2a26;
+  font-family: Helvetica, Arial, sans-serif;
 }
 .subsection-title {
-  font-size: 11pt;
-  font-weight: 700;
-  margin: 16px 0 8px;
-  color: #111;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 12pt;
+  font-weight: 600;
+  margin: 22px 0 10px;
+  color: #1d2a26;
 }
 .subsection-title:first-child { margin-top: 0; }
 .subsection-label {
-  font-size: 8pt;
-  letter-spacing: 0.1em;
+  font-size: 7.5pt;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: #666;
+  color: #5d7767;
   font-weight: 600;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
+  font-family: Helvetica, Arial, sans-serif;
 }
 .body-text {
   font-size: 10pt;
-  line-height: 1.65;
-  color: #222;
-  margin-bottom: 8px;
+  line-height: 1.7;
+  color: #1d2a26;
+  margin-bottom: 10px;
+  font-family: Helvetica, Arial, sans-serif;
 }
 .body-text:last-child { margin-bottom: 0; }
 .bullet-list {
-  margin: 6px 0 12px;
+  margin: 8px 0 16px;
   padding-left: 18px;
+  font-family: Helvetica, Arial, sans-serif;
 }
-.bullet-list li { margin-bottom: 6px; }
-.bullet-list--compact li { margin-bottom: 4px; }
+.bullet-list li { margin-bottom: 7px; line-height: 1.65; }
+.bullet-list--compact li { margin-bottom: 5px; }
 .chip-list {
   list-style: none;
   padding: 0;
-  margin: 0 0 14px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  margin: 0 0 16px;
 }
 .chip-list li {
-  display: block;
-  padding: 5px 11px;
-  border: 1px solid #888;
-  border-radius: 5px;
+  display: inline-block;
+  margin: 0 8px 8px 0;
+  padding: 5px 12px;
+  border: 1px solid #e0dace;
+  border-radius: 999px;
   font-size: 9pt;
-  color: #222;
+  color: #1d2a26;
   line-height: 1.3;
+  background: rgba(255, 252, 246, 0.9);
+  font-family: Helvetica, Arial, sans-serif;
 }
-.takeaway-block { margin-bottom: 14px; }
+.takeaway-block { margin-bottom: 18px; }
 .takeaway-block:last-child { margin-bottom: 0; }
 .fit-formula-table {
   width: 100%;
   border-collapse: separate;
-  border-spacing: 10px 0;
-  margin: 0 0 16px;
+  border-spacing: 12px 0;
+  margin: 0 0 24px;
 }
 .fit-formula-table td { vertical-align: middle; text-align: center; }
-.metric-cell, .fit-emphasis {
-  padding: 14px 10px;
-  border: 1.5px solid #111;
-  border-radius: 6px;
-  background: #fff;
+.metric-cell {
+  padding: 16px 12px;
+  border: none;
+  border-radius: 14px;
+  background: rgba(255, 252, 246, 0.95);
+  box-shadow: 0 2px 10px rgba(49, 58, 54, 0.06);
+  width: 26%;
 }
-.fit-emphasis { width: 34%; }
-.metric-cell { width: 26%; }
+.fit-emphasis {
+  padding: 18px 12px;
+  border: none;
+  border-radius: 14px;
+  background: rgba(178, 201, 186, 0.38);
+  box-shadow: 0 2px 10px rgba(49, 58, 54, 0.06);
+  width: 34%;
+}
 .fit-operator {
   width: 4%;
-  font-size: 18pt;
-  font-weight: 700;
-  color: #333;
+  font-size: 13pt;
+  font-weight: 500;
+  color: #b2c9ba;
+  font-family: Helvetica, Arial, sans-serif;
 }
 .metric-value {
-  margin-top: 4px;
-  font-size: 18pt;
-  font-weight: 700;
+  margin-top: 6px;
+  font-size: 20pt;
+  font-weight: 600;
   line-height: 1.1;
+  font-family: Georgia, 'Times New Roman', serif;
+  color: #1d2a26;
 }
 .metric-value--emphasis {
   font-size: 22pt;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
 }
 .metric-value--combined {
-  margin-top: 6px;
-  font-size: 18pt;
+  margin-top: 8px;
+  font-size: 17pt;
+  color: #5d7767;
 }
 .fit-band-table {
   width: 100%;
   border-collapse: collapse;
-  margin: 10px 0 14px;
+  margin: 14px 0 18px;
   font-size: 9pt;
+  font-family: Helvetica, Arial, sans-serif;
 }
 .fit-band-table th,
 .fit-band-table td {
-  border: 1px solid #bbb;
-  padding: 8px 10px;
+  border: 1px solid #e0dace;
+  padding: 9px 10px;
   text-align: left;
   vertical-align: top;
 }
 .fit-band-table th {
-  background: #f5f5f5;
-  font-weight: 700;
+  background: rgba(255, 252, 246, 0.95);
+  font-weight: 600;
+  color: #5d7767;
+  font-size: 8pt;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 .fit-band-table tr.active td {
-  font-weight: 600;
+  background: rgba(178, 201, 186, 0.18);
 }
-.fit-tracks {
-  margin: 10px 0 14px;
-}
+.fit-tracks { margin: 12px 0 16px; }
 .fit-track-row {
   margin-bottom: 6px;
-  font-size: 10pt;
+  font-size: 9.5pt;
+  color: #5e6a66;
 }
 .recruiter-score strong {
-  font-size: 20pt;
+  font-size: 22pt;
   margin-right: 8px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 600;
 }
-.signal-grid { margin-top: 10px; }
-.signal-item { margin-bottom: 12px; }
+.signal-grid { margin-top: 12px; }
+.signal-item { margin-bottom: 14px; }
 .signal-item:last-child { margin-bottom: 0; }
 .signal-top {
   display: flex;
   justify-content: space-between;
   font-weight: 600;
   margin-bottom: 4px;
+  font-family: Helvetica, Arial, sans-serif;
 }
-.deep-dive-item { margin-top: 14px; }
-.deep-dive-item:first-of-type { margin-top: 10px; }
+.deep-dive-item { margin-top: 16px; }
+.deep-dive-item:first-of-type { margin-top: 12px; }
 .deep-dive-item h4 {
-  font-size: 10pt;
-  font-weight: 700;
+  font-size: 10.5pt;
+  font-weight: 600;
   margin-bottom: 6px;
 }
-.rewrite-item { margin-bottom: 16px; }
+.rewrite-item { margin-bottom: 18px; }
 .rewrite-item:last-child { margin-bottom: 0; }
 .rewrite-tag {
   display: inline-block;
   margin-right: 6px;
-  font-size: 8pt;
-  letter-spacing: 0.08em;
+  font-size: 7.5pt;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  font-weight: 700;
-  color: #555;
+  font-weight: 600;
+  color: #5d7767;
+  font-family: Helvetica, Arial, sans-serif;
 }
 .rewrite-why {
   margin-top: 6px;
   font-size: 9.5pt;
-  color: #444;
+  color: #5e6a66;
+  line-height: 1.65;
 }
-.pivot-item { margin-bottom: 18px; }
+.pivot-item { margin-bottom: 20px; }
 .pivot-item:last-child { margin-bottom: 0; }
-.tip-item { margin-bottom: 16px; }
+.tip-item { margin-bottom: 18px; }
 .tip-item:last-child { margin-bottom: 0; }
 .role-family {
-  font-size: 12pt;
-  font-weight: 700;
+  font-size: 13pt;
+  font-weight: 600;
   margin: 4px 0 10px;
+  font-family: Georgia, 'Times New Roman', serif;
 }
-.interview-path { margin-top: 14px; }
+.interview-path { margin-top: 16px; }
 .interview-path:first-child { margin-top: 0; }
 .interview-path h4 {
-  font-size: 10pt;
-  font-weight: 700;
-  margin-bottom: 6px;
-}
-.jd-role {
-  font-size: 13pt;
-  font-weight: 700;
+  font-size: 10.5pt;
+  font-weight: 600;
   margin-bottom: 8px;
 }
-.source-block { margin-top: 20px; }
-.source-block:first-of-type { margin-top: 0; }
-.source-block h4 {
-  font-size: 11pt;
-  font-weight: 700;
+.jd-role {
+  font-size: 14pt;
+  font-weight: 600;
   margin-bottom: 10px;
+  font-family: Georgia, 'Times New Roman', serif;
+}
+.source-block {
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid #e0dace;
+}
+.source-block:first-of-type {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+.source-block h4 {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 13pt;
+  font-weight: 600;
+  margin-bottom: 14px;
+  color: #1d2a26;
 }
 .source-block--target h4::after {
   content: " (target posting)";
   font-weight: 400;
   font-size: 9pt;
-  color: #555;
+  color: #5d7767;
+  font-family: Helvetica, Arial, sans-serif;
 }
 .source-prose {
   font-size: 9.5pt;
-  line-height: 1.65;
-  color: #222;
+  line-height: 1.7;
+  color: #1d2a26;
+  font-family: Helvetica, Arial, sans-serif;
 }
-.doc-section {
-  margin-bottom: 18px;
-}
+.doc-section { margin-bottom: 22px; }
 .doc-section:last-child { margin-bottom: 0; }
+.doc-block { margin-bottom: 16px; }
+.doc-block:last-child { margin-bottom: 0; }
 .doc-section-title {
-  font-size: 10pt;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  font-weight: 700;
-  margin-bottom: 8px;
-  color: #111;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 11pt;
+  font-weight: 600;
+  margin-bottom: 10px;
+  color: #1d2a26;
 }
 .doc-subheading {
-  font-size: 10pt;
-  font-weight: 700;
-  margin: 12px 0 6px;
-  color: #222;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 10.5pt;
+  font-weight: 600;
+  margin: 14px 0 8px;
+  color: #1d2a26;
 }
 .doc-paragraph {
   font-size: 9.5pt;
-  line-height: 1.65;
-  margin-bottom: 10px;
-  color: #222;
+  line-height: 1.7;
+  margin-bottom: 12px;
+  color: #1d2a26;
 }
 .doc-paragraph:last-child { margin-bottom: 0; }
-.jd-preview {
-  font-size: 9.5pt;
-  line-height: 1.65;
-  color: #222;
-}
-.ats-resume-doc {
-  margin-top: 10px;
-}
-.ats-section { margin-bottom: 18px; }
+.ats-resume-doc { margin-top: 12px; }
+.ats-section { margin-bottom: 22px; }
 .ats-section:last-child { margin-bottom: 0; }
 .ats-section h4 {
-  font-size: 10pt;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  font-weight: 700;
-  margin-bottom: 8px;
-  color: #111;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 11pt;
+  font-weight: 600;
+  margin-bottom: 10px;
+  color: #1d2a26;
 }
 .locked-block {
   margin-top: 12px;
-  padding: 14px;
-  border: 1px dashed #999;
-  border-radius: 6px;
+  padding: 16px;
+  border: 1px dashed #e0dace;
+  border-radius: 12px;
+  background: rgba(255, 252, 246, 0.7);
 }
 .unlock-note {
   margin-top: 8px;
-  font-weight: 600;
+  font-weight: 500;
   font-size: 9.5pt;
-  color: #333;
+  color: #5e6a66;
 }
 .doc-footer {
-  margin-top: 28px;
+  margin-top: 32px;
+  padding-top: 12px;
+  border-top: 1px solid #e0dace;
   font-size: 8pt;
-  color: #888;
+  color: #9aada8;
   text-align: center;
+  font-family: Helvetica, Arial, sans-serif;
 }
 """
 
@@ -376,8 +459,60 @@ def _section_header(kicker: str, title: str, lede: str) -> str:
 
 
 def _divider(light: bool = False) -> str:
-    css_class = "divider divider--light" if light else "divider"
-    return f'<hr class="{css_class}" />'
+    if light:
+        return '<hr class="divider-hairline" />'
+    return '<div class="section-spacer"></div>'
+
+
+def _running_meta(view: PdfReportView) -> str:
+    return (
+        f'<p class="running-meta">Revue Report · {_esc(view.job_id)} · '
+        f'{_esc(view.status_label)} · {_esc(view.report_tier)} tier</p>'
+    )
+
+
+_KNOWN_RESUME_HEADERS = {
+    "summary",
+    "profile",
+    "objective",
+    "experience",
+    "education",
+    "skills",
+    "projects",
+    "certifications",
+    "awards",
+    "volunteer",
+    "interests",
+    "professional experience",
+    "work experience",
+    "technical skills",
+    "contact",
+    "employment",
+}
+
+
+def _is_resume_section_header(line: str) -> bool:
+    stripped = line.strip()
+    if not stripped or len(stripped) > 60:
+        return False
+    normalized = stripped.rstrip(":").strip().lower()
+    if normalized in _KNOWN_RESUME_HEADERS:
+        return True
+    if stripped.upper() != stripped:
+        return False
+    words = stripped.split()
+    if len(words) >= 2 and any(len(word) >= 5 for word in words):
+        return True
+    return len(stripped) >= 14 and len(words) >= 2
+
+
+def _is_posting_subheader(line: str) -> bool:
+    stripped = line.strip()
+    if not stripped:
+        return False
+    if _is_resume_section_header(stripped):
+        return True
+    return stripped.endswith(":") and len(stripped.split()) <= 12
 
 
 def _render_chip_list(items: list[str]) -> str:
@@ -478,21 +613,6 @@ def _format_body_paragraphs(body: str) -> str:
     return "".join(f'<p class="body-text">{_esc(part)}</p>' for part in parts)
 
 
-def _is_section_header(line: str) -> bool:
-    stripped = line.strip()
-    if not stripped or len(stripped) > 60:
-        return False
-    letters = [char for char in stripped if char.isalpha()]
-    if not letters:
-        return False
-    if stripped.endswith(":") and len(stripped.split()) <= 8:
-        return True
-    words = stripped.split()
-    if len(words) > 8:
-        return False
-    return stripped.upper() == stripped
-
-
 def _is_bullet_line(line: str) -> bool:
     stripped = line.strip()
     return stripped.startswith("- ") or stripped.startswith("• ") or stripped.startswith("* ") or (
@@ -509,7 +629,15 @@ def _bullet_text(line: str) -> str:
     return stripped
 
 
-def _format_resume_body(body: str) -> str:
+def _format_plain_document(text: str) -> str:
+    blocks = [block.strip() for block in re.split(r"\n\s*\n", text) if block.strip()]
+    if not blocks:
+        blocks = [text.strip()]
+    return "".join(f'<div class="doc-block">{_format_resume_body(block)}</div>' for block in blocks)
+
+
+def _format_resume_body(body: str, *, posting: bool = False) -> str:
+    header_check = _is_posting_subheader if posting else _is_resume_section_header
     lines = body.split("\n")
     chunks: list[str] = []
     bullet_items: list[str] = []
@@ -534,11 +662,17 @@ def _format_resume_body(body: str) -> str:
             flush_bullets()
             flush_paragraph()
             continue
+        if header_check(stripped) and not bullet_items and not paragraph_lines:
+            flush_bullets()
+            flush_paragraph()
+            title = stripped.rstrip(":").title() if stripped.isupper() else stripped.rstrip(":")
+            chunks.append(f'<p class="doc-subheading">{_esc(title)}</p>')
+            continue
         if _is_bullet_line(stripped):
             flush_paragraph()
             bullet_items.append(_bullet_text(stripped))
             continue
-        if bullet_items and not _is_section_header(stripped):
+        if bullet_items and not header_check(stripped):
             bullet_items[-1] = f"{bullet_items[-1]} {stripped}"
             continue
         flush_bullets()
@@ -549,11 +683,12 @@ def _format_resume_body(body: str) -> str:
     return "".join(chunks)
 
 
-def _format_structured_document(text: str) -> str:
+def _format_structured_document(text: str, *, posting: bool = False) -> str:
     cleaned = text.replace("\r\n", "\n").strip()
     if not cleaned:
         return ""
 
+    header_check = _is_posting_subheader if posting else _is_resume_section_header
     lines = cleaned.split("\n")
     sections: list[str] = []
     current_header: str | None = None
@@ -565,9 +700,9 @@ def _format_structured_document(text: str) -> str:
             return
         header_html = ""
         if current_header:
-            title = current_header.title() if current_header.isupper() else current_header
-            header_html = f'<h4 class="doc-section-title">{_esc(title.rstrip(":"))}</h4>'
-        body_html = _format_resume_body("\n".join(current_lines))
+            title = current_header.rstrip(":").title() if current_header.isupper() else current_header.rstrip(":")
+            header_html = f'<h4 class="doc-section-title">{_esc(title)}</h4>'
+        body_html = _format_resume_body("\n".join(current_lines), posting=posting)
         sections.append(f'<div class="doc-section">{header_html}{body_html}</div>')
         current_header = None
         current_lines = []
@@ -578,14 +713,16 @@ def _format_structured_document(text: str) -> str:
             if current_lines:
                 current_lines.append("")
             continue
-        if _is_section_header(stripped):
+        if header_check(stripped):
             flush_section()
             current_header = stripped
             continue
         current_lines.append(line)
 
     flush_section()
-    return f'<div class="source-prose">{"".join(sections)}</div>'
+    if sections:
+        return f'<div class="source-prose">{"".join(sections)}</div>'
+    return f'<div class="source-prose">{_format_plain_document(cleaned)}</div>'
 
 
 def _format_ats_resume(text: str) -> str:
@@ -604,8 +741,8 @@ def _format_ats_resume(text: str) -> str:
             return
         header_html = ""
         if current_header:
-            title = current_header.title() if current_header.isupper() else current_header
-            header_html = f'<h4>{_esc(title.rstrip(":"))}</h4>'
+            title = current_header.rstrip(":").title() if current_header.isupper() else current_header.rstrip(":")
+            header_html = f"<h4>{_esc(title)}</h4>"
         body_html = _format_resume_body("\n".join(current_lines))
         sections.append(f'<div class="ats-section">{header_html}{body_html}</div>')
         current_header = None
@@ -617,14 +754,16 @@ def _format_ats_resume(text: str) -> str:
             if current_lines:
                 current_lines.append("")
             continue
-        if _is_section_header(stripped):
+        if _is_resume_section_header(stripped):
             flush_section()
             current_header = stripped
             continue
         current_lines.append(line)
 
     flush_section()
-    return f'<div class="ats-resume-doc">{"".join(sections)}</div>'
+    if sections:
+        return f'<div class="ats-resume-doc">{"".join(sections)}</div>'
+    return f'<div class="ats-resume-doc">{_format_plain_document(cleaned)}</div>'
 
 
 def _build_cover_page(view: PdfReportView) -> str:
@@ -647,7 +786,13 @@ def _build_cover_page(view: PdfReportView) -> str:
     """
 
 
-def _build_table_of_contents(view: PdfReportView) -> str:
+def _resolve_source_documents(view: PdfReportView, doc: ReportPdfDocument) -> PdfSourceDocuments | None:
+    if view.source_documents and (view.source_documents.resume_text or view.source_documents.postings):
+        return view.source_documents
+    return _build_source_documents(doc)
+
+
+def _build_table_of_contents(view: PdfReportView, doc: ReportPdfDocument) -> str:
     entries: list[str] = ["Fit overview"]
     if view.target_role or view.target_role_locked:
         entries.append("Target role deep-dive")
@@ -655,7 +800,7 @@ def _build_table_of_contents(view: PdfReportView) -> str:
         entries.append("Resume rewrite workspace")
     if view.interview or view.interview_locked:
         entries.append("Interview preparation")
-    if view.source_documents:
+    if _resolve_source_documents(view, doc):
         entries.append("Your uploaded materials")
 
     items = "".join(f"<li>{_esc(title)}</li>" for title in entries)
@@ -697,6 +842,7 @@ def _build_overview_tab(view: PdfReportView) -> str:
 
     return f"""
     <section class="section-page">
+      {_running_meta(view)}
       {_section_header('Overview', 'Fit overview', 'Your scores, assessment, and priority actions. Later sections add role-specific detail without repeating this context.')}
       <p class="verdict">{_esc(overview.headline_verdict)}</p>
       {_fit_formula_markup(view.report_summary)}
@@ -714,6 +860,7 @@ def _build_overview_tab(view: PdfReportView) -> str:
 
 
 def _locked_tab(
+    view: PdfReportView,
     *,
     kicker: str,
     title: str,
@@ -730,6 +877,7 @@ def _locked_tab(
         )
     return f"""
     <section class="section-page">
+      {_running_meta(view)}
       {_section_header(kicker, title, lede)}
       <div class="locked-block">
         <p class="subsection-label">Premium feature</p>
@@ -789,6 +937,7 @@ def _build_target_role_tab(view: PdfReportView) -> str:
     if view.target_role_locked:
         locked = view.target_role_locked
         return _locked_tab(
+            view,
             kicker="Target Role",
             title="Target role deep-dive",
             lede="Role positioning and pivot guidance for this report.",
@@ -800,6 +949,7 @@ def _build_target_role_tab(view: PdfReportView) -> str:
     role_view = view.target_role
     if not role_view:
         return _locked_tab(
+            view,
             kicker="Target Role",
             title="Target role snapshot",
             lede="Role positioning for this report.",
@@ -849,6 +999,7 @@ def _build_target_role_tab(view: PdfReportView) -> str:
 
     return f"""
     <section class="section-page">
+      {_running_meta(view)}
       {_section_header('Target Role', 'Target role deep-dive', 'Positioning, posting fit, and pivot actions — bio and score context are in Overview.')}
       <p class="verdict">{_esc(role_view.verdict)}</p>
       {_divider()}
@@ -933,6 +1084,7 @@ def _build_rewrite_tab(view: PdfReportView) -> str:
     if view.rewrite_locked:
         locked = view.rewrite_locked
         return _locked_tab(
+            view,
             kicker="Rewrite",
             title="Resume rewrite workspace",
             lede="Before/after bullet rewrites grounded in your upload.",
@@ -944,6 +1096,7 @@ def _build_rewrite_tab(view: PdfReportView) -> str:
     rewrite = view.rewrite
     if not rewrite or not rewrite.rewrites:
         return _locked_tab(
+            view,
             kicker="Rewrite",
             title="No rewrite suggestions yet",
             lede="Rewrite guidance for this report.",
@@ -973,6 +1126,7 @@ def _build_rewrite_tab(view: PdfReportView) -> str:
 
     return f"""
     <section class="section-page">
+      {_running_meta(view)}
       {_section_header('Rewrite', 'Resume rewrite workspace', 'Recruiter diagnostics, bullet rewrites, and ATS-ready draft.')}
       <p class="verdict">{_esc(rewrite.verdict)}</p>
       {glance_markup}
@@ -1001,6 +1155,7 @@ def _build_interview_tab(view: PdfReportView) -> str:
     if view.interview_locked:
         locked = view.interview_locked
         return _locked_tab(
+            view,
             kicker="Interview Prep",
             title="Interview preparation",
             lede="JD-personalized interview paths for this report.",
@@ -1012,6 +1167,7 @@ def _build_interview_tab(view: PdfReportView) -> str:
     interview = view.interview
     if not interview:
         return _locked_tab(
+            view,
             kicker="Interview Prep",
             title="Interview preparation",
             lede="Interview paths for this report.",
@@ -1034,6 +1190,7 @@ def _build_interview_tab(view: PdfReportView) -> str:
 
     return f"""
     <section class="section-page">
+      {_running_meta(view)}
       {_section_header('Interview Prep', 'Interview preparation', 'Technical and behavioral paths personalized to your chosen posting and resume.')}
       <p class="verdict">{_esc(interview.verdict)}</p>
       {_divider()}
@@ -1051,7 +1208,7 @@ def _build_interview_tab(view: PdfReportView) -> str:
     """
 
 
-def _build_source_documents_tab(source: PdfSourceDocuments) -> str:
+def _build_source_documents_tab(view: PdfReportView, source: PdfSourceDocuments) -> str:
     resume_markup = ""
     if source.resume_text:
         resume_markup = f"""
@@ -1068,7 +1225,7 @@ def _build_source_documents_tab(source: PdfSourceDocuments) -> str:
         postings_markup += f"""
         <div class="{css_class}">
           <h4>Job posting {index + 1}</h4>
-          {_format_structured_document(posting)}
+          {_format_structured_document(posting, posting=True)}
         </div>
         """
 
@@ -1077,6 +1234,7 @@ def _build_source_documents_tab(source: PdfSourceDocuments) -> str:
 
     return f"""
     <section class="section-page">
+      {_running_meta(view)}
       {_section_header('Source Documents', 'Your uploaded materials', 'Original resume and job postings analyzed for this report.')}
       {resume_markup}
       {postings_markup}
@@ -1087,16 +1245,17 @@ def _build_source_documents_tab(source: PdfSourceDocuments) -> str:
 def build_merged_report_pdf_html(doc: ReportPdfDocument) -> str:
     """Render the full multi-tab PDF HTML document from a de-duplicated PDF view."""
     view = transform_report_for_pdf(doc)
+    source_documents = _resolve_source_documents(view, doc)
     body_sections = [
         _build_cover_page(view),
-        _build_table_of_contents(view),
+        _build_table_of_contents(view, doc),
         _build_overview_tab(view),
         _build_target_role_tab(view),
         _build_rewrite_tab(view),
         _build_interview_tab(view),
     ]
-    if view.source_documents:
-        body_sections.append(_build_source_documents_tab(view.source_documents))
+    if source_documents:
+        body_sections.append(_build_source_documents_tab(view, source_documents))
 
     return f"""<!doctype html>
 <html>
