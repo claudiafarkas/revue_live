@@ -1,5 +1,6 @@
 import type { AppProps } from 'next/app';
 import { useEffect } from 'react';
+import { Analytics } from '@vercel/analytics/next';
 import { RevueProvider } from '../src/context/RevueContext';
 import { AuthProvider } from '../src/context/AuthContext';
 import { CreditsProvider } from '../src/context/CreditsContext';
@@ -13,14 +14,17 @@ export default function RevueApp({ Component, pageProps }: AppProps) {
   }, []);
 
   return (
-    <AuthProvider>
-      <CreditsProvider>
-        <RevueProvider>
-          <SiteFrame>
-            <Component {...pageProps} />
-          </SiteFrame>
-        </RevueProvider>
-      </CreditsProvider>
-    </AuthProvider>
+    <>
+      <AuthProvider>
+        <CreditsProvider>
+          <RevueProvider>
+            <SiteFrame>
+              <Component {...pageProps} />
+            </SiteFrame>
+          </RevueProvider>
+        </CreditsProvider>
+      </AuthProvider>
+      <Analytics />
+    </>
   );
 }
