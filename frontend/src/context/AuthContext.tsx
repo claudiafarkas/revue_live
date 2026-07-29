@@ -7,8 +7,16 @@ import {
   useState,
   type PropsWithChildren,
 } from 'react';
+import type { User } from '@supabase/supabase-js';
 import { getStoredToken, getStoredUser, setAuth, clearAuth, type AuthUser } from '../lib/auth';
 import { getSupabaseClient } from '../lib/supabase';
+import {
+  authUserFromSupabaseUser,
+  getAuthCallbackUrl,
+  isDuplicateSignupUser,
+  isSupabaseEmailVerified,
+  normalizeAuthErrorMessage,
+} from '../utils/supabaseAuth';
 import { workflowLog } from '../utils/workflowLogger';
 
 type AuthContextValue = {
@@ -16,6 +24,7 @@ type AuthContextValue = {
   loading: boolean;
   signUpWithEmail: (email: string, password: string) => Promise<{ requiresEmailVerification: boolean }>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
+  resendVerificationEmail: (email: string) => Promise<void>;
   sendPasswordResetEmail: (email: string) => Promise<void>;
   updatePassword: (password: string) => Promise<void>;
   signOutUser: () => Promise<void>;
@@ -24,9 +33,36 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
+function persistVerifiedSession(accessToken: string, authUser: AuthUser) {
+  setAuth(accessToken, authUser);
+}
+
+function clearPersistedSession() {
+  clearAuth();
+}
+
 export function AuthProvider({ children }: PropsWithChildren) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
+
+  const syncSessionUser = useCallback((accessToken: string | undefined, sessionUser: User) => {
+    if (!accessToken || !sessionUser.id || !sessionUser.email) {
+      clearPersistedSession();
+      setUser(null);
+      return;
+    }
+
+    const authUser = authUserFromSupabaseUser(sessionUser);
+    if (!authUser.email_verified) {
+      clearPersistedSession();
+      setUser(null);
+      workflowLog.info('auth', 'Session ignored until email verified', { userId: authUser.user_id, email: authUser.email });
+      return;
+    }
+
+    persistVerifiedSession(accessToken, authUser);
+    setUser(authUser);
+  }, []);
 
   // Restore auth on mount and keep local token synced with Supabase session updates.
   useEffect(() => {
@@ -34,7 +70,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     const storedUser = getStoredUser();
     const storedToken = getStoredToken();
 
-    if (storedUser && storedToken) {
+    if (storedUser?.email_verified && storedToken) {
       setUser(storedUser);
     }
 
@@ -50,15 +86,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
       const sessionToken = session?.access_token;
 
       if (sessionToken && sessionUser?.id && sessionUser.email) {
-        const authUser: AuthUser = {
-          user_id: sessionUser.id,
-          email: sessionUser.email,
-        };
-        setAuth(sessionToken, authUser);
-        setUser(authUser);
-        workflowLog.info('auth', 'Session restored on load', { userId: authUser.user_id, email: authUser.email });
-      } else if (!storedToken || !storedUser) {
-        clearAuth();
+        syncSessionUser(sessionToken, sessionUser);
+        if (isSupabaseEmailVerified(sessionUser)) {
+          workflowLog.info('auth', 'Session restored on load', {
+            userId: sessionUser.id,
+            email: sessionUser.email,
+          });
+        }
+      } else if (!storedToken || !storedUser?.email_verified) {
+        clearPersistedSession();
         setUser(null);
         workflowLog.info('auth', 'No active session on load');
       }
@@ -73,15 +109,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
       const sessionToken = session?.access_token;
 
       if (sessionToken && sessionUser?.id && sessionUser.email) {
-        const authUser: AuthUser = {
-          user_id: sessionUser.id,
-          email: sessionUser.email,
-        };
-        setAuth(sessionToken, authUser);
-        setUser(authUser);
-        workflowLog.info('auth', 'Auth state changed', { event, userId: authUser.user_id });
+        syncSessionUser(sessionToken, sessionUser);
+        workflowLog.info('auth', 'Auth state changed', { event, userId: sessionUser.id });
       } else {
-        clearAuth();
+        clearPersistedSession();
         setUser(null);
         workflowLog.info('auth', 'Auth state cleared', { event });
       }
@@ -91,35 +122,46 @@ export function AuthProvider({ children }: PropsWithChildren) {
       isMounted = false;
       subscription.unsubscribe();
     };
-  }, []);
+  }, [syncSessionUser]);
 
   const signUpWithEmail = useCallback(async (email: string, password: string) => {
     const supabase = getSupabaseClient();
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
+      options: {
+        emailRedirectTo: getAuthCallbackUrl(),
+      },
     });
 
     if (error) {
-      throw new Error(error.message || 'Signup failed');
+      throw new Error(normalizeAuthErrorMessage(error.message || 'Signup failed'));
     }
 
     const session = data.session;
-    const user = data.user;
-    if (!user?.id || !user.email) {
+    const signupUser = data.user;
+    if (!signupUser?.id || !signupUser.email) {
       throw new Error('Signup failed. Please try again.');
     }
 
-    if (!session?.access_token) {
-      workflowLog.info('auth', 'Signup pending email verification', { userId: user.id, email: user.email });
+    if (isDuplicateSignupUser(signupUser)) {
+      await supabase.auth.signOut();
+      throw new Error('An account with this email already exists. Sign in instead.');
+    }
+
+    if (!session?.access_token || !isSupabaseEmailVerified(signupUser)) {
+      await supabase.auth.signOut();
+      clearPersistedSession();
+      setUser(null);
+      workflowLog.info('auth', 'Signup pending email verification', {
+        userId: signupUser.id,
+        email: signupUser.email,
+      });
       return { requiresEmailVerification: true };
     }
 
-    const authUser: AuthUser = {
-      user_id: user.id,
-      email: user.email,
-    };
-    setAuth(session.access_token, authUser);
+    const authUser = authUserFromSupabaseUser(signupUser);
+    persistVerifiedSession(session.access_token, authUser);
     setUser(authUser);
     workflowLog.info('auth', 'Signup complete', { userId: authUser.user_id, email: authUser.email });
     return { requiresEmailVerification: false };
@@ -133,22 +175,43 @@ export function AuthProvider({ children }: PropsWithChildren) {
     });
 
     if (error) {
-      throw new Error(error.message || 'Login failed');
+      throw new Error(normalizeAuthErrorMessage(error.message || 'Login failed'));
     }
 
     const session = data.session;
-    const user = data.user;
-    if (!session?.access_token || !user?.id || !user.email) {
+    const loginUser = data.user;
+    if (!session?.access_token || !loginUser?.id || !loginUser.email) {
       throw new Error('Login succeeded but no active session was returned.');
     }
 
-    const authUser: AuthUser = {
-      user_id: user.id,
-      email: user.email,
-    };
-    setAuth(session.access_token, authUser);
+    if (!isSupabaseEmailVerified(loginUser)) {
+      await supabase.auth.signOut();
+      clearPersistedSession();
+      setUser(null);
+      throw new Error('Please verify your email before signing in. Check your inbox for the confirmation link.');
+    }
+
+    const authUser = authUserFromSupabaseUser(loginUser);
+    persistVerifiedSession(session.access_token, authUser);
     setUser(authUser);
     workflowLog.info('auth', 'Login complete', { userId: authUser.user_id, email: authUser.email });
+  }, []);
+
+  const resendVerificationEmail = useCallback(async (email: string) => {
+    const supabase = getSupabaseClient();
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email,
+      options: {
+        emailRedirectTo: getAuthCallbackUrl(),
+      },
+    });
+
+    if (error) {
+      throw new Error(normalizeAuthErrorMessage(error.message || 'Unable to resend verification email.'));
+    }
+
+    workflowLog.info('auth', 'Verification email resent', { email });
   }, []);
 
   const sendPasswordResetEmail = useCallback(async (email: string) => {
@@ -183,7 +246,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const signOutUser = useCallback(async () => {
     const supabase = getSupabaseClient();
     await supabase.auth.signOut();
-    clearAuth();
+    clearPersistedSession();
     setUser(null);
     workflowLog.info('auth', 'Signed out');
   }, []);
@@ -198,12 +261,13 @@ export function AuthProvider({ children }: PropsWithChildren) {
       loading,
       signUpWithEmail,
       signInWithEmail,
+      resendVerificationEmail,
       sendPasswordResetEmail,
       updatePassword,
       signOutUser,
       getIdToken,
     }),
-    [user, loading, signUpWithEmail, signInWithEmail, sendPasswordResetEmail, updatePassword, signOutUser, getIdToken],
+    [user, loading, signUpWithEmail, signInWithEmail, resendVerificationEmail, sendPasswordResetEmail, updatePassword, signOutUser, getIdToken],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

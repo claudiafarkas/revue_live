@@ -10,6 +10,21 @@ def _parse_csv(value: str) -> list[str]:
     return [item.strip() for item in value.split(",") if item.strip()]
 
 
+def _expand_origin_pairs(origins: list[str]) -> list[str]:
+    """Include www/non-www variants for each configured HTTPS origin."""
+    expanded: set[str] = set(origins)
+    for origin in origins:
+        if origin.startswith("https://www."):
+            expanded.add(f"https://{origin[len('https://www.'):]}")
+        elif origin.startswith("https://"):
+            expanded.add(f"https://www.{origin[len('https://'):]}")
+        elif origin.startswith("http://www."):
+            expanded.add(f"http://{origin[len('http://www.'):]}")
+        elif origin.startswith("http://"):
+            expanded.add(f"http://www.{origin[len('http://'):]}")
+    return sorted(expanded)
+
+
 @dataclass(frozen=True)
 class AppSettings:
     """Runtime settings for API behavior across local and production deployments."""
@@ -72,8 +87,9 @@ def get_settings() -> AppSettings:
     else:
         if not configured_origins:
             raise RuntimeError("CORS_ALLOW_ORIGINS must be set in staging/production")
-        cors_allow_origins = configured_origins
-        cors_allow_origin_regex = None
+        cors_allow_origins = _expand_origin_pairs(configured_origins)
+        configured_regex = os.getenv("CORS_ALLOW_ORIGIN_REGEX", "").strip()
+        cors_allow_origin_regex = configured_regex or None
 
     auth_token_ttl_hours = int(os.getenv("AUTH_TOKEN_TTL_HOURS", "24"))
     if auth_token_ttl_hours < 1 or auth_token_ttl_hours > 168:

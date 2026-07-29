@@ -61,6 +61,11 @@ export function LoginPage() {
     } catch (signInError) {
       const message = signInError instanceof Error ? signInError.message : 'Unable to sign in right now.';
       workflowLog.error('auth', 'Login failed', { email: email.trim(), error: message });
+      if (message.toLowerCase().includes('verify your email')) {
+        setError(message);
+        setSuccessMessage('');
+        return;
+      }
       setError(message);
     } finally {
       setIsSubmitting(false);
@@ -204,6 +209,14 @@ export function LoginPage() {
 
             {error ? <p className="auth-card__error">{error}</p> : null}
             {successMessage ? <p className="auth-card__success">{successMessage}</p> : null}
+            {error.toLowerCase().includes('verify your email') ? (
+              <p className="auth-card__switch">
+                Need a new link?{' '}
+                <Link href={`/verify-email?email=${encodeURIComponent(email.trim())}&next=${encodeURIComponent(nextPath)}`}>
+                  Resend verification email
+                </Link>
+              </p>
+            ) : null}
           </div>
 
           <div className="auth-card__actions">

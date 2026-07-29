@@ -35,16 +35,24 @@ export function ProgressRail({ current }: ProgressRailProps) {
       <ol className="progress-rail__list">
         {steps.map((step, index) => {
           const state = index < current ? 'done' : index === current ? 'current' : 'upcoming';
+          const isLocked = index > current;
 
           return (
             <li
               key={step.label}
-              className={`progress-rail__item progress-rail__item--section-${index + 1} progress-rail__item--${state}`}
+              className={`progress-rail__item progress-rail__item--section-${index + 1} progress-rail__item--${state}${isLocked ? ' progress-rail__item--locked' : ''}`}
             >
-              <Link href={step.href} className="progress-rail__link">
-                <strong>{step.label}</strong>
-                <span>{step.detail}</span>
-              </Link>
+              {isLocked ? (
+                <div className="progress-rail__link progress-rail__link--disabled" aria-disabled="true">
+                  <strong>{step.label}</strong>
+                  <span>{step.detail}</span>
+                </div>
+              ) : (
+                <Link href={step.href} className="progress-rail__link">
+                  <strong>{step.label}</strong>
+                  <span>{step.detail}</span>
+                </Link>
+              )}
             </li>
           );
         })}

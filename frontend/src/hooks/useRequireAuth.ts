@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/router';
 import { useAuth } from '../context/AuthContext';
 
-/** Redirect unauthenticated visitors to login with a safe return path. */
+/** Redirect unauthenticated or unverified visitors away from protected workflow pages. */
 export function useRequireAuth() {
   const router = useRouter();
   const { user, loading } = useAuth();

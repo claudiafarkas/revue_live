@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/router';
 import { FeedbackCarousel } from '../components/FeedbackCarousel';
 import { PricingPlansPanel } from '../components/PricingPlansPanel';
 
@@ -113,8 +114,16 @@ const testimonials = [
 ];
 
 export function HomePage() {
+  const router = useRouter();
+  const showVerifiedBanner = router.query.verified === '1';
+
   return (
     <div className="home-stack">
+      {showVerifiedBanner ? (
+        <section className="home-verified-banner" aria-live="polite">
+          <p className="auth-card__success">Email verified! Your account is ready — start your free report below.</p>
+        </section>
+      ) : null}
       <section className="hero-panel">
         <div className="hero-panel__copy">
           <h2 className="hero-panel__brand">Revue.ai</h2>

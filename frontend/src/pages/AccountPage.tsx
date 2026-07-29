@@ -15,6 +15,7 @@ import { useAdminReportTierPreview } from '../hooks/useAdminReportTierPreview';
 import type { ReportTier } from '../types/credits';
 import { formatAverageFitScore } from '../utils/fitMetrics';
 import { authenticatedApiFetch, readJsonResponse } from '../utils/api';
+import { isNetworkFetchError } from '../utils/supabaseAuth';
 
 type HistoryItem = {
   job_id: string;
@@ -247,7 +248,12 @@ export function AccountPage() {
           return;
         }
         const message = historyLoadError instanceof Error ? historyLoadError.message : 'Unable to load workflow history.';
-        setHistoryError(message);
+        if (isNetworkFetchError(message)) {
+          setHistoryItems([]);
+          setHistoryError('');
+        } else {
+          setHistoryError(message);
+        }
       } finally {
         if (!cancelled) {
           setHistoryLoading(false);
@@ -291,7 +297,12 @@ export function AccountPage() {
         }
         const message =
           transactionLoadError instanceof Error ? transactionLoadError.message : 'Unable to load transaction history.';
-        setTransactionsError(message);
+        if (isNetworkFetchError(message)) {
+          setTransactions([]);
+          setTransactionsError('');
+        } else {
+          setTransactionsError(message);
+        }
       } finally {
         if (!cancelled) {
           setTransactionsLoading(false);

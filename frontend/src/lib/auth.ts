@@ -14,6 +14,7 @@ function getSessionStorage(): Storage | null {
 export interface AuthUser {
   user_id: string;
   email: string;
+  email_verified: boolean;
 }
 
 export function getStoredToken(): string | null {
@@ -31,7 +32,15 @@ export function getStoredUser(): AuthUser | null {
   const userJson = storage.getItem(JWT_USER_KEY);
   if (!userJson) return null;
   try {
-    return JSON.parse(userJson);
+    const parsed = JSON.parse(userJson) as Partial<AuthUser>;
+    if (!parsed.user_id || !parsed.email) {
+      return null;
+    }
+    return {
+      user_id: parsed.user_id,
+      email: parsed.email,
+      email_verified: Boolean(parsed.email_verified),
+    };
   } catch {
     return null;
   }
