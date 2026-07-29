@@ -31,20 +31,34 @@ def _logo_data_uri() -> str:
     return f"data:image/png;base64,{encoded}"
 
 
-# Site palette (--ink, --sage-strong from global.css). PDF uses white page + dotted metric cards.
+# Site palette (--ink, --sage-strong, --cream from global.css). Template-style section bars + bordered bodies.
+_FIT_METRIC_SUBTITLES = {
+    "match_score": (
+        "Share of recurring keywords from your job postings that appear in your resume—"
+        "explicit requirement language, not a full job match."
+    ),
+    "alignment": (
+        "How closely your overall experience wording matches the roles (tools, scope, domain)—"
+        "beyond keyword stuffing."
+    ),
+    "fit_level": (
+        "Band label when both metrics meet the thresholds below—not a separate third score."
+    ),
+}
+
 PDF_STYLES = """
 @page {
   size: letter;
-  margin: 0.65in;
+  margin: 0.55in;
 }
 * { box-sizing: border-box; }
 body {
   margin: 0;
   color: #1d2a26;
-  font-family: Helvetica, Arial, sans-serif;
-  font-size: 10pt;
-  line-height: 1.68;
-  background: #ffffff;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-size: 9.5pt;
+  line-height: 1.5;
+  background: #f0ece3;
 }
 h1, h2, h3, h4 {
   font-family: Georgia, 'Times New Roman', serif;
@@ -53,49 +67,81 @@ h1, h2, h3, h4 {
   color: #1d2a26;
 }
 h5, p, ul, ol, pre { margin: 0; }
+
+/* ── Cover page ── */
 .cover-page {
   min-height: 9in;
   page-break-after: always;
-  background: #ffffff;
+}
+.doc-header {
+  margin-bottom: 20px;
+  padding: 22px 20px 18px;
+  border: 1px solid rgba(29, 42, 38, 0.18);
+  background: #fffdf9;
+  text-align: center;
+}
+.cover-page h1 {
+  margin: 0 0 14px;
+  font-size: 26pt;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 .cover-header {
   display: table;
   width: 100%;
-  margin-bottom: 56px;
+  margin-bottom: 24px;
 }
-.cover-header-spacer {
-  display: table-cell;
-  width: 50%;
-}
+.cover-header-spacer { display: table-cell; width: 50%; }
 .cover-header-logo {
   display: table-cell;
   width: 50%;
   text-align: right;
   vertical-align: top;
 }
-.cover-logo {
-  width: 168px;
-  height: auto;
+.cover-logo { width: 140px; height: auto; }
+.cover-body { padding-top: 4px; }
+.meta-grid {
+  display: table;
+  width: 100%;
+  border: 1px solid rgba(29, 42, 38, 0.18);
+  border-collapse: collapse;
+  margin-top: 4px;
 }
-.cover-body {
-  padding-top: 12px;
+.meta-grid__row { display: table-row; }
+.meta-grid__cell {
+  display: table-cell;
+  width: 50%;
+  padding: 8px 12px;
+  border: 1px solid rgba(29, 42, 38, 0.14);
+  vertical-align: top;
+  background: #fffdf9;
+  text-align: left;
 }
-.cover-page h1 {
-  font-size: 34pt;
+.meta-grid__cell--full { width: 100%; }
+.meta-label {
+  margin: 0 0 3px;
+  font-size: 7pt;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #5e6a66;
   font-weight: 600;
-  margin-bottom: 28px;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+.meta-value {
+  margin: 0;
+  font-size: 9.5pt;
+  color: #1d2a26;
 }
 .cover-meta {
   font-size: 9.5pt;
   line-height: 1.75;
   color: #5e6a66;
-  font-weight: 400;
 }
 .cover-meta p { margin-bottom: 5px; }
-.cover-meta strong {
-  font-weight: 500;
-  color: #5e6a66;
-}
+.cover-meta strong { font-weight: 500; color: #5e6a66; }
+
+/* ── Table of contents ── */
 .toc-page {
   page-break-after: always;
   padding-top: 8px;
@@ -130,238 +176,322 @@ h5, p, ul, ol, pre { margin: 0; }
   font-size: 8.5pt;
   letter-spacing: 0.06em;
   color: #9aada8;
-  font-family: Helvetica, Arial, sans-serif;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
 }
+
+/* ── Tab / section pages ── */
 .running-meta {
-  margin: 0 0 18px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid #e0dace;
-  font-size: 8pt;
-  letter-spacing: 0.06em;
+  margin: 0 0 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(29, 42, 38, 0.12);
+  font-size: 7.5pt;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: #9aada8;
-  font-family: Helvetica, Arial, sans-serif;
-  font-weight: 400;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
 }
 .section-page {
   page-break-before: always;
   break-before: page;
-  padding-top: 8px;
+  padding-top: 4px;
 }
-.major-section-head {
-  page-break-after: avoid;
-  break-after: avoid;
-  margin-bottom: 20px;
-}
+.major-section-head { margin-bottom: 14px; }
 .section-kicker {
-  font-size: 7.5pt;
-  letter-spacing: 0.2em;
+  font-size: 7pt;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: #5d7767;
   font-weight: 600;
-  margin-bottom: 6px;
-  font-family: Helvetica, Arial, sans-serif;
+  margin-bottom: 4px;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
 }
 .section-title {
-  font-size: 22pt;
+  font-size: 18pt;
   font-weight: 600;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
   color: #1d2a26;
 }
 .section-lede {
-  font-size: 9.5pt;
+  font-size: 9pt;
   color: #5e6a66;
   margin-bottom: 0;
-  line-height: 1.7;
-  font-family: Helvetica, Arial, sans-serif;
-  font-weight: 400;
+  line-height: 1.6;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
 }
-.section-spacer { height: 28px; }
-.section-spacer--sm { height: 18px; }
+.section-spacer { height: 14px; }
+.section-spacer--sm { height: 10px; }
 hr.divider-hairline {
   border: 0;
-  border-top: 1px solid #e0dace;
-  margin: 28px 0;
+  border-top: 1px solid rgba(29, 42, 38, 0.12);
+  margin: 16px 0;
 }
-.verdict {
-  font-size: 10.5pt;
+
+/* ── Template content blocks ── */
+.content-block {
+  margin-top: 14px;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.content-block--break {
+  page-break-before: always;
+  break-before: page;
+}
+.section-head {
+  margin: 0;
+  padding: 7px 12px;
+  background: #5d7767;
+  color: #fffdf9;
+  font-size: 8pt;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+.section-body {
+  padding: 12px 14px;
+  border: 1px solid rgba(29, 42, 38, 0.18);
+  border-top: none;
+  background: #fffdf9;
+}
+.block-title {
+  margin: 0 0 6px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 13pt;
   font-weight: 600;
-  line-height: 1.65;
-  margin-bottom: 18px;
   color: #1d2a26;
-  font-family: Helvetica, Arial, sans-serif;
+}
+.block-lede {
+  margin: 0;
+  color: #5e6a66;
+  font-size: 9pt;
+  line-height: 1.55;
+}
+
+/* ── Scores: big numbers, no boxes ── */
+.score-row {
+  display: table;
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.score-item {
+  display: table-cell;
+  width: 33.33%;
+  padding: 6px 14px 4px 0;
+  vertical-align: top;
+  text-align: left;
+  border-right: 1px solid rgba(29, 42, 38, 0.1);
+}
+.score-item:last-child {
+  border-right: none;
+  padding-right: 0;
+  padding-left: 14px;
+}
+.score-item--accent {
+  padding-left: 14px;
+  padding-right: 14px;
+}
+.score-number {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 28pt;
+  font-weight: 700;
+  line-height: 1;
+  color: #1d2a26;
+  letter-spacing: -0.02em;
+}
+.score-number--secondary {
+  margin-top: 2px;
+  font-size: 18pt;
+  color: #5d7767;
+}
+.score-number--inline {
+  font-size: 32pt;
+  margin-right: 10px;
+}
+.score-label {
+  margin: 4px 0 0;
+  font-size: 7.5pt;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #5e6a66;
+  font-weight: 600;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+.score-caption {
+  margin: 3px 0 0;
+  font-size: 8pt;
+  color: #7d9587;
+  line-height: 1.35;
+}
+.score-inline { margin-bottom: 8px; }
+.score-inline-label {
+  font-size: 10pt;
+  font-weight: 600;
+  color: #5d7767;
+  vertical-align: super;
+}
+
+/* Legacy metric aliases (hidden) */
+.fit-formula { display: none; }
+.fit-formula-item { display: none; }
+.fit-formula-op { display: none; }
+.metric-card { display: none; }
+.fit-formula-table { display: none; }
+.metric-cell { display: none; }
+.fit-emphasis { display: none; }
+.fit-operator { display: none; }
+.metric-value { display: none; }
+
+.verdict {
+  font-size: 10pt;
+  font-weight: 600;
+  line-height: 1.6;
+  margin: 10px 0 0;
+  color: #1d2a26;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
 }
 .subsection-title {
   font-family: Georgia, 'Times New Roman', serif;
   font-size: 12pt;
   font-weight: 600;
-  margin: 22px 0 10px;
+  margin: 0 0 8px;
   color: #1d2a26;
 }
 .subsection-title:first-child { margin-top: 0; }
 .subsection-label {
-  font-size: 7.5pt;
-  letter-spacing: 0.16em;
+  font-size: 7pt;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: #5d7767;
   font-weight: 600;
-  margin-bottom: 8px;
-  font-family: Helvetica, Arial, sans-serif;
+  margin-bottom: 6px;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
 }
 .body-text {
-  font-size: 10pt;
-  line-height: 1.7;
+  font-size: 9.5pt;
+  line-height: 1.55;
   color: #1d2a26;
-  margin-bottom: 10px;
-  font-family: Helvetica, Arial, sans-serif;
+  margin-bottom: 8px;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
 }
 .body-text:last-child { margin-bottom: 0; }
 .bullet-list {
-  margin: 8px 0 16px;
+  margin: 6px 0 12px;
   padding-left: 18px;
-  font-family: Helvetica, Arial, sans-serif;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
 }
-.bullet-list li { margin-bottom: 7px; line-height: 1.65; }
-.bullet-list--compact li { margin-bottom: 5px; }
-.bullet-list--posting {
-  margin: 4px 0 10px;
-}
-.bullet-list--posting li {
-  margin-bottom: 2px;
-  line-height: 1.42;
-}
+.bullet-list li { margin-bottom: 6px; line-height: 1.55; }
+.bullet-list--compact li { margin-bottom: 4px; }
+.bullet-list--posting { margin: 4px 0 8px; }
+.bullet-list--posting li { margin-bottom: 2px; line-height: 1.42; }
 .chip-list {
   list-style: none;
   padding: 0;
-  margin: 0 0 16px;
+  margin: 0 0 12px;
 }
 .chip-list li {
   display: inline-block;
-  margin: 0 8px 8px 0;
-  padding: 5px 12px;
-  border: 1px solid #e0dace;
-  border-radius: 999px;
-  font-size: 9pt;
+  margin: 0 6px 6px 0;
+  padding: 4px 10px;
+  border: 1px solid rgba(29, 42, 38, 0.14);
+  font-size: 8.5pt;
   color: #1d2a26;
   line-height: 1.3;
-  background: rgba(255, 252, 246, 0.9);
-  font-family: Helvetica, Arial, sans-serif;
+  background: #f5f2eb;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
 }
-.takeaway-block { margin-bottom: 18px; }
+.takeaway-block { margin-bottom: 12px; }
 .takeaway-block:last-child { margin-bottom: 0; }
-.fit-formula {
+.inset-panel {
+  padding: 10px 12px;
+  border: 1px solid rgba(29, 42, 38, 0.12);
+  background: #f5f2eb;
+  margin-top: 8px;
+}
+.two-col {
   display: table;
   width: 100%;
-  margin: 0 0 24px;
-  table-layout: fixed;
-}
-.fit-formula-item {
-  display: table-cell;
-  vertical-align: middle;
-  padding: 0 8px;
-}
-.fit-formula-item--emphasis {
-  width: 34%;
-}
-.fit-formula-item--metric {
-  width: 26%;
-}
-.fit-formula-op {
-  display: table-cell;
-  width: 4%;
-  text-align: center;
-  vertical-align: middle;
-  font-size: 13pt;
-  font-weight: 500;
-  color: #b2c9ba;
-  font-family: Helvetica, Arial, sans-serif;
-}
-.metric-card {
-  padding: 16px 12px;
-  border: 2px dotted #7d9587;
-  border-radius: 18px;
-  background: rgba(255, 252, 246, 0.95);
-  text-align: center;
-}
-.metric-card--emphasis {
-  border-color: #5d7767;
-  background: rgba(178, 201, 186, 0.32);
-}
-.fit-formula-table {
-  display: none;
-}
-.metric-cell {
-  display: none;
-}
-.fit-emphasis {
-  display: none;
-}
-.fit-operator {
-  display: none;
-}
-.metric-value {
-  margin-top: 6px;
-  font-size: 20pt;
-  font-weight: 600;
-  line-height: 1.1;
-  font-family: Georgia, 'Times New Roman', serif;
-  color: #1d2a26;
-}
-.metric-value--emphasis {
-  font-size: 22pt;
-  letter-spacing: 0.02em;
-}
-.metric-value--combined {
+  border-collapse: separate;
+  border-spacing: 8px 0;
   margin-top: 8px;
-  font-size: 17pt;
-  color: #5d7767;
+}
+.two-col > .inset-panel {
+  display: table-cell;
+  width: 50%;
+  vertical-align: top;
+}
+.track-value {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 16pt;
+  font-weight: 700;
+  color: #1d2a26;
 }
 .fit-band-table {
   width: 100%;
   border-collapse: collapse;
-  margin: 14px 0 18px;
-  font-size: 9pt;
-  font-family: Helvetica, Arial, sans-serif;
+  margin: 10px 0 12px;
+  font-size: 8.5pt;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
 }
 .fit-band-table th,
 .fit-band-table td {
-  border: 1px solid #e0dace;
-  padding: 9px 10px;
+  border: 1px solid rgba(29, 42, 38, 0.14);
+  padding: 7px 8px;
   text-align: left;
   vertical-align: top;
 }
 .fit-band-table th {
-  background: rgba(255, 252, 246, 0.95);
+  background: #f5f2eb;
   font-weight: 600;
   color: #5d7767;
-  font-size: 8pt;
+  font-size: 7pt;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 .fit-band-table tr.active td {
-  background: rgba(178, 201, 186, 0.18);
+  background: rgba(178, 201, 186, 0.22);
 }
-.fit-tracks { margin: 12px 0 16px; }
+.fit-tracks { margin: 8px 0 10px; }
 .fit-track-row {
-  margin-bottom: 6px;
-  font-size: 9.5pt;
+  margin-bottom: 4px;
+  font-size: 9pt;
   color: #5e6a66;
 }
+.recruiter-score { margin-bottom: 6px; }
 .recruiter-score strong {
-  font-size: 22pt;
+  font-size: 32pt;
   margin-right: 8px;
   font-family: Georgia, 'Times New Roman', serif;
-  font-weight: 600;
+  font-weight: 700;
+  line-height: 1;
 }
-.signal-grid { margin-top: 12px; }
-.signal-item { margin-bottom: 14px; }
-.signal-item:last-child { margin-bottom: 0; }
+.signal-grid { margin-top: 10px; }
+.signal-item {
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(29, 42, 38, 0.08);
+}
+.signal-item:last-child { margin-bottom: 0; border-bottom: none; }
 .signal-top {
-  display: flex;
-  justify-content: space-between;
+  display: table;
+  width: 100%;
+  margin-bottom: 3px;
+}
+.signal-top span {
+  display: table-cell;
   font-weight: 600;
-  margin-bottom: 4px;
-  font-family: Helvetica, Arial, sans-serif;
+  font-size: 9pt;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+.signal-top strong {
+  display: table-cell;
+  text-align: right;
+  font-size: 18pt;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 700;
+  color: #1d2a26;
 }
 .deep-dive-item { margin-top: 16px; }
 .deep-dive-item:first-of-type { margin-top: 12px; }
@@ -412,91 +542,107 @@ hr.divider-hairline {
   font-family: Georgia, 'Times New Roman', serif;
 }
 .source-block {
-  margin-top: 28px;
-  padding-top: 24px;
-  border-top: 1px solid #e0dace;
-}
-.source-block:first-of-type {
-  margin-top: 0;
+  margin-top: 14px;
   padding-top: 0;
   border-top: none;
 }
+.source-block:first-of-type { margin-top: 0; }
 .source-block h4 {
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: 13pt;
+  font-size: 12pt;
   font-weight: 600;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
   color: #1d2a26;
 }
 .source-block--target h4::after {
   content: " (target posting)";
   font-weight: 400;
-  font-size: 9pt;
+  font-size: 8.5pt;
   color: #5d7767;
-  font-family: Helvetica, Arial, sans-serif;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
 }
 .source-prose {
-  font-size: 9.5pt;
-  line-height: 1.7;
+  font-size: 9pt;
+  line-height: 1.6;
   color: #1d2a26;
-  font-family: Helvetica, Arial, sans-serif;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
 }
-.doc-section { margin-bottom: 22px; }
+.numbered-item {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(29, 42, 38, 0.1);
+}
+.numbered-item:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+.numbered-item__title {
+  margin: 0 0 4px;
+  font-weight: 700;
+  font-size: 9.5pt;
+  color: #1d2a26;
+}
+.doc-section { margin-bottom: 16px; }
 .doc-section:last-child { margin-bottom: 0; }
-.doc-block { margin-bottom: 16px; }
+.doc-block { margin-bottom: 12px; }
 .doc-block:last-child { margin-bottom: 0; }
 .doc-section-title {
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: 11pt;
+  font-size: 10.5pt;
   font-weight: 600;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   color: #1d2a26;
 }
 .doc-subheading {
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: 10.5pt;
+  font-size: 10pt;
   font-weight: 600;
-  margin: 14px 0 8px;
+  margin: 10px 0 6px;
   color: #1d2a26;
 }
 .doc-paragraph {
-  font-size: 9.5pt;
-  line-height: 1.7;
-  margin-bottom: 12px;
-  color: #1d2a26;
-}
-.doc-paragraph:last-child { margin-bottom: 0; }
-.ats-resume-doc { margin-top: 12px; }
-.ats-section { margin-bottom: 22px; }
-.ats-section:last-child { margin-bottom: 0; }
-.ats-section h4 {
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: 11pt;
-  font-weight: 600;
+  font-size: 9pt;
+  line-height: 1.6;
   margin-bottom: 10px;
   color: #1d2a26;
 }
+.doc-paragraph:last-child { margin-bottom: 0; }
+.ats-resume-doc {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid rgba(29, 42, 38, 0.14);
+  background: #f5f2eb;
+}
+.ats-section { margin-bottom: 16px; }
+.ats-section:last-child { margin-bottom: 0; }
+.ats-section h4 {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 10.5pt;
+  font-weight: 600;
+  margin-bottom: 8px;
+  color: #1d2a26;
+}
 .locked-block {
-  margin-top: 12px;
-  padding: 16px;
-  border: 1px dashed #e0dace;
-  border-radius: 12px;
-  background: rgba(255, 252, 246, 0.7);
+  margin-top: 0;
+  padding: 14px;
+  border: 1px dashed rgba(29, 42, 38, 0.18);
+  background: #f5f2eb;
 }
 .unlock-note {
-  margin-top: 8px;
+  margin-top: 6px;
   font-weight: 500;
-  font-size: 9.5pt;
+  font-size: 9pt;
   color: #5e6a66;
 }
 .doc-footer {
-  margin-top: 32px;
-  padding-top: 12px;
-  border-top: 1px solid #e0dace;
+  margin-top: 24px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(29, 42, 38, 0.12);
   font-size: 8pt;
   color: #9aada8;
   text-align: center;
-  font-family: Helvetica, Arial, sans-serif;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
 }
 """
 
@@ -505,14 +651,24 @@ def _esc(value: str) -> str:
     return html.escape(value, quote=True)
 
 
-def _section_header(kicker: str, title: str, lede: str) -> str:
+def _content_block(heading: str, content: str, *, break_before: bool = False) -> str:
+    break_class = " content-block--break" if break_before else ""
     return f"""
-    <div class="major-section-head">
-      <p class="section-kicker">{_esc(kicker)}</p>
-      <h2 class="section-title">{_esc(title)}</h2>
-      <p class="section-lede">{_esc(lede)}</p>
-    </div>
+    <section class="content-block{break_class}">
+      <div class="section-head">{_esc(heading)}</div>
+      <div class="section-body">{content}</div>
+    </section>
     """
+
+
+def _section_header(kicker: str, title: str, lede: str) -> str:
+    return _content_block(
+        kicker,
+        f"""
+      <h3 class="block-title">{_esc(title)}</h3>
+      <p class="block-lede">{_esc(lede)}</p>
+    """,
+    )
 
 
 def _divider(light: bool = False) -> str:
@@ -601,27 +757,22 @@ def _render_takeaway_subsection(title: str, items: list[str]) -> str:
 
 def _fit_formula_markup(summary: dict[str, str]) -> str:
     return f"""
-    <div class="fit-formula">
-      <div class="fit-formula-item fit-formula-item--metric">
-        <div class="metric-card">
-          <p class="subsection-label">1. Match Score</p>
-          <p class="metric-value">{_esc(summary['match_score'])}</p>
-        </div>
+    <div class="score-row">
+      <div class="score-item">
+        <p class="score-number">{_esc(summary['match_score'])}</p>
+        <p class="score-label">Match Score</p>
+        <p class="score-caption">{_esc(_FIT_METRIC_SUBTITLES['match_score'])}</p>
       </div>
-      <div class="fit-formula-op">+</div>
-      <div class="fit-formula-item fit-formula-item--metric">
-        <div class="metric-card">
-          <p class="subsection-label">2. Alignment Similarity</p>
-          <p class="metric-value">{_esc(summary['embedding_similarity'])}</p>
-        </div>
+      <div class="score-item score-item--accent">
+        <p class="score-number">{_esc(summary['fit_label'])}</p>
+        <p class="score-number score-number--secondary">{_esc(summary['combined_fit_score'])}</p>
+        <p class="score-label">Fit Level</p>
+        <p class="score-caption">{_esc(_FIT_METRIC_SUBTITLES['fit_level'])}</p>
       </div>
-      <div class="fit-formula-op">=</div>
-      <div class="fit-formula-item fit-formula-item--emphasis">
-        <div class="metric-card metric-card--emphasis">
-          <p class="subsection-label">3. Fit Level</p>
-          <p class="metric-value metric-value--emphasis">{_esc(summary['fit_label'])}</p>
-          <p class="metric-value metric-value--combined">{_esc(summary['combined_fit_score'])}</p>
-        </div>
+      <div class="score-item">
+        <p class="score-number">{_esc(summary['embedding_similarity'])}</p>
+        <p class="score-label">Alignment Similarity</p>
+        <p class="score-caption">{_esc(_FIT_METRIC_SUBTITLES['alignment'])}</p>
       </div>
     </div>
     """
@@ -648,31 +799,48 @@ def _fit_scoring_markup(fit: PdfFitScoringView, combined_fit_score: str) -> str:
     if fit.legend_guidance:
         guidance_parts.append(fit.legend_guidance)
 
-    return f"""
-    {_divider()}
-    <h3 class="subsection-title">{_esc(fit.guide_title)}</h3>
-    <p class="body-text">{_esc(fit.guide_body)}</p>
-    {_divider(True)}
-    <h3 class="subsection-title">Fit Legend</h3>
-    <p class="body-text">{_esc(fit.legend_summary)}</p>
-    <div class="fit-tracks">
-      <p class="fit-track-row"><strong>Keyword Track:</strong> {_esc(fit.match_band_label)} · {_esc(fit.match_band_score)}</p>
-      <p class="fit-track-row"><strong>Alignment Track:</strong> {_esc(fit.embedding_band_label)} · {_esc(fit.embedding_band_score)}</p>
+    legend_tracks = f"""
+    <div class="two-col">
+      <div class="inset-panel">
+        <p class="subsection-label">Keyword Track</p>
+        <p class="track-value">{_esc(fit.match_band_label)}</p>
+        <p class="body-text">{_esc(fit.match_band_score)}</p>
+      </div>
+      <div class="inset-panel">
+        <p class="subsection-label">Alignment Track</p>
+        <p class="track-value">{_esc(fit.embedding_band_label)}</p>
+        <p class="body-text">{_esc(fit.embedding_band_score)}</p>
+      </div>
     </div>
-    <table class="fit-band-table">
-      <thead>
-        <tr>
-          <th>Fit Level</th>
-          <th>Match Score</th>
-          <th>Alignment Similarity</th>
-          <th>Your combined fit</th>
-          <th>Guidance</th>
-        </tr>
-      </thead>
-      <tbody>{band_rows}</tbody>
-    </table>
-    <p class="body-text">{_esc(' '.join(guidance_parts))}</p>
     """
+
+    guide_block = _content_block(
+        fit.guide_title,
+        f'<p class="body-text">{_esc(fit.guide_body)}</p>',
+    )
+
+    legend_block = _content_block(
+        "Fit Legend",
+        f"""
+      <p class="body-text">{_esc(fit.legend_summary)}</p>
+      {legend_tracks}
+      <table class="fit-band-table">
+        <thead>
+          <tr>
+            <th>Fit Level</th>
+            <th>Match Score</th>
+            <th>Alignment Similarity</th>
+            <th>Your combined fit</th>
+            <th>Guidance</th>
+          </tr>
+        </thead>
+        <tbody>{band_rows}</tbody>
+      </table>
+      <p class="body-text">{_esc(' '.join(guidance_parts))}</p>
+    """,
+    )
+
+    return guide_block + legend_block
 
 
 def _format_body_paragraphs(body: str) -> str:
@@ -847,11 +1015,25 @@ def _format_ats_resume(text: str) -> str:
 
 
 def _build_cover_page(view: PdfReportView) -> str:
-    role_line = ""
+    role_row = ""
     if view.target_role and view.target_role.primary_role:
-        role_line = f"<p><strong>Role family:</strong> {_esc(view.target_role.primary_role)}</p>"
+        role_row = f"""
+        <div class="meta-grid__row">
+          <div class="meta-grid__cell meta-grid__cell--full">
+            <p class="meta-label">Role Family</p>
+            <p class="meta-value">{_esc(view.target_role.primary_role)}</p>
+          </div>
+        </div>
+        """
     elif view.overview.headline_verdict:
-        role_line = f"<p><strong>Summary:</strong> {_esc(view.overview.headline_verdict)}</p>"
+        role_row = f"""
+        <div class="meta-grid__row">
+          <div class="meta-grid__cell meta-grid__cell--full">
+            <p class="meta-label">Summary</p>
+            <p class="meta-value">{_esc(view.overview.headline_verdict)}</p>
+          </div>
+        </div>
+        """
 
     logo_uri = _logo_data_uri()
     logo_markup = (
@@ -864,13 +1046,26 @@ def _build_cover_page(view: PdfReportView) -> str:
         <div class="cover-header-spacer"></div>
         <div class="cover-header-logo">{logo_markup}</div>
       </div>
-      <div class="cover-body">
+      <div class="doc-header">
         <h1>Revue Report</h1>
-        <div class="cover-meta">
-          <p><strong>Report ID:</strong> {_esc(view.job_id)}</p>
-          <p><strong>Status:</strong> {_esc(view.status_label)}</p>
-          <p><strong>Report tier:</strong> {_esc(view.report_tier)}</p>
-          {role_line}
+        <div class="meta-grid">
+          <div class="meta-grid__row">
+            <div class="meta-grid__cell meta-grid__cell--full">
+              <p class="meta-label">Report ID</p>
+              <p class="meta-value">{_esc(view.job_id)}</p>
+            </div>
+          </div>
+          <div class="meta-grid__row">
+            <div class="meta-grid__cell">
+              <p class="meta-label">Status</p>
+              <p class="meta-value">{_esc(view.status_label)}</p>
+            </div>
+            <div class="meta-grid__cell">
+              <p class="meta-label">Report Tier</p>
+              <p class="meta-value">{_esc(view.report_tier)}</p>
+            </div>
+          </div>
+          {role_row}
         </div>
       </div>
     </section>
@@ -913,39 +1108,52 @@ def _build_overview_tab(view: PdfReportView) -> str:
         + _render_takeaway_subsection("What's Missing or Under-Emphasized", overview.gap_chips)
     )
 
-    rec_markup = ""
-    if overview.recommendation_items:
-        rec_items = "".join(f"<li>{_esc(item)}</li>" for item in overview.recommendation_items)
-        rec_markup = f"""
-        <h3 class="subsection-title">Recommended next steps</h3>
-        <ul class="bullet-list">{rec_items}</ul>
-        """
-
     bio_markup = ""
     if overview.bio:
-        bio_markup = f"""
-        {_divider()}
-        <h3 class="subsection-title">Overall Assessment</h3>
-        {_format_body_paragraphs(overview.bio)}
-        """
+        bio_markup = _content_block(
+            "Overall Assessment",
+            _format_body_paragraphs(overview.bio),
+        )
 
     fit_markup = _fit_scoring_markup(view.fit_scoring, view.report_summary["combined_fit_score"]) if view.fit_scoring else ""
+
+    takeaways_content = f"""
+      <ul class="bullet-list">{bullets_markup}</ul>
+      {takeaway_sections}
+    """
+    takeaways_block = _content_block("Priority Takeaways", takeaways_content)
+
+    rec_block = ""
+    if overview.recommendation_items:
+        rec_items = "".join(f"<li>{_esc(item)}</li>" for item in overview.recommendation_items)
+        rec_block = _content_block(
+            "Recommended Next Steps",
+            f'<ul class="bullet-list">{rec_items}</ul>',
+        )
+
+    fit_overview_block = _content_block(
+        "Fit Overview",
+        f"""
+      {_fit_formula_markup(view.report_summary)}
+      <p class="verdict">{_esc(overview.headline_verdict)}</p>
+    """,
+    )
+
+    why_block = _content_block(
+        "Why This Score",
+        f'<p class="body-text">{_esc(overview.why_explanation)}</p>',
+    )
 
     return f"""
     <section class="section-page">
       {_running_meta(view)}
-      {_section_header('Overview', 'Fit overview', 'Your scores, assessment, and priority actions. Later sections add role-specific detail without repeating this context.')}
-      <p class="verdict">{_esc(overview.headline_verdict)}</p>
-      {_fit_formula_markup(view.report_summary)}
+      {_section_header('Overview Tab', 'Fit overview', 'Your scores, assessment, and priority actions. Later sections add role-specific detail without repeating this context.')}
+      {fit_overview_block}
       {fit_markup}
-      <h3 class="subsection-title">Why this score</h3>
-      <p class="body-text">{_esc(overview.why_explanation)}</p>
+      {why_block}
       {bio_markup}
-      {_divider()}
-      <h3 class="subsection-title">Priority takeaways</h3>
-      <ul class="bullet-list">{bullets_markup}</ul>
-      {takeaway_sections}
-      {rec_markup}
+      {takeaways_block}
+      {rec_block}
     </section>
     """
 
@@ -970,17 +1178,20 @@ def _locked_tab(
     <section class="section-page">
       {_running_meta(view)}
       {_section_header(kicker, title, lede)}
-      <div class="locked-block">
-        <p class="subsection-label">Premium feature</p>
+      {_content_block(
+          "Premium Feature",
+          f"""
+        <p class="subsection-label">Locked content</p>
         <h3 class="subsection-title">{_esc(locked_title)}</h3>
         <p class="body-text">{_esc(locked_description)}</p>
         {unlock_markup}
-      </div>
+      """,
+      )}
     </section>
     """
 
 
-def _role_snapshot_markup(role_view: PdfTargetRoleView) -> str:
+def _role_snapshot_inner(role_view: PdfTargetRoleView) -> str:
     target_posting = ""
     if role_view.target_posting_label:
         score_part = f" · {role_view.target_posting_fit_score} similarity" if role_view.target_posting_fit_score else ""
@@ -1013,7 +1224,6 @@ def _role_snapshot_markup(role_view: PdfTargetRoleView) -> str:
     adjacent = _render_takeaway_subsection("Top adjacent roles right now", role_view.adjacent_roles) if role_view.adjacent_roles else ""
 
     return f"""
-    <h3 class="subsection-title">Role snapshot</h3>
     {role_family}
     {target_posting}
     {summary}
@@ -1052,49 +1262,49 @@ def _build_target_role_tab(view: PdfReportView) -> str:
     pivot_markup = ""
     if role_view.pivot_plan:
         cards = []
-        for milestone in role_view.pivot_plan:
+        for index, milestone in enumerate(role_view.pivot_plan, start=1):
             action_markup = "".join(f"<li>{_esc(action)}</li>" for action in milestone.actions)
             cards.append(
                 f"""
-                <div class="pivot-item">
-                  <p class="body-text"><strong>{_esc(milestone.phase)}</strong> · {_esc(milestone.timeframe)}</p>
+                <div class="numbered-item">
+                  <p class="numbered-item__title">{index}. {_esc(milestone.phase)} · {_esc(milestone.timeframe)}</p>
                   <p class="body-text">{_esc(milestone.focus)}</p>
                   {f'<ul class="bullet-list bullet-list--compact">{action_markup}</ul>' if action_markup else ''}
                 </div>
                 """
             )
-        pivot_markup = f'{_divider()}<h3 class="subsection-title">4-week pivot plan</h3>{"".join(cards)}'
+        pivot_markup = _content_block("4-Week Pivot Plan", "".join(cards))
 
     tips_markup = ""
     if role_view.tailored_tips:
         tip_cards = []
-        for tip in role_view.tailored_tips:
+        for index, tip in enumerate(role_view.tailored_tips, start=1):
             tip_cards.append(
                 f"""
-                <div class="tip-item">
-                  <p class="subsection-label">{_esc(tip.get('area', ''))}</p>
+                <div class="numbered-item">
+                  <p class="numbered-item__title">{index}. {_esc(tip.get('area', ''))}</p>
                   <p class="body-text">{_esc(tip.get('tip', ''))}</p>
                   {f'<p class="body-text"><strong>Proof prompt:</strong> {_esc(tip.get("evidence_prompt", ""))}</p>' if tip.get('evidence_prompt') else ''}
                 </div>
                 """
             )
-        tips_markup = f'{_divider()}<h3 class="subsection-title">Tailored tips</h3>{"".join(tip_cards)}'
+        tips_markup = _content_block("Tailored Tips", "".join(tip_cards))
 
     positioning_markup = ""
     if role_view.positioning_statement:
-        positioning_markup = f"""
-        {_divider()}
-        <h3 class="subsection-title">Positioning narrative</h3>
-        {_format_body_paragraphs(role_view.positioning_statement)}
-        """
+        positioning_markup = _content_block(
+            "Positioning Narrative",
+            _format_body_paragraphs(role_view.positioning_statement),
+        )
+
+    snapshot_block = _content_block("Role Snapshot", _role_snapshot_inner(role_view))
 
     return f"""
     <section class="section-page">
       {_running_meta(view)}
-      {_section_header('Target Role', 'Target role deep-dive', 'Positioning, posting fit, and pivot actions — bio and score context are in Overview.')}
+      {_section_header('Target Role Tab', 'Target role deep-dive', 'Positioning, posting fit, and pivot actions — bio and score context are in Overview.')}
       <p class="verdict">{_esc(role_view.verdict)}</p>
-      {_divider()}
-      {_role_snapshot_markup(role_view)}
+      {snapshot_block}
       {positioning_markup}
       {pivot_markup}
       {tips_markup}
@@ -1120,37 +1330,34 @@ def _recruiter_glance_markup(glance: PdfRecruiterGlanceView) -> str:
             )
         signals_markup = f'<div class="signal-grid">{"".join(signal_items)}</div>'
 
-    return f"""
-    {_divider()}
-    <h3 class="subsection-title">Recruiter glance review</h3>
-    <p class="recruiter-score"><strong>{_esc(glance.overall)}</strong> <span>{_esc(glance.label)}</span></p>
+    content = f"""
+    <p class="recruiter-score"><strong>{_esc(glance.overall)}</strong> <span class="score-inline-label">{_esc(glance.label)}</span></p>
     <p class="body-text">{_esc(glance.headline)}</p>
     {signals_markup}
     """
+    return _content_block("Recruiter Glance Review", content)
 
 
 def _recruiter_deep_dive_markup(deep_dive: PdfRecruiterDeepDive) -> str:
     sections_markup = ""
-    for section in deep_dive.sections:
+    for index, section in enumerate(deep_dive.sections, start=1):
         sections_markup += f"""
-        <div class="deep-dive-item">
-          <h4>{_esc(section.title)}</h4>
+        <div class="numbered-item">
+          <p class="numbered-item__title">{index}. {_esc(section.title)}</p>
           <p class="body-text"><strong>Assessment:</strong> {_esc(section.assessment)}</p>
           <p class="body-text"><strong>Fix:</strong> {_esc(section.fix)}</p>
         </div>
         """
     summary = f'<p class="body-text">{_esc(deep_dive.summary)}</p>' if deep_dive.summary else ""
-    return f"""
-    {_divider(True)}
-    <h3 class="subsection-title">Deeper recruiter read</h3>
-    {summary}
-    {sections_markup}
-    """
+    return _content_block(
+        "Deeper Recruiter Read",
+        f"{summary}{sections_markup}",
+    )
 
 
 def _rewrite_entries_markup(rewrites: list) -> str:
     chunks = []
-    for rewrite in rewrites:
+    for index, rewrite in enumerate(rewrites, start=1):
         if hasattr(rewrite, "before"):
             before, after, why = rewrite.before, rewrite.after, rewrite.why
         elif isinstance(rewrite, dict):
@@ -1161,7 +1368,8 @@ def _rewrite_entries_markup(rewrites: list) -> str:
             continue
         chunks.append(
             f"""
-            <div class="rewrite-item">
+            <div class="numbered-item">
+              <p class="numbered-item__title">{index}. Rewrite suggestion</p>
               <p class="body-text"><span class="rewrite-tag">Current</span> <em>{_esc(before)}</em></p>
               <p class="body-text"><span class="rewrite-tag">Updated</span> {_esc(after)}</p>
               <p class="rewrite-why">Why this helps: {_esc(why)}</p>
@@ -1215,11 +1423,10 @@ def _build_rewrite_tab(view: PdfReportView) -> str:
 
     rewrites_markup = ""
     if rewrite.rewrites:
-        rewrites_markup = f"""
-      {_divider()}
-      <h3 class="subsection-title">Rewrite suggestions</h3>
-      {_rewrite_entries_markup(rewrite.rewrites)}
-      """
+        rewrites_markup = _content_block(
+            "Rewrite Suggestions",
+            _rewrite_entries_markup(rewrite.rewrites),
+        )
 
     ats_markup = ""
     if rewrite.ats_resume_text:
@@ -1228,19 +1435,20 @@ def _build_rewrite_tab(view: PdfReportView) -> str:
         keywords_block = ""
         if rewrite.keywords_added:
             keywords_block = f'<p class="body-text"><strong>Keywords to surface explicitly:</strong> {_esc(", ".join(rewrite.keywords_added))}</p>'
-        ats_markup = f"""
-        {_divider()}
-        <h3 class="subsection-title">ATS-friendly resume draft</h3>
-        <p class="body-text">Generated from your uploaded resume, premium rewrites, and posting keyword gaps.</p>
-        {notes_block}
-        {keywords_block}
-        {_format_ats_resume(rewrite.ats_resume_text)}
-        """
+        ats_markup = _content_block(
+            "ATS-Friendly Resume Draft",
+            f"""
+          <p class="body-text">Generated from your uploaded resume, premium rewrites, and posting keyword gaps.</p>
+          {notes_block}
+          {keywords_block}
+          {_format_ats_resume(rewrite.ats_resume_text)}
+        """,
+        )
 
     return f"""
     <section class="section-page">
       {_running_meta(view)}
-      {_section_header('Rewrite', 'Resume rewrite workspace', 'Recruiter diagnostics, bullet rewrites, and ATS-ready draft.')}
+      {_section_header('Rewrite Tab', 'Resume rewrite workspace', 'Recruiter diagnostics, bullet rewrites, and ATS-ready draft.')}
       <p class="verdict">{_esc(rewrite.verdict)}</p>
       {glance_markup}
       {deep_dive_markup}
@@ -1297,24 +1505,42 @@ def _build_interview_tab(view: PdfReportView) -> str:
         + _interview_question_block("Talking points from your report", interview.talking_points)
     )
 
-    jd_markup = _format_structured_document(interview.jd_preview) if interview.jd_preview else ""
+    jd_markup = ""
+    if interview.jd_preview:
+        jd_content = f"""
+      <p class="subsection-label">{_esc(interview.source_label)}</p>
+      <p class="jd-role">{_esc(interview.role_title)}</p>
+      {_format_structured_document(interview.jd_preview)}
+    """
+        jd_title = (
+            "Chosen Job Description"
+            if "chosen" in interview.source_label.lower()
+            else "Primary Posting"
+        )
+        jd_markup = _content_block(
+            jd_title,
+            jd_content,
+        )
+
+    paths_content = f"""
+      <p class="body-text">Rehearse both domain-depth and behavioral questions tailored to this role and your resume.</p>
+      {paths_markup}
+    """
+    paths_block = _content_block("Interview Paths", paths_content)
+
+    personalized_block = _content_block(
+        "Personalized For This Role + Your Resume",
+        personalized_markup,
+    )
 
     return f"""
     <section class="section-page">
       {_running_meta(view)}
-      {_section_header('Interview Prep', 'Interview preparation', 'Technical and behavioral paths personalized to your chosen posting and resume.')}
+      {_section_header('Interview Prep Tab', 'Interview preparation', 'Technical and behavioral paths personalized to your chosen posting and resume.')}
       <p class="verdict">{_esc(interview.verdict)}</p>
-      {_divider()}
-      <p class="subsection-label">{_esc(interview.source_label)}</p>
-      <p class="jd-role">{_esc(interview.role_title)}</p>
       {jd_markup}
-      {_divider()}
-      <h3 class="subsection-title">Interview paths</h3>
-      <p class="body-text">Rehearse both domain-depth and behavioral questions tailored to this role and your resume.</p>
-      {paths_markup}
-      {_divider()}
-      <h3 class="subsection-title">Personalized for this role + your resume</h3>
-      {personalized_markup}
+      {paths_block}
+      {personalized_block}
     </section>
     """
 
@@ -1343,12 +1569,12 @@ def _build_source_documents_tab(view: PdfReportView, source: PdfSourceDocuments)
     if not resume_markup and not postings_markup:
         return ""
 
+    source_content = resume_markup + postings_markup
     return f"""
     <section class="section-page">
       {_running_meta(view)}
-      {_section_header('Source Documents', 'Your uploaded materials', 'Original resume and job postings analyzed for this report.')}
-      {resume_markup}
-      {postings_markup}
+      {_section_header('Source Documents Tab', 'Your uploaded materials', 'Original resume and job postings analyzed for this report.')}
+      {_content_block('Uploaded Materials', source_content)}
     </section>
     """
 

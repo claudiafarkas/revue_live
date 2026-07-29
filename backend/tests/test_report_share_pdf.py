@@ -233,12 +233,13 @@ def test_build_merged_report_pdf_html_separates_keywords() -> None:
     assert "docker" in html
     assert "kubernetes" in html
     assert "dockerpython" not in html
-    assert "1. Match Score" in html
-    assert "3. Fit Level" in html
+    assert "Match Score" in html
+    assert "Fit Level" in html
     assert "Target Role" in html
     assert "Rewrite" in html
     assert "Interview Prep" in html
-    assert "Report ID:" in html
+    assert "Report ID" in html
+    assert "score-row" in html
 
 
 def test_structured_pdf_download_post_returns_pdf(monkeypatch) -> None:

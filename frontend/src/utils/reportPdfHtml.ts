@@ -73,16 +73,49 @@ function renderTags(items: string[]): string {
     return '';
   }
 
-  return `<div class="tags">${items.map((item) => `<span class="tag">${escapeHtml(item)}</span>`).join('')}</div>`;
+  return `<ul class="tag-list">${items.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>`;
+}
+
+function sectionBlock(heading: string, content: string, options?: { breakBefore?: boolean }): string {
+  const breakClass = options?.breakBefore ? ' content-block--break' : '';
+  return `
+    <section class="content-block${breakClass}">
+      <div class="section-head">${escapeHtml(heading)}</div>
+      <div class="section-body">${content}</div>
+    </section>
+  `;
 }
 
 function tabPageHeader(tabId: string, title: string, description: string): string {
+  return sectionBlock(
+    tabId,
+    `
+      <h3 class="block-title">${escapeHtml(title)}</h3>
+      <p class="body block-lede">${escapeHtml(description)}</p>
+    `,
+  );
+}
+
+function renderScoreRow(reportSummary: ReportSummary): string {
   return `
-    <header class="tab-page-header">
-      <p class="tab-page-header__workflow">Revue Report · ${escapeHtml(tabId)}</p>
-      <h2 class="tab-page-header__title">${escapeHtml(title)}</h2>
-      <p class="tab-page-header__description">${escapeHtml(description)}</p>
-    </header>
+    <div class="score-row">
+      <div class="score-item">
+        <p class="score-number">${escapeHtml(reportSummary.matchScore)}</p>
+        <p class="score-label">Match Score</p>
+        <p class="score-caption">${escapeHtml(FIT_METRIC_SUBTITLES.matchScore)}</p>
+      </div>
+      <div class="score-item score-item--accent">
+        <p class="score-number">${escapeHtml(reportSummary.fitLabel)}</p>
+        <p class="score-number score-number--secondary">${escapeHtml(reportSummary.combinedFitScore)}</p>
+        <p class="score-label">Fit Level</p>
+        <p class="score-caption">${escapeHtml(FIT_METRIC_SUBTITLES.fitLevelCombined)}</p>
+      </div>
+      <div class="score-item">
+        <p class="score-number">${escapeHtml(reportSummary.embeddingSimilarity)}</p>
+        <p class="score-label">Alignment Similarity</p>
+        <p class="score-caption">${escapeHtml(FIT_METRIC_SUBTITLES.alignmentSimilarity)}</p>
+      </div>
+    </div>
   `;
 }
 
@@ -90,80 +123,72 @@ function buildOverviewTab(input: ReportPdfInput): string {
   const { reportSummary, coreSections, recommendationSection, roleGuidance, groupedRecommendations, legendGuidance, activeFitBand, matchBand, embeddingBand } = input;
 
   const sectionMarkup = coreSections
-    .map(
-      (section, index) => `
-        <article class="report-card">
-          <p class="eyebrow">Section ${String(index + 1).padStart(2, '0')}</p>
-          <h3 class="card-title">${escapeHtml(section.title)}</h3>
-          ${renderTags(section.items || [])}
-          ${section.body ? formatBodyParagraphs(section.body) : ''}
-        </article>
-      `,
-    )
+    .map((section, index) => {
+      const content = `
+        ${renderTags(section.items || [])}
+        ${section.body ? formatBodyParagraphs(section.body) : ''}
+      `;
+      return sectionBlock(`Section ${String(index + 1).padStart(2, '0')} · ${section.title}`, content);
+    })
     .join('');
 
-  const conclusionMarkup = recommendationSection
+  const conclusionContent = recommendationSection
     ? `
-      <article class="report-conclusion">
-        <p class="eyebrow">Conclusion</p>
-        <h3 class="card-title">${escapeHtml(recommendationSection.title)}</h3>
         ${
           roleGuidance?.primaryRole || roleGuidance?.currentResumeRead
             ? `
-              <section class="at-a-glance">
-                <p class="eyebrow">At a glance</p>
-                ${roleGuidance?.primaryRole ? `<p class="role-line"><strong>Current read:</strong> ${escapeHtml(roleGuidance.primaryRole)}</p>` : ''}
+              <div class="inset-panel">
+                <p class="mini-label">At a glance</p>
+                ${roleGuidance?.primaryRole ? `<p class="body"><strong>Current read:</strong> ${escapeHtml(roleGuidance.primaryRole)}</p>` : ''}
                 ${roleGuidance?.currentResumeRead ? `<p class="body">${escapeHtml(roleGuidance.currentResumeRead)}</p>` : ''}
-              </section>
+              </div>
             `
             : ''
         }
         ${
           groupedRecommendations.others.length
-            ? `<ul class="recommendation-list">${groupedRecommendations.others.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>`
+            ? `<ol class="numbered-list">${groupedRecommendations.others.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ol>`
             : recommendationSection.body
               ? formatBodyParagraphs(recommendationSection.body)
               : ''
         }
-      </article>
-    `
+      `
     : '';
+
+  const conclusionMarkup = recommendationSection
+    ? sectionBlock(`Conclusion · ${recommendationSection.title}`, conclusionContent, { breakBefore: true })
+    : '';
+
+  const fitGuideMarkup = sectionBlock(
+    FIT_SCORE_GUIDE_TITLE,
+    `<p class="body">${escapeHtml(FIT_SCORE_GUIDE_BODY)}</p>`,
+  );
+
+  const fitLegendMarkup = sectionBlock(
+    'Fit Legend',
+    `
+      <p class="body">Fit Level is the band below when both metrics meet the thresholds. Your combined average is ${escapeHtml(reportSummary.combinedFitScore)}.</p>
+      <div class="two-col two-col--legend">
+        <div class="inset-panel">
+          <p class="mini-label">Keyword Track</p>
+          <p class="track-value">${escapeHtml(matchBand.label)}</p>
+        </div>
+        <div class="inset-panel">
+          <p class="mini-label">Alignment Track</p>
+          <p class="track-value">${escapeHtml(embeddingBand.label)}</p>
+        </div>
+      </div>
+      <p class="body"><strong>Current:</strong> ${escapeHtml(activeFitBand.label)}. ${escapeHtml(legendGuidance)}</p>
+    `,
+  );
 
   return `
     <section class="tab-page tab-page--overview">
-      ${tabPageHeader('Overview tab', 'Fit overview and report sections', 'The same content shown on the Overview tab in your Revue report.')}
-      <div class="fit-metrics">
-        <article class="metric-card">
-          <p class="eyebrow">Match Score</p>
-          <p class="metric-value">${escapeHtml(reportSummary.matchScore)}</p>
-          <p class="metric-note">${escapeHtml(FIT_METRIC_SUBTITLES.matchScore)}</p>
-        </article>
-        <article class="metric-card">
-          <p class="eyebrow">Fit Level</p>
-          <p class="metric-value">${escapeHtml(reportSummary.fitLabel)}</p>
-          <p class="metric-value metric-value--secondary">${escapeHtml(reportSummary.combinedFitScore)}</p>
-          <p class="metric-note">${escapeHtml(FIT_METRIC_SUBTITLES.fitLevelCombined)}</p>
-        </article>
-        <article class="metric-card">
-          <p class="eyebrow">Alignment Similarity</p>
-          <p class="metric-value">${escapeHtml(reportSummary.embeddingSimilarity)}</p>
-          <p class="metric-note">${escapeHtml(FIT_METRIC_SUBTITLES.alignmentSimilarity)}</p>
-        </article>
-      </div>
-      <section class="fit-guide">
-        <p class="eyebrow">${escapeHtml(FIT_SCORE_GUIDE_TITLE)}</p>
-        <p class="body">${escapeHtml(FIT_SCORE_GUIDE_BODY)}</p>
-      </section>
-      <section class="fit-legend">
-        <p class="eyebrow">Fit legend</p>
-        <p class="body">Fit Level is the band below when both metrics meet the thresholds. Your combined average is ${escapeHtml(reportSummary.combinedFitScore)}.</p>
-        <div class="fit-legend__grid">
-          <p><span>Keyword track</span><strong>${escapeHtml(matchBand.label)}</strong></p>
-          <p><span>Alignment track</span><strong>${escapeHtml(embeddingBand.label)}</strong></p>
-        </div>
-        <p class="body"><strong>Current:</strong> ${escapeHtml(activeFitBand.label)}. ${escapeHtml(legendGuidance)}</p>
-      </section>
-      <div class="report-grid">${sectionMarkup}</div>
+      ${tabPageHeader('Overview Tab', 'Fit overview and report sections', 'The same content shown on the Overview tab in your Revue report.')}
+      ${sectionBlock('Fit Overview', renderScoreRow(reportSummary))}
+      ${fitGuideMarkup}
+      ${fitLegendMarkup}
+      ${sectionMarkup}
       ${conclusionMarkup}
     </section>
   `;
@@ -182,24 +207,21 @@ function buildTargetRoleTab(input: ReportPdfInput): string {
       ? 'A quick read on your current role family and adjacent matches from the Target Role tab.'
       : 'Premium positioning from the Target Role tab, including pivot plan and tailored tips.';
 
-  const snapshotMarkup = `
-    <section class="role-snapshot">
-      <p class="eyebrow">Role snapshot</p>
-      ${roleGuidance.primaryRole ? `<p class="label">Identified role family</p><p class="role-primary"><strong>${escapeHtml(roleGuidance.primaryRole)}</strong></p>` : ''}
-      <p class="body">${escapeHtml(roleGuidance.currentResumeRead)}</p>
-      ${
-        roleGuidance.betterFitRoles.length
-          ? `<p class="label">Top adjacent roles right now</p><div class="tags">${roleGuidance.betterFitRoles.map((role) => `<span class="tag">${escapeHtml(role)}</span>`).join('')}</div>`
-          : ''
-      }
-    </section>
+  const snapshotContent = `
+    ${roleGuidance.primaryRole ? `<p class="mini-label">Identified role family</p><p class="body role-primary"><strong>${escapeHtml(roleGuidance.primaryRole)}</strong></p>` : ''}
+    <p class="body">${escapeHtml(roleGuidance.currentResumeRead)}</p>
+    ${
+      roleGuidance.betterFitRoles.length
+        ? `<p class="mini-label">Top adjacent roles right now</p>${renderTags(roleGuidance.betterFitRoles)}`
+        : ''
+    }
   `;
 
   if (accessLevel === 'snapshot') {
     return `
       <section class="tab-page tab-page--target-role">
-        ${tabPageHeader('Target Role tab', title, description)}
-        ${snapshotMarkup}
+        ${tabPageHeader('Target Role Tab', title, description)}
+        ${sectionBlock('Role Snapshot', snapshotContent)}
       </section>
     `;
   }
@@ -212,44 +234,35 @@ function buildTargetRoleTab(input: ReportPdfInput): string {
 
   const pivotPlanMarkup = premium.pivotPlan
     .map(
-      (milestone) => `
-        <article class="pivot-card">
-          <div class="pivot-card__header"><strong>${escapeHtml(milestone.phase)}</strong><span>${escapeHtml(milestone.timeframe)}</span></div>
+      (milestone, index) => `
+        <div class="numbered-item">
+          <p class="numbered-item__title">${index + 1}. ${escapeHtml(milestone.phase)} <span>${escapeHtml(milestone.timeframe)}</span></p>
           <p class="body">${escapeHtml(milestone.focus)}</p>
           <ul>${milestone.actions.map((action) => `<li>${escapeHtml(action)}</li>`).join('')}</ul>
-        </article>
+        </div>
       `,
     )
     .join('');
 
   const tipsMarkup = premium.tailoredTips
     .map(
-      (item) => `
-        <article class="tip-card">
-          <p class="label">${escapeHtml(item.area)}</p>
+      (item, index) => `
+        <div class="numbered-item">
+          <p class="numbered-item__title">${index + 1}. ${escapeHtml(item.area)}</p>
           <p class="body">${escapeHtml(item.tip)}</p>
           <p class="body"><strong>Proof prompt:</strong> ${escapeHtml(item.evidencePrompt)}</p>
-        </article>
+        </div>
       `,
     )
     .join('');
 
   return `
     <section class="tab-page tab-page--target-role">
-      ${tabPageHeader('Target Role tab', title, description)}
-      ${snapshotMarkup}
-      <section class="sub-section">
-        <h3 class="sub-title">Positioning narrative</h3>
-        <p class="body">${escapeHtml(premium.positioningStatement)}</p>
-      </section>
-      <section class="sub-section">
-        <h3 class="sub-title">4-week pivot plan</h3>
-        <div class="pivot-plan">${pivotPlanMarkup}</div>
-      </section>
-      <section class="sub-section">
-        <h3 class="sub-title">Tailored tips</h3>
-        <div class="tip-grid">${tipsMarkup}</div>
-      </section>
+      ${tabPageHeader('Target Role Tab', title, description)}
+      ${sectionBlock('Role Snapshot', snapshotContent)}
+      ${sectionBlock('Positioning Narrative', `<p class="body">${escapeHtml(premium.positioningStatement)}</p>`)}
+      ${sectionBlock('4-Week Pivot Plan', pivotPlanMarkup)}
+      ${sectionBlock('Tailored Tips', tipsMarkup)}
     </section>
   `;
 }
@@ -257,12 +270,13 @@ function buildTargetRoleTab(input: ReportPdfInput): string {
 function renderRewriteEntries(rewrites: RewriteEntry[]): string {
   return rewrites
     .map(
-      (rewrite) => `
-        <article class="rewrite-entry">
-          <p><span class="rewrite-label">Current</span> <em>${escapeHtml(rewrite.before)}</em></p>
-          <p><span class="rewrite-label rewrite-label--updated">Updated</span> ${escapeHtml(rewrite.after)}</p>
-          <p class="rewrite-why">Why this helps: ${escapeHtml(rewrite.why)}</p>
-        </article>
+      (rewrite, index) => `
+        <div class="numbered-item">
+          <p class="numbered-item__title">${index + 1}. Rewrite suggestion</p>
+          <p class="body"><span class="chip chip--current">Current</span> <em>${escapeHtml(rewrite.before)}</em></p>
+          <p class="body"><span class="chip chip--updated">Updated</span> ${escapeHtml(rewrite.after)}</p>
+          <p class="body rewrite-why"><strong>Why this helps:</strong> ${escapeHtml(rewrite.why)}</p>
+        </div>
       `,
     )
     .join('');
@@ -295,22 +309,23 @@ function buildRewriteTab(input: ReportPdfInput): string {
     });
 
     if (atsResult) {
-      recruiterMarkup = `
-        <section class="sub-section">
-          <h3 class="sub-title">Recruiter glance review</h3>
-          <div class="recruiter-score">
-            <strong>${atsResult.glance.overall}</strong>
-            <span>${escapeHtml(atsResult.glance.label)}</span>
+      recruiterMarkup = sectionBlock(
+        'Recruiter Glance Review',
+        `
+          <div class="score-inline">
+            <span class="score-number score-number--inline">${atsResult.glance.overall}</span>
+            <span class="score-inline-label">${escapeHtml(atsResult.glance.label)}</span>
           </div>
           <p class="body">${escapeHtml(atsResult.glance.headline)}</p>
-          <div class="signal-grid">
+          <div class="two-col">
             ${atsResult.glance.signals
               .map(
                 (signal) => `
-                  <article class="signal-card">
-                    <p><span>${escapeHtml(signal.label)}</span><strong>${signal.score}</strong></p>
+                  <div class="inset-panel">
+                    <p class="mini-label">${escapeHtml(signal.label)}</p>
+                    <p class="track-value">${signal.score}</p>
                     <p class="body">${escapeHtml(signal.note)}</p>
-                  </article>
+                  </div>
                 `,
               )
               .join('')}
@@ -318,42 +333,39 @@ function buildRewriteTab(input: ReportPdfInput): string {
           <p class="body"><strong>Deeper recruiter read:</strong> ${escapeHtml(atsResult.deepDive.summary)}</p>
           ${atsResult.deepDive.sections
             .map(
-              (section) => `
-                <article class="deep-dive-card">
-                  <h4>${escapeHtml(section.title)}</h4>
+              (section, index) => `
+                <div class="numbered-item">
+                  <p class="numbered-item__title">${index + 1}. ${escapeHtml(section.title)}</p>
                   <p class="body"><strong>Assessment:</strong> ${escapeHtml(section.assessment)}</p>
                   <p class="body"><strong>Fix:</strong> ${escapeHtml(section.fix)}</p>
-                </article>
+                </div>
               `,
             )
             .join('')}
-        </section>
-      `;
+        `,
+      );
 
-      atsMarkup = `
-        <section class="sub-section">
-          <h3 class="sub-title">ATS-friendly resume draft</h3>
+      atsMarkup = sectionBlock(
+        'ATS-Friendly Resume Draft',
+        `
           <p class="body">Generated from your uploaded resume, premium rewrites, and posting keyword gaps.</p>
-          <ul class="notes-list">${atsResult.formattingNotes.map((note) => `<li>${escapeHtml(note)}</li>`).join('')}</ul>
+          <ul class="bullet-list">${atsResult.formattingNotes.map((note) => `<li>${escapeHtml(note)}</li>`).join('')}</ul>
           ${
             atsResult.keywordsAdded.length
               ? `<p class="body"><strong>Keywords to surface explicitly:</strong> ${escapeHtml(atsResult.keywordsAdded.join(', '))}</p>`
               : ''
           }
-          <pre class="ats-resume">${escapeHtml(atsResult.atsResumeText)}</pre>
-        </section>
-      `;
+          <pre class="code-block">${escapeHtml(atsResult.atsResumeText)}</pre>
+        `,
+      );
     }
   }
 
   return `
     <section class="tab-page tab-page--rewrite">
-      ${tabPageHeader('Rewrite tab', title, description)}
+      ${tabPageHeader('Rewrite Tab', title, description)}
       ${recruiterMarkup}
-      <section class="sub-section">
-        <h3 class="sub-title">Rewrite suggestions</h3>
-        ${renderRewriteEntries(visibleRewrites)}
-      </section>
+      ${sectionBlock('Rewrite Suggestions', renderRewriteEntries(visibleRewrites))}
       ${atsMarkup}
     </section>
   `;
@@ -367,287 +379,390 @@ function buildInterviewTab(input: ReportPdfInput): string {
   const { interviewPrep } = input;
 
   function renderQuestionList(title: string, items: string[]): string {
-    const visibleItems = items;
-    if (!visibleItems.length) {
+    if (!items.length) {
       return '';
     }
 
     return `
       <div class="question-block">
-        <h4 class="question-title">${escapeHtml(title)}</h4>
-        <ul>${visibleItems.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>
+        <p class="mini-label">${escapeHtml(title)}</p>
+        <ol class="numbered-list">${items.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ol>
       </div>
     `;
   }
 
+  const jdMarkup = sectionBlock(
+    interviewPrep.chosenJd.explicitlyChosen ? 'Chosen Job Description' : 'Primary Posting',
+    `
+      <p class="body"><strong>${escapeHtml(interviewPrep.chosenJd.roleTitle || interviewPrep.chosenJd.postingLabel)}</strong></p>
+      <pre class="code-block">${escapeHtml(interviewPrep.chosenJd.preview)}</pre>
+    `,
+  );
+
+  const pathsMarkup = sectionBlock(
+    'Interview Paths',
+    `
+      <p class="body">Rehearse both domain-depth and behavioral questions tailored to this role and your resume.</p>
+      <div class="two-col">
+        <div class="inset-panel">${renderQuestionList(interviewPrep.paths.primaryLabel, interviewPrep.paths.primaryQuestions)}</div>
+        <div class="inset-panel">${renderQuestionList(interviewPrep.paths.secondaryLabel, interviewPrep.paths.secondaryQuestions)}</div>
+      </div>
+    `,
+  );
+
+  const personalizedMarkup = sectionBlock(
+    'Personalized For This Role + Your Resume',
+    `
+      ${renderQuestionList('Lead with these strengths', interviewPrep.personalized.strengths)}
+      ${renderQuestionList('Gap-focused questions to rehearse', interviewPrep.personalized.gapQuestions)}
+      ${renderQuestionList('Questions mapped to this JD', interviewPrep.personalized.jdSpecificQuestions)}
+      ${renderQuestionList('Talking points from your report', interviewPrep.personalized.talkingPoints)}
+    `,
+  );
+
   return `
     <section class="tab-page tab-page--interview">
-      ${tabPageHeader('Interview Prep tab', 'Interview preparation', 'JD-personalized interview paths from the Interview Prep tab.')}
-      <section class="sub-section">
-        <h3 class="sub-title">${interviewPrep.chosenJd.explicitlyChosen ? 'Based on your chosen JD from the postings page' : 'Based on your primary posting for this report'}</h3>
-        <p class="label">${escapeHtml(interviewPrep.chosenJd.roleTitle || interviewPrep.chosenJd.postingLabel)}</p>
-        <pre class="jd-preview">${escapeHtml(interviewPrep.chosenJd.preview)}</pre>
-      </section>
-      <section class="sub-section">
-        <h3 class="sub-title">Interview paths</h3>
-        <p class="body">Rehearse both domain-depth and behavioral questions tailored to this role and your resume.</p>
-        <div class="paths-grid">
-          <article class="path-card">${renderQuestionList(interviewPrep.paths.primaryLabel, interviewPrep.paths.primaryQuestions)}</article>
-          <article class="path-card">${renderQuestionList(interviewPrep.paths.secondaryLabel, interviewPrep.paths.secondaryQuestions)}</article>
-        </div>
-      </section>
-      <section class="sub-section">
-        <h3 class="sub-title">Personalized for this role + your resume</h3>
-        ${renderQuestionList('Lead with these strengths', interviewPrep.personalized.strengths)}
-        ${renderQuestionList('Gap-focused questions to rehearse', interviewPrep.personalized.gapQuestions)}
-        ${renderQuestionList('Questions mapped to this JD', interviewPrep.personalized.jdSpecificQuestions)}
-        ${renderQuestionList('Talking points from your report', interviewPrep.personalized.talkingPoints)}
-      </section>
+      ${tabPageHeader('Interview Prep Tab', 'Interview preparation', 'JD-personalized interview paths from the Interview Prep tab.')}
+      ${jdMarkup}
+      ${pathsMarkup}
+      ${personalizedMarkup}
     </section>
   `;
 }
 
 const PDF_STYLES = `
-  @page { size: letter; margin: 0.6in; }
+  @page { size: letter; margin: 0.55in; }
   * { box-sizing: border-box; }
   body {
     margin: 0;
-    color: #202625;
-    font-family: Georgia, 'Times New Roman', serif;
-    font-size: 10.5pt;
-    line-height: 1.55;
-    background: #fff;
+    color: #1d2a26;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-size: 9.5pt;
+    line-height: 1.5;
+    background: #f0ece3;
   }
+
+  /* ── Cover / document header ── */
   .doc-header {
-    border-bottom: 2px solid #202625;
-    padding-bottom: 14px;
-    margin-bottom: 18px;
+    margin-bottom: 20px;
+    padding: 22px 20px 18px;
+    border: 1px solid rgba(29, 42, 38, 0.18);
+    background: #fffdf9;
+    text-align: center;
   }
   .doc-header h1 {
-    margin: 0 0 6px;
-    font-size: 24pt;
-    letter-spacing: -0.01em;
+    margin: 0 0 14px;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 26pt;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #1d2a26;
   }
-  .doc-meta {
+  .meta-grid {
+    display: table;
+    width: 100%;
+    border: 1px solid rgba(29, 42, 38, 0.18);
+    border-collapse: collapse;
+    margin-top: 4px;
+  }
+  .meta-grid__row {
+    display: table-row;
+  }
+  .meta-grid__cell {
+    display: table-cell;
+    width: 50%;
+    padding: 8px 12px;
+    border: 1px solid rgba(29, 42, 38, 0.14);
+    vertical-align: top;
+    background: #fffdf9;
+  }
+  .meta-grid__cell--full {
+    width: 100%;
+  }
+  .meta-label {
+    margin: 0 0 3px;
+    font-size: 7pt;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #5e6a66;
+    font-weight: 600;
+  }
+  .meta-value {
     margin: 0;
-    color: #5b6662;
-    font-size: 9pt;
+    font-size: 9.5pt;
+    color: #1d2a26;
   }
+
+  /* ── Tab pages ── */
   .tab-page {
     page-break-before: always;
     break-before: page;
-    padding-top: 6px;
   }
   .tab-page--overview {
     page-break-before: auto;
     break-before: auto;
   }
-  .tab-page-header {
-    margin: 0 0 18px;
-    padding: 16px 18px;
-    border-radius: 14px;
-    border: 1px solid #d8cdb8;
-    background: linear-gradient(180deg, #fbf8f2 0%, #f4efe4 100%);
-  }
-  .tab-page-header__workflow {
-    margin: 0 0 6px;
-    font-size: 8pt;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: #6d7a74;
-  }
-  .tab-page-header__title {
-    margin: 0 0 6px;
-    font-size: 16pt;
-    color: #1f2a27;
-  }
-  .tab-page-header__description {
-    margin: 0;
-    color: #4f5d58;
-    font-size: 10pt;
-  }
-  .eyebrow {
-    margin: 0 0 6px;
-    font-size: 8pt;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: #6d7a74;
-  }
-  .label {
-    margin: 12px 0 6px;
-    font-size: 8pt;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: #6d7a74;
-  }
-  .body, p.body {
-    margin: 8px 0 0;
-    line-height: 1.65;
-    color: #2d3834;
-  }
-  .fit-metrics {
-    display: table;
-    width: 100%;
-    border-spacing: 10px 0;
-    margin-bottom: 14px;
-  }
-  .metric-card {
-    display: table-cell;
-    width: 33%;
-    padding: 12px;
-    border: 1px solid #e1d6c3;
-    border-radius: 10px;
-    vertical-align: top;
-  }
-  .metric-value {
-    margin: 0;
-    font-size: 20pt;
-    font-weight: 700;
-  }
-  .metric-value--secondary {
-    margin-top: 4px;
-    font-size: 16pt;
-    color: #2f4a3a;
-  }
-  .metric-note {
-    margin: 6px 0 0;
-    font-size: 8.5pt;
-    color: #6d7a74;
-  }
-  .fit-legend, .fit-guide, .report-card, .report-conclusion, .sub-section, .role-snapshot, .at-a-glance {
-    margin-top: 16px;
-    padding: 14px 16px;
-    border: 1px solid #e1d6c3;
-    border-radius: 12px;
-    background: #fbf8f2;
+
+  /* ── Section blocks (template style) ── */
+  .content-block {
+    margin-top: 14px;
     page-break-inside: avoid;
     break-inside: avoid;
   }
-  .fit-legend__grid {
-    display: table;
-    width: 100%;
-    margin-top: 8px;
+  .content-block--break {
+    page-break-before: always;
+    break-before: page;
   }
-  .fit-legend__grid p {
-    display: table-cell;
-    width: 50%;
+  .section-head {
     margin: 0;
-    font-size: 9.5pt;
-  }
-  .fit-legend__grid span {
-    display: block;
-    color: #6d7a74;
+    padding: 7px 12px;
+    background: #5d7767;
+    color: #fffdf9;
     font-size: 8pt;
+    font-weight: 700;
+    letter-spacing: 0.14em;
     text-transform: uppercase;
-    letter-spacing: 0.08em;
   }
-  .card-title, .sub-title {
-    margin: 0 0 8px;
-    font-size: 12pt;
-    color: #2d3834;
+  .section-body {
+    padding: 12px 14px;
+    border: 1px solid rgba(29, 42, 38, 0.18);
+    border-top: none;
+    background: #fffdf9;
   }
-  .sub-title {
-    font-size: 11pt;
+  .block-title {
+    margin: 0 0 6px;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 13pt;
+    font-weight: 600;
+    color: #1d2a26;
   }
-  .tags {
-    margin-top: 8px;
-  }
-  .tag {
-    display: inline-block;
-    margin: 0 6px 6px 0;
-    padding: 4px 10px;
-    border-radius: 999px;
-    border: 1px solid #e1d6c3;
-    background: #f2ede3;
+  .block-lede {
+    margin: 0;
+    color: #5e6a66;
     font-size: 9pt;
   }
-  .report-grid {
-    display: block;
+  .mini-label {
+    margin: 10px 0 4px;
+    font-size: 7pt;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #5e6a66;
+    font-weight: 600;
   }
-  .report-conclusion {
-    background: linear-gradient(180deg, #fff8ef 0%, #fffdf8 100%);
-    border-color: #d9c39a;
+  .mini-label:first-child { margin-top: 0; }
+  .body, p.body {
+    margin: 6px 0 0;
+    line-height: 1.55;
+    color: #1d2a26;
   }
-  .role-line {
-    margin: 0 0 8px;
-    font-size: 11pt;
+  .role-primary { font-size: 11pt; }
+
+  /* ── Scores: big numbers, no boxes ── */
+  .score-row {
+    display: table;
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
   }
-  .role-primary {
-    margin: 0 0 8px;
-    font-size: 12pt;
+  .score-item {
+    display: table-cell;
+    width: 33.33%;
+    padding: 6px 14px 4px 0;
+    vertical-align: top;
+    text-align: left;
+    border-right: 1px solid rgba(29, 42, 38, 0.1);
   }
-  .recommendation-list, ul {
-    margin: 10px 0 0;
-    padding-left: 18px;
+  .score-item:last-child {
+    border-right: none;
+    padding-right: 0;
+    padding-left: 14px;
   }
-  li {
+  .score-item--accent {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .score-number {
+    margin: 0;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 28pt;
+    font-weight: 700;
+    line-height: 1;
+    color: #1d2a26;
+    letter-spacing: -0.02em;
+  }
+  .score-number--secondary {
+    margin-top: 2px;
+    font-size: 18pt;
+    color: #5d7767;
+  }
+  .score-number--inline {
+    display: inline;
+    font-size: 32pt;
+    margin-right: 10px;
+  }
+  .score-label {
+    margin: 4px 0 0;
+    font-size: 7.5pt;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #5e6a66;
+    font-weight: 600;
+  }
+  .score-caption {
+    margin: 3px 0 0;
+    font-size: 8pt;
+    color: #7d9587;
+    line-height: 1.35;
+  }
+  .score-inline {
     margin-bottom: 8px;
   }
-  .rewrite-entry, .pivot-card, .tip-card, .signal-card, .deep-dive-card, .path-card {
-    margin-top: 12px;
-    padding: 12px;
-    border: 1px solid #e1d6c3;
-    border-radius: 10px;
-    background: #fff;
-    page-break-inside: avoid;
-    break-inside: avoid;
+  .score-inline-label {
+    font-size: 10pt;
+    font-weight: 600;
+    color: #5d7767;
+    vertical-align: super;
   }
-  .rewrite-label {
-    display: inline-block;
-    margin-right: 8px;
-    padding: 2px 7px;
-    border-radius: 999px;
-    border: 1px solid #cdbda4;
-    background: #f0ebe2;
-    font-size: 8pt;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+  .track-value {
+    margin: 0;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 16pt;
+    font-weight: 700;
+    color: #1d2a26;
   }
-  .rewrite-label--updated {
-    border-color: #8eb79a;
-    background: #e4f2e8;
-    color: #2f5a43;
-  }
-  .rewrite-why {
-    margin: 8px 0 0;
-    font-size: 9.5pt;
-    color: #3b4f49;
-  }
-  .recruiter-score strong {
-    font-size: 22pt;
-    margin-right: 8px;
-  }
-  .signal-grid, .pivot-plan, .tip-grid, .paths-grid {
-    display: block;
-  }
-  .pivot-card__header {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 6px;
-  }
-  .jd-preview, .ats-resume, pre {
-    margin: 10px 0 0;
-    padding: 12px;
-    border-radius: 10px;
-    border: 1px solid #e1d6c3;
-    background: #fff;
-    white-space: pre-wrap;
-    word-break: break-word;
-    font-family: 'Courier New', monospace;
-    font-size: 8.5pt;
-    line-height: 1.5;
-  }
-  .notes-list {
+
+  /* ── Two-column layout ── */
+  .two-col {
+    display: table;
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 10px 0;
     margin-top: 8px;
   }
-  .doc-footer {
-    margin-top: 24px;
+  .two-col--legend { border-spacing: 8px 0; margin-top: 10px; }
+  .two-col > .inset-panel {
+    display: table-cell;
+    width: 50%;
+    vertical-align: top;
+  }
+
+  /* ── Inset panels ── */
+  .inset-panel {
+    padding: 10px 12px;
+    border: 1px solid rgba(29, 42, 38, 0.12);
+    background: #f5f2eb;
+  }
+
+  /* ── Lists ── */
+  .tag-list, .bullet-list, .numbered-list, ul, ol {
+    margin: 8px 0 0;
+    padding-left: 18px;
+  }
+  .tag-list { list-style: disc; }
+  .numbered-list { list-style: decimal; }
+  li { margin-bottom: 6px; }
+
+  .numbered-item {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(29, 42, 38, 0.1);
+  }
+  .numbered-item:first-child {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
+  }
+  .numbered-item__title {
+    margin: 0 0 4px;
+    font-weight: 700;
+    font-size: 9.5pt;
+    color: #1d2a26;
+  }
+  .numbered-item__title span {
+    font-weight: 400;
+    color: #5e6a66;
+    font-size: 8.5pt;
+  }
+
+  /* ── Chips ── */
+  .chip {
+    display: inline-block;
+    margin-right: 6px;
+    padding: 1px 6px;
+    border: 1px solid rgba(29, 42, 38, 0.15);
+    font-size: 7pt;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-weight: 600;
+    vertical-align: middle;
+  }
+  .chip--current { background: #f0ebe2; color: #554c3f; }
+  .chip--updated { background: #e4f0e8; color: #2f5a43; border-color: #8eb79a; }
+  .rewrite-why { color: #3b4f49; font-size: 9pt; }
+
+  /* ── Code / pre blocks ── */
+  .code-block, pre {
+    margin: 8px 0 0;
+    padding: 10px 12px;
+    border: 1px solid rgba(29, 42, 38, 0.14);
+    background: #f5f2eb;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-family: 'Courier New', Courier, monospace;
     font-size: 8pt;
+    line-height: 1.45;
+    color: #1d2a26;
+  }
+
+  .question-block { margin-top: 10px; }
+  .question-block:first-child { margin-top: 0; }
+
+  .doc-footer {
+    margin-top: 20px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(29, 42, 38, 0.12);
+    font-size: 7.5pt;
     color: #9aada8;
     text-align: center;
+    letter-spacing: 0.06em;
   }
 `;
+
+function buildMetaGrid(input: ReportPdfInput): string {
+  const humanStatus = formatPipelineStatus(input.status, input.stage);
+
+  return `
+    <div class="meta-grid">
+      <div class="meta-grid__row">
+        <div class="meta-grid__cell">
+          <p class="meta-label">Report ID</p>
+          <p class="meta-value">${escapeHtml(input.jobId)}</p>
+        </div>
+        <div class="meta-grid__cell">
+          <p class="meta-label">Report Tier</p>
+          <p class="meta-value">${escapeHtml(input.access.report_tier)}</p>
+        </div>
+      </div>
+      <div class="meta-grid__row">
+        <div class="meta-grid__cell">
+          <p class="meta-label">Status</p>
+          <p class="meta-value">${escapeHtml(humanStatus)}</p>
+        </div>
+        <div class="meta-grid__cell">
+          <p class="meta-label">Generated</p>
+          <p class="meta-value">${escapeHtml(new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }))}</p>
+        </div>
+      </div>
+      <div class="meta-grid__row">
+        <div class="meta-grid__cell meta-grid__cell--full">
+          <p class="meta-label">Contents</p>
+          <p class="meta-value">Merged tab content from your Revue report workflow — Overview and all unlocked tabs for your tier.</p>
+        </div>
+      </div>
+    </div>
+  `;
+}
 
 export function buildMergedReportPdfHtml(input: ReportPdfInput): string {
   const tabSections = [
@@ -656,8 +771,6 @@ export function buildMergedReportPdfHtml(input: ReportPdfInput): string {
     buildRewriteTab(input),
     buildInterviewTab(input),
   ].filter(Boolean);
-
-  const humanStatus = formatPipelineStatus(input.status, input.stage);
 
   return `<!doctype html>
 <html>
@@ -669,8 +782,7 @@ export function buildMergedReportPdfHtml(input: ReportPdfInput): string {
 <body>
   <header class="doc-header">
     <h1>Revue Report</h1>
-    <p class="doc-meta">Report ID: ${escapeHtml(input.jobId)} · ${escapeHtml(humanStatus)} · Tier: ${escapeHtml(input.access.report_tier)}</p>
-    <p class="doc-meta">This PDF merges the same tab content visible in your report workflow.</p>
+    ${buildMetaGrid(input)}
   </header>
   ${tabSections.join('')}
   <p class="doc-footer">Generated by Revue.ai</p>

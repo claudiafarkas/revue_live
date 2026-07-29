@@ -211,7 +211,7 @@ def test_pdf_html_is_comprehensive_black_and_white_deliverable() -> None:
     assert "Fit Legend" in html
     assert "How to read these scores" in html
     assert "Overall Assessment" in html
-    assert "Role snapshot" in html
+    assert "Role Snapshot" in html
     assert "Identified role family" in html
     assert "Most Common Tools and Requirements" in html
     assert "Revue Rewrite tab" not in html
@@ -219,8 +219,8 @@ def test_pdf_html_is_comprehensive_black_and_white_deliverable() -> None:
     assert "additional questions available" not in html
     assert "Posting similarity scores" in html
     assert "6-second scan" in html
-    assert "Deeper recruiter read" in html
-    assert "ATS-friendly resume draft" in html
+    assert "Deeper Recruiter Read" in html
+    assert "ATS-Friendly Resume Draft" in html
     assert "Technical" in html
     assert "Lead with these strengths" in html
     assert "Questions mapped to this JD" in html
@@ -230,8 +230,9 @@ def test_pdf_html_is_comprehensive_black_and_white_deliverable() -> None:
     assert "source-prose" in html
     assert "ats-resume-doc" in html
     assert "cover-logo" in html
-    assert "border: 2px dotted #7d9587" in html
-    assert "border-radius: 18px" in html
-    assert "background: #ffffff" in html
+    assert "section-head" in html
+    assert "score-row" in html
+    assert "score-number" in html
+    assert "#f0ece3" in html
     assert "5d7767" in html
     assert "running-meta" in html
