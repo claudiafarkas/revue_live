@@ -207,7 +207,13 @@ def test_pdf_html_is_comprehensive_black_and_white_deliverable() -> None:
 
     assert "Revue Report" in html
     assert "Table of Contents" in html
-    assert "<ol class=\"toc-list\">" in html
+    assert "toc-table" in html
+    assert "At a Glance" in html
+    assert "glance-table" in html
+    assert "meta-table" in html
+    assert "header_content" in html
+    assert "footer_content" in html
+    assert "pdf:pagenumber" in html
     assert "Fit Legend" in html
     assert "How to read these scores" in html
     assert "Overall Assessment" in html
@@ -230,9 +236,9 @@ def test_pdf_html_is_comprehensive_black_and_white_deliverable() -> None:
     assert "source-prose" in html
     assert "ats-resume-doc" in html
     assert "cover-logo" in html
-    assert "section-head" in html
-    assert "score-row" in html
-    assert "score-number" in html
-    assert "#f0ece3" in html
+    assert "score-table" in html
+    assert "score-cell-result" in html
+    assert "chip-row" in html
+    assert "PTSans" in html
     assert "5d7767" in html
-    assert "running-meta" in html
+    assert "running-meta" not in html

@@ -6,11 +6,39 @@ import html
 import io
 import logging
 import re
+from pathlib import Path
 from typing import Any
 
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 from xhtml2pdf import pisa
 
 logger = logging.getLogger(__name__)
+
+_FONTS_DIR = Path(__file__).resolve().parent.parent / "static" / "fonts"
+_FONTS_REGISTERED = False
+
+
+def _register_pdf_fonts() -> None:
+    """Register embedded TTF fonts for xhtml2pdf (must run before CreatePDF)."""
+    global _FONTS_REGISTERED
+    if _FONTS_REGISTERED:
+        return
+
+    font_specs = (
+        ("PTSerif", "PTSerif-Regular.ttf"),
+        ("PTSerif-Bold", "PTSerif-Bold.ttf"),
+        ("PTSans", "PTSans-Regular.ttf"),
+        ("PTSans-Bold", "PTSans-Bold.ttf"),
+    )
+    for name, filename in font_specs:
+        path = _FONTS_DIR / filename
+        if path.is_file():
+            pdfmetrics.registerFont(TTFont(name, str(path)))
+        else:
+            logger.warning("PDF font file missing: %s", path)
+
+    _FONTS_REGISTERED = True
 
 _REWRITE_LINE = re.compile(
     r'^Rewrite\s+"(?P<before>[\s\S]+?)"\s*->\s*"(?P<after>[\s\S]+?)"\s*\|\s*Why:\s*(?P<why>[\s\S]+)$',
@@ -585,6 +613,7 @@ def build_report_pdf_html(
 
 def render_report_pdf(html_content: str) -> bytes:
     """Convert HTML content into a PDF byte stream."""
+    _register_pdf_fonts()
     buffer = io.BytesIO()
     result = pisa.CreatePDF(
         src=html_content,
