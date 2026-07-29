@@ -14,8 +14,10 @@ import {
   authUserFromSupabaseUser,
   getAuthCallbackUrl,
   isDuplicateSignupUser,
+  isPasswordRecoveryFlow,
   isSupabaseEmailVerified,
   normalizeAuthErrorMessage,
+  getPasswordResetRedirectUrl,
 } from '../utils/supabaseAuth';
 import { workflowLog } from '../utils/workflowLogger';
 
@@ -46,6 +48,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [loading, setLoading] = useState(true);
 
   const syncSessionUser = useCallback((accessToken: string | undefined, sessionUser: User) => {
+    if (isPasswordRecoveryFlow()) {
+      clearPersistedSession();
+      setUser(null);
+      return;
+    }
+
     if (!accessToken || !sessionUser.id || !sessionUser.email) {
       clearPersistedSession();
       setUser(null);
@@ -105,6 +113,13 @@ export function AuthProvider({ children }: PropsWithChildren) {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        clearPersistedSession();
+        setUser(null);
+        workflowLog.info('auth', 'Password recovery session detected');
+        return;
+      }
+
       const sessionUser = session?.user;
       const sessionToken = session?.access_token;
 
@@ -216,10 +231,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   const sendPasswordResetEmail = useCallback(async (email: string) => {
     const supabase = getSupabaseClient();
-    const redirectTo =
-      typeof window !== 'undefined'
-        ? `${window.location.origin}/login`
-        : undefined;
+    const redirectTo = getPasswordResetRedirectUrl();
 
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo,

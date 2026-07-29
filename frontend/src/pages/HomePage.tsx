@@ -2,8 +2,12 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import { useState } from 'react';
 import { FeedbackCarousel } from '../components/FeedbackCarousel';
+import { HomeStartModal } from '../components/HomeStartModal';
 import { PricingPlansPanel } from '../components/PricingPlansPanel';
+import { useAuth } from '../context/AuthContext';
+import { useCredits } from '../context/CreditsContext';
 
 const workflowSteps = [
   {
@@ -115,10 +119,33 @@ const testimonials = [
 
 export function HomePage() {
   const router = useRouter();
+  const { user } = useAuth();
+  const { credits, loading: creditsLoading } = useCredits();
+  const [startModalOpen, setStartModalOpen] = useState(false);
   const showVerifiedBanner = router.query.verified === '1';
+
+  function handleStartReportClick() {
+    if (!user) {
+      void router.push('/signup');
+      return;
+    }
+
+    if (creditsLoading) {
+      return;
+    }
+
+    if (credits?.is_admin || (credits?.free_reports_remaining ?? 0) > 0) {
+      void router.push('/postings');
+      return;
+    }
+
+    setStartModalOpen(true);
+  }
 
   return (
     <div className="home-stack">
+      <HomeStartModal isOpen={startModalOpen} credits={credits} onClose={() => setStartModalOpen(false)} />
+
       {showVerifiedBanner ? (
         <section className="home-verified-banner" aria-live="polite">
           <p className="auth-card__success">Email verified! Your account is ready — start your free report below.</p>
@@ -134,9 +161,9 @@ export function HomePage() {
           </p>
 
           <div className="hero-panel__actions">
-            <Link href="/signup" className="button button--primary">
+            <button type="button" className="button button--primary" onClick={handleStartReportClick}>
               Start with a free report
-            </Link>
+            </button>
             <a href="#pricing" className="button button--secondary">
               See pricing
             </a>
@@ -212,9 +239,9 @@ export function HomePage() {
               No credit card. No commitment.
             </p>
           </div>
-          <Link href="/signup" className="button button--primary">
+          <button type="button" className="button button--primary" onClick={handleStartReportClick}>
             Create free account
-          </Link>
+          </button>
         </div>
       </section>
 
@@ -266,9 +293,9 @@ export function HomePage() {
           </p>
         </div>
         <div className="closing-cta__actions">
-          <Link href="/signup" className="button button--primary">
+          <button type="button" className="button button--primary" onClick={handleStartReportClick}>
             Start with a free report
-          </Link>
+          </button>
           <Link href="/login" className="button button--ghost">
             Sign in
           </Link>

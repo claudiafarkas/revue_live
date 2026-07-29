@@ -7,7 +7,6 @@ import { BuyCreditsModal } from '../components/BuyCreditsModal';
 import { CreditActivityPanel } from '../components/CreditActivityPanel';
 import { CreditBreakdown } from '../components/CreditBreakdown';
 import { PricingPlansPanel } from '../components/PricingPlansPanel';
-import { StepShell } from '../components/StepShell';
 import { UsageCounter } from '../components/UsageCounter';
 import { useAuth } from '../context/AuthContext';
 import { useCredits } from '../context/CreditsContext';
@@ -319,16 +318,9 @@ export function AccountPage() {
 
   if (loading || !user) {
     return (
-      <StepShell
-        stepIndex={0}
-        eyebrow="Account"
-        title="Loading account"
-        description="Checking your secure session."
-      >
-        <section className="form-panel auth-panel">
-          <p className="field-group__message">Please wait...</p>
-        </section>
-      </StepShell>
+      <section className="account-page account-page--loading">
+        <p className="field-group__message">Loading account...</p>
+      </section>
     );
   }
 
@@ -404,89 +396,118 @@ export function AccountPage() {
   }
 
   const onTrial = credits?.is_admin || (credits?.free_reports_remaining ?? 0) > 0;
+  const accountDisplayName = user.email?.split('@')[0] || 'Your';
+
+  const tabTitles = {
+    profile: 'Account Settings',
+    history: 'Workflow History',
+    plans: 'Plans & Credits',
+  } as const;
 
   return (
-    <StepShell
-      className="step-layout--account"
-      stepIndex={0}
-      eyebrow="Account"
-      title="Your account"
-      description="Manage your profile details and review your past workflow reports."
-    >
+    <section className="account-page">
       <BuyCreditsModal isOpen={buyCreditsOpen} credits={credits} onClose={() => setBuyCreditsOpen(false)} />
 
-      <section className="account-main">
-        <div className="account-tabbar" role="tablist" aria-label="Account sections">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'profile'}
-            className={`account-tab${activeTab === 'profile' ? ' account-tab--active' : ''}`}
-            onClick={() => setActiveTab('profile')}
-          >
-            Profile
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'history'}
-            className={`account-tab${activeTab === 'history' ? ' account-tab--active' : ''}`}
-            onClick={() => setActiveTab('history')}
-          >
-            Workflow History
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'plans'}
-            className={`account-tab${activeTab === 'plans' ? ' account-tab--active' : ''}`}
-            onClick={() => setActiveTab('plans')}
-          >
-            Plans
-          </button>
-        </div>
+      <div className="account-layout">
+        <aside className="account-sidebar" aria-label="Account navigation">
+          <h2 className="account-sidebar__title">{accountDisplayName}&apos;s Account</h2>
+          <nav className="account-sidebar__nav" role="tablist" aria-label="Account sections">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'profile'}
+              className={`account-sidebar__link${activeTab === 'profile' ? ' account-sidebar__link--active' : ''}`}
+              onClick={() => setActiveTab('profile')}
+            >
+              Account Settings
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'history'}
+              className={`account-sidebar__link${activeTab === 'history' ? ' account-sidebar__link--active' : ''}`}
+              onClick={() => setActiveTab('history')}
+            >
+              Workflow History
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'plans'}
+              className={`account-sidebar__link${activeTab === 'plans' ? ' account-sidebar__link--active' : ''}`}
+              onClick={() => setActiveTab('plans')}
+            >
+              Plans & Credits
+            </button>
+          </nav>
+        </aside>
+
+        <div className="account-layout__content">
+          <h1 className="account-layout__title">{tabTitles[activeTab]}</h1>
 
         {activeTab === 'profile' ? (
-          <section className="account-view" aria-label="Profile details">
-            <div className="account-credit-card">
-              <div>
-                <p className="eyebrow">Credits</p>
-                <p className="account-credit-card__balance">
-                  {onTrial && !credits?.is_admin
-                    ? `${credits?.free_reports_remaining ?? 0} free report${(credits?.free_reports_remaining ?? 0) === 1 ? '' : 's'} left`
-                    : `${credits?.credit_balance ?? 0} credit${(credits?.credit_balance ?? 0) === 1 ? '' : 's'} available`}
-                </p>
-                <CreditBreakdown variant="inline" className="account-credit-card__breakdown" />
+          <section className="account-view account-view--settings" aria-label="Profile details">
+            <section className="account-settings-section">
+              <h2 className="account-settings-section__title">Credits</h2>
+              <div className="account-settings-box">
+                <div className="account-settings-row">
+                  <span>Balance</span>
+                  <span>
+                    {onTrial && !credits?.is_admin
+                      ? `${credits?.free_reports_remaining ?? 0} free report${(credits?.free_reports_remaining ?? 0) === 1 ? '' : 's'} left`
+                      : `${credits?.credit_balance ?? 0} credit${(credits?.credit_balance ?? 0) === 1 ? '' : 's'} available`}
+                  </span>
+                </div>
+                <div className="account-settings-row">
+                  <span>Plan status</span>
+                  <span>{formatPlanStatus(credits)}</span>
+                </div>
               </div>
-              <button type="button" className="button button--primary" onClick={() => setBuyCreditsOpen(true)}>
+              <button type="button" className="button button--primary account-settings-section__action" onClick={() => setBuyCreditsOpen(true)}>
                 Buy credits
               </button>
-            </div>
+            </section>
 
-            <div className="account-kv">
-              <span className="account-kv__label">Email</span>
-              <p>{user.email || 'No email available'}</p>
-            </div>
+            <section className="account-settings-section">
+              <h2 className="account-settings-section__title">Contact Information</h2>
+              <div className="account-settings-box">
+                <div className="account-settings-row">
+                  <span>Email</span>
+                  <span>{user.email || 'No email available'}</span>
+                </div>
+              </div>
+            </section>
 
-            <div className="account-kv">
-              <span className="account-kv__label">User ID</span>
-              <p>{user.user_id}</p>
-            </div>
+            <section className="account-settings-section">
+              <h2 className="account-settings-section__title">Account Details</h2>
+              <div className="account-settings-box">
+                <div className="account-settings-row">
+                  <span>User ID</span>
+                  <span>{user.user_id}</span>
+                </div>
+                <div className="account-settings-row">
+                  <span>Authentication</span>
+                  <span>Email + password</span>
+                </div>
+                <div className="account-settings-row">
+                  <span>Session status</span>
+                  <span>Signed in</span>
+                </div>
+              </div>
+            </section>
 
-            <div className="account-kv">
-              <span className="account-kv__label">Plan</span>
-              <p>{formatPlanStatus(credits)}</p>
-            </div>
-
-            <div className="account-kv">
-              <span className="account-kv__label">Authentication</span>
-              <p>Email + password (local account)</p>
-            </div>
-
-            <div className="account-kv">
-              <span className="account-kv__label">Session Status</span>
-              <p>Signed in</p>
-            </div>
+            <section className="account-settings-section">
+              <h2 className="account-settings-section__title">Password</h2>
+              <div className="account-settings-box">
+                <div className="account-settings-row">
+                  <span>Password</span>
+                  <span>••••••••</span>
+                </div>
+              </div>
+              <Link href="/login?mode=forgot" className="account-settings-section__text-link">
+                Reset password via email
+              </Link>
+            </section>
 
             <AdminTierSwitcher />
           </section>
@@ -667,7 +688,8 @@ export function AccountPage() {
             <PricingPlansPanel showSectionIntro={false} onBuyCredits={() => setBuyCreditsOpen(true)} />
           </section>
         )}
-      </section>
-    </StepShell>
+        </div>
+      </div>
+    </section>
   );
 }

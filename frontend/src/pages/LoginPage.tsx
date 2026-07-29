@@ -2,20 +2,17 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { getSupabaseClient } from '../lib/supabase';
 import { resolveAuthRedirectPath } from '../utils/authRedirect';
 import { workflowLog } from '../utils/workflowLogger';
 
-type AuthMode = 'signin' | 'forgot' | 'recovery';
+type AuthMode = 'signin' | 'forgot';
 
 export function LoginPage() {
   const router = useRouter();
-  const { user, loading, signInWithEmail, sendPasswordResetEmail, updatePassword } = useAuth();
+  const { user, loading, signInWithEmail, sendPasswordResetEmail } = useAuth();
   const [mode, setMode] = useState<AuthMode>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -25,29 +22,21 @@ export function LoginPage() {
   }, [router.query.next]);
 
   useEffect(() => {
-    const supabase = getSupabaseClient();
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'PASSWORD_RECOVERY') {
-        setMode('recovery');
-        setError('');
-        setSuccessMessage('');
-      }
-    });
-
-    return () => {
-      subscription.unsubscribe();
-    };
-  }, []);
+    if (router.query.reset === 'success') {
+      setSuccessMessage('Password updated successfully. Sign in with your new password.');
+    }
+    if (router.query.mode === 'forgot') {
+      setMode('forgot');
+    }
+  }, [router.query.reset, router.query.mode]);
 
   useEffect(() => {
-    if (loading || !user || mode === 'recovery') {
+    if (loading || !user) {
       return;
     }
 
     void router.replace(nextPath);
-  }, [loading, user, router, nextPath, mode]);
+  }, [loading, user, router, nextPath]);
 
   async function handleEmailLogin() {
     setError('');
@@ -95,46 +84,11 @@ export function LoginPage() {
     }
   }
 
-  async function handlePasswordUpdate() {
-    setError('');
-    setSuccessMessage('');
-
-    if (newPassword.length < 8) {
-      setError('Password must be at least 8 characters.');
-      return;
-    }
-
-    if (newPassword !== confirmPassword) {
-      setError('Passwords do not match.');
-      return;
-    }
-
-    setIsSubmitting(true);
-
-    try {
-      await updatePassword(newPassword);
-      setSuccessMessage('Password updated. You can continue to your account.');
-      setMode('signin');
-      setPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-      await router.replace(nextPath);
-    } catch (updateError) {
-      const message = updateError instanceof Error ? updateError.message : 'Unable to update password right now.';
-      setError(message);
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
-
-  const heading =
-    mode === 'recovery' ? 'Set a new password' : mode === 'forgot' ? 'Reset password' : 'Sign in';
+  const heading = mode === 'forgot' ? 'Reset password' : 'Sign in';
   const subheading =
-    mode === 'recovery'
-      ? 'Choose a new password for your account.'
-      : mode === 'forgot'
-        ? 'We will email you a secure link to choose a new password.'
-        : 'Continue where you left off.';
+    mode === 'forgot'
+      ? 'We will email you a secure link to choose a new password.'
+      : 'Continue where you left off.';
 
   return (
     <section className="auth-layout">
@@ -155,18 +109,16 @@ export function LoginPage() {
           </div>
 
           <div className="auth-card__fields">
-            {mode !== 'recovery' ? (
-              <label className="auth-field">
-                <span>Email</span>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  placeholder="you@example.com"
-                  autoComplete="email"
-                />
-              </label>
-            ) : null}
+            <label className="auth-field">
+              <span>Email</span>
+              <input
+                type="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="you@example.com"
+                autoComplete="email"
+              />
+            </label>
 
             {mode === 'signin' ? (
               <label className="auth-field">
@@ -179,32 +131,6 @@ export function LoginPage() {
                   autoComplete="current-password"
                 />
               </label>
-            ) : null}
-
-            {mode === 'recovery' ? (
-              <>
-                <label className="auth-field">
-                  <span>New password</span>
-                  <input
-                    type="password"
-                    value={newPassword}
-                    onChange={(event) => setNewPassword(event.target.value)}
-                    placeholder="At least 8 characters"
-                    autoComplete="new-password"
-                  />
-                </label>
-
-                <label className="auth-field">
-                  <span>Confirm password</span>
-                  <input
-                    type="password"
-                    value={confirmPassword}
-                    onChange={(event) => setConfirmPassword(event.target.value)}
-                    placeholder="Re-enter your password"
-                    autoComplete="new-password"
-                  />
-                </label>
-              </>
             ) : null}
 
             {error ? <p className="auth-card__error">{error}</p> : null}
@@ -266,17 +192,6 @@ export function LoginPage() {
                   Back to sign in
                 </button>
               </>
-            ) : null}
-
-            {mode === 'recovery' ? (
-              <button
-                type="button"
-                className="button button--primary auth-card__button"
-                onClick={() => void handlePasswordUpdate()}
-                disabled={isSubmitting}
-              >
-                {isSubmitting ? 'Updating password...' : 'Update password'}
-              </button>
             ) : null}
           </div>
 

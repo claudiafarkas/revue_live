@@ -44,3 +44,22 @@ export function isNetworkFetchError(message: string): boolean {
     lowered.includes('network request failed')
   );
 }
+
+export function isPasswordRecoveryFlow(): boolean {
+  if (typeof window === 'undefined') {
+    return false;
+  }
+
+  if (window.location.pathname === '/auth/reset-password') {
+    return true;
+  }
+
+  return window.location.hash.includes('type=recovery');
+}
+
+export function getPasswordResetRedirectUrl(): string {
+  if (typeof window === 'undefined') {
+    return '/auth/reset-password';
+  }
+  return `${window.location.origin}/auth/reset-password`;
+}
