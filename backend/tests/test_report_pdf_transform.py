@@ -217,11 +217,13 @@ def test_pdf_html_is_comprehensive_black_and_white_deliverable() -> None:
     assert "section-rule" in html
     assert "At a Glance" in html
     assert "glance-section" in html
+    assert "toc-sheet" in html
     assert "inline-label" in html
     assert "cover-meta-line" in html
     assert "Generated:" in html
     assert "tab-heading" in html
-    assert "content-panel" in html
+    assert "nested-item" in html
+    assert "mono-doc" in html
     assert "header_content" in html
     assert "footer_content" in html
     assert "pdf:pagenumber" in html

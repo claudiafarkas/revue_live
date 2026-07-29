@@ -7,6 +7,11 @@ PDF_STYLES = """
   margin: 48pt 48pt 48pt 48pt;
 }
 
+@page toc {
+  size: letter portrait;
+  margin: 48pt 48pt 48pt 48pt;
+}
+
 @page content {
   size: letter portrait;
   margin: 0;
@@ -88,6 +93,7 @@ p, ul, ol, pre { margin: 0; padding: 0; }
 
 /* ── Cover page ── */
 .cover-sheet { page: cover; }
+.toc-sheet { page: toc; page-break-before: always; }
 .content-sheet { page: content; page-break-before: always; }
 
 .cover-lockup-table { width: 100%; border-collapse: collapse; margin-bottom: 16pt; }
@@ -119,20 +125,22 @@ p, ul, ol, pre { margin: 0; padding: 0; }
 
 /* ── At a Glance ── */
 .glance-section {
-  margin-top: 20pt;
-  margin-bottom: 24pt;
+  margin-top: 28pt;
+  margin-bottom: 0;
 }
 .glance-heading {
   font-family: PTSerif-Bold, PTSerif, Georgia, serif;
   font-size: 20pt;
   color: #1d2a26;
-  margin: 0 0 4pt 0;
+  margin: 0;
+  padding: 0;
 }
 .glance-subtitle {
   font-family: PTSans, Helvetica, Arial, sans-serif;
   font-size: 10pt;
   color: #5e6a66;
   margin: 0 0 10pt 0;
+  padding: 0;
 }
 .glance-table {
   width: 100%;
@@ -188,20 +196,15 @@ p, ul, ol, pre { margin: 0; padding: 0; }
   border-bottom: none;
 }
 .toc-num {
-  width: 28pt;
+  width: 32pt;
   font-family: PTSans-Bold, PTSans, Helvetica, Arial, sans-serif;
   font-size: 11pt;
   color: #5d7767;
   vertical-align: top;
 }
 .toc-row-child .toc-num {
-  width: 28pt;
-  padding-left: 22pt;
-  font-family: PTSerif, Georgia, serif;
-  font-style: italic;
-  font-weight: normal;
-  font-size: 11pt;
-  color: #1d2a26;
+  width: 32pt;
+  padding: 0;
 }
 .toc-name-main {
   font-family: PTSerif-Bold, PTSerif, Georgia, serif;
@@ -212,10 +215,17 @@ p, ul, ol, pre { margin: 0; padding: 0; }
 .toc-name-child {
   font-family: PTSerif, Georgia, serif;
   font-style: italic;
-  font-size: 11pt;
+  font-size: 14pt;
   color: #1d2a26;
-  padding-left: 6pt;
+  padding-left: 22pt;
   padding-right: 8pt;
+}
+.toc-roman {
+  font-family: PTSerif, Georgia, serif;
+  font-style: italic;
+  font-size: 14pt;
+  color: #1d2a26;
+  padding-right: 4pt;
 }
 .toc-page {
   width: 28pt;
@@ -226,10 +236,11 @@ p, ul, ol, pre { margin: 0; padding: 0; }
 }
 
 /* ── Content sections ── */
-.section-page { page-break-before: always; padding-top: 4pt; }
+.section-page { page-break-before: always; padding-top: 0; }
 .section-page-first { padding-top: 0; }
 
-.major-section { margin-bottom: 0; }
+.major-section { margin-bottom: 0; padding-top: 18pt; }
+.section-page-first .major-section { padding-top: 0; }
 .content-block { margin-top: 0; page-break-inside: avoid; }
 .content-block-flow { margin-top: 0; }
 
@@ -250,9 +261,9 @@ p, ul, ol, pre { margin: 0; padding: 0; }
 .subsection-heading {
   font-family: PTSerif, Georgia, serif;
   font-style: italic;
-  font-size: 12pt;
+  font-size: 16pt;
   color: #1d2a26;
-  margin: 12pt 0 0 0;
+  margin: 14pt 0 0 0;
   padding: 0;
 }
 .section-body-plain {
@@ -373,6 +384,22 @@ p, ul, ol, pre { margin: 0; padding: 0; }
   line-height: 1.45;
   color: #1d2a26;
   margin: 0;
+}
+
+.nested-item { margin-bottom: 6pt; }
+.nested-item-title {
+  font-family: PTSans-Bold, PTSans, Helvetica, Arial, sans-serif;
+  font-size: 11pt;
+  font-weight: bold;
+  color: #1d2a26;
+  margin: 6pt 0 2pt 0;
+}
+
+.mono-doc {
+  font-family: Courier, Courier New, monospace;
+  font-size: 10pt;
+  line-height: 1.4;
+  color: #1d2a26;
 }
 
 .content-panel {
@@ -506,10 +533,10 @@ p, ul, ol, pre { margin: 0; padding: 0; }
 }
 
 .ats-resume-doc {
-  background-color: #faf8f4;
-  border: 1px solid #d8d0c4;
-  padding: 12pt 14pt;
-  margin-top: 6pt;
+  padding: 0;
+  margin-top: 0;
+  border: none;
+  background-color: transparent;
 }
 .ats-section { margin-bottom: 10pt; }
 .ats-section-title {
