@@ -113,7 +113,7 @@ p, ul, ol, pre { margin: 0; padding: 0; }
   margin: 0 0 10pt 0;
 }
 
-.cover-meta { margin-bottom: 18pt; }
+.cover-meta { margin-bottom: 24pt; }
 .cover-meta-line {
   font-family: PTSans, Helvetica, Arial, sans-serif;
   font-size: 11pt;
@@ -125,7 +125,7 @@ p, ul, ol, pre { margin: 0; padding: 0; }
 
 /* ── At a Glance ── */
 .glance-section {
-  margin-top: 28pt;
+  margin-top: 12pt;
   margin-bottom: 0;
 }
 .glance-heading {
@@ -186,14 +186,23 @@ p, ul, ol, pre { margin: 0; padding: 0; }
   vertical-align: bottom;
 }
 .toc-row-main td {
-  padding-top: 14pt;
+  padding-top: 4pt;
   padding-bottom: 4pt;
   border-bottom: 1px solid #d0c8bc;
+}
+.toc-row-main-gap td {
+  padding-top: 18pt;
+}
+.toc-row-main-first td {
+  padding-top: 0;
 }
 .toc-row-child td {
   padding-top: 1pt;
   padding-bottom: 1pt;
   border-bottom: none;
+}
+.toc-row-child-last td {
+  padding-bottom: 10pt;
 }
 .toc-num {
   width: 32pt;
@@ -239,7 +248,7 @@ p, ul, ol, pre { margin: 0; padding: 0; }
 .section-page { page-break-before: always; padding-top: 0; }
 .section-page-first { padding-top: 0; }
 
-.major-section { margin-bottom: 0; padding-top: 18pt; }
+.major-section { margin-bottom: 0; padding-top: 28pt; }
 .section-page-first .major-section { padding-top: 0; }
 .content-block { margin-top: 0; page-break-inside: avoid; }
 .content-block-flow { margin-top: 0; }

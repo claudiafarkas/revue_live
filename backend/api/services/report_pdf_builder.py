@@ -694,10 +694,13 @@ def _build_report_outline(view: PdfReportView, doc: ReportPdfDocument) -> list[P
 
 def _build_toc_table(outline: list[PdfOutlineEntry]) -> str:
     rows = ""
-    for entry in outline:
+    first_main = True
+    for index, entry in enumerate(outline):
+        next_entry = outline[index + 1] if index + 1 < len(outline) else None
         if entry.level == 0:
             name_markup = f'<td class="toc-name-main">{_esc(entry.title)}</td>'
-            row_class = "toc-row-main"
+            row_class = "toc-row-main toc-row-main-first" if first_main else "toc-row-main toc-row-main-gap"
+            first_main = False
             num_cell = entry.main_label
         else:
             name_markup = (
@@ -706,6 +709,8 @@ def _build_toc_table(outline: list[PdfOutlineEntry]) -> str:
                 f'{_esc(entry.title)}</td>'
             )
             row_class = "toc-row-child"
+            if next_entry is None or next_entry.level == 0:
+                row_class += " toc-row-child-last"
             num_cell = ""
         rows += f"""
         <tr class="{row_class}">
