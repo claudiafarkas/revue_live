@@ -1554,6 +1554,23 @@ main {
   border-color: rgba(93, 119, 103, 0.35);
 }
 
+.document-preview__viewer {
+  display: grid;
+  gap: 12px;
+  min-height: 620px;
+}
+
+.document-preview__fallback {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.document-preview__fallback a {
+  color: var(--sage-strong);
+}
+
 .document-preview {
   display: grid;
   gap: 18px;

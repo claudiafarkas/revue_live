@@ -648,9 +648,7 @@ function buildSourceDocumentsMarkup(content: ReportContent | null, resumePdfObje
     ? `<section style="margin-top:28px;padding-top:20px;border-top:1px solid #e1d6c3;">
         <h2 style="margin:0 0 12px;font-size:13px;text-transform:uppercase;letter-spacing:0.08em;color:#5b6662;">Uploaded Resume PDF</h2>
         <div style="padding:12px;border-radius:14px;border:1px solid #e1d6c3;background:#fbf8f2;">
-          <object data="${escapeHtml(resumePdfObjectUrl)}" type="application/pdf" style="width:100%;height:860px;border-radius:10px;">
-            <p style="margin:0;font-size:13px;color:#2d3834;">Your browser cannot embed this PDF preview. Use the extracted resume text section below.</p>
-          </object>
+          <iframe title="Uploaded resume PDF" src="${escapeHtml(resumePdfObjectUrl)}" style="width:100%;height:860px;border:0;border-radius:10px;background:#fff;"></iframe>
         </div>
       </section>`
     : '';

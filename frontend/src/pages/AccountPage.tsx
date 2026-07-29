@@ -13,6 +13,7 @@ import { useCredits } from '../context/CreditsContext';
 import { useAdminReportTierPreview } from '../hooks/useAdminReportTierPreview';
 import type { ReportTier } from '../types/credits';
 import { formatAverageFitScore } from '../utils/fitMetrics';
+import { readBlobAsDataUrl } from '../utils/pdfFile';
 import { authenticatedApiFetch, readJsonResponse } from '../utils/api';
 import { isNetworkFetchError } from '../utils/supabaseAuth';
 
@@ -342,29 +343,26 @@ export function AccountPage() {
         throw new Error(detail);
       }
 
-      let resumePdfObjectUrl: string | undefined;
+      let resumePdfDataUrl: string | undefined;
       try {
         const resumeResponse = await authenticatedApiFetch(`/report/${encodeURIComponent(jobId)}/resume-file`);
         if (resumeResponse.ok) {
           const blob = await resumeResponse.blob();
           if (blob.size > 0) {
-            resumePdfObjectUrl = URL.createObjectURL(blob);
+            resumePdfDataUrl = await readBlobAsDataUrl(blob);
           }
         }
       } catch {
         // Keep preview functional even if resume file retrieval fails.
       }
 
-      const html = buildPreviewHtml(body as ReportContent, resumePdfObjectUrl);
+      const html = buildPreviewHtml(body as ReportContent, resumePdfDataUrl);
       const previewBlob = new Blob([html], { type: 'text/html;charset=utf-8' });
       const previewUrl = URL.createObjectURL(previewBlob);
       win.location.replace(previewUrl);
 
       win.addEventListener('beforeunload', () => {
         URL.revokeObjectURL(previewUrl);
-        if (resumePdfObjectUrl) {
-          URL.revokeObjectURL(resumePdfObjectUrl);
-        }
       });
     } catch (previewLoadError) {
       win.close();

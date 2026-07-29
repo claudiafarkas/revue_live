@@ -2,9 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { StepShell } from '../components/StepShell';
+import { PdfDocumentPreview } from '../components/PdfDocumentPreview';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useRevue } from '../context/RevueContext';
 import { authenticatedApiFetch, readJsonResponse } from '../utils/api';
+import { isPdfFile } from '../utils/pdfFile';
 import { workflowLog } from '../utils/workflowLogger';
 
 function formatFileSize(size: number) {
@@ -50,7 +52,7 @@ export function ResumeUploadPage() {
       return;
     }
 
-    if (file.type !== 'application/pdf') {
+    if (!isPdfFile(file)) {
       setError('Please upload a PDF resume.');
       return;
     }
@@ -151,7 +153,7 @@ export function ResumeUploadPage() {
             <input
               ref={inputRef}
               type="file"
-              accept="application/pdf"
+              accept="application/pdf,.pdf"
               hidden
               onChange={(event) => acceptFile(event.target.files?.[0])}
             />
@@ -174,13 +176,7 @@ export function ResumeUploadPage() {
         <section className="document-preview">
           <p className="eyebrow">On-page Preview</p>
           <div className="document-preview__stage">
-            {previewUrl ? (
-              <iframe title="Resume preview" src={previewUrl} className="document-preview__frame" />
-            ) : (
-              <div className="document-preview__empty">
-                <p>Your resume preview will appear here after upload.</p>
-              </div>
-            )}
+            <PdfDocumentPreview src={previewUrl} title="Resume preview" />
           </div>
 
           <div className="form-actions form-actions--preview">
