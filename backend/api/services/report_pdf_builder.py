@@ -60,6 +60,19 @@ _READABLE_H_STYLE = (
 )
 
 
+def _to_roman_lower(num: int) -> str:
+    if num <= 0:
+        return ""
+    vals = [(40, "xl"), (10, "x"), (9, "ix"), (5, "v"), (4, "iv"), (1, "i")]
+    result: list[str] = []
+    remaining = num
+    for value, numeral in vals:
+        while remaining >= value:
+            result.append(numeral)
+            remaining -= value
+    return "".join(result)
+
+
 @dataclass(frozen=True)
 class PdfOutlineEntry:
     level: int
@@ -75,7 +88,7 @@ class PdfOutlineEntry:
     def child_label(self) -> str:
         if self.level != 1 or self.child_index < 1:
             return ""
-        return f"{chr(ord('a') + self.child_index - 1)}."
+        return f"{_to_roman_lower(self.child_index)}."
 
 
 def _subsection_labels(outline: list[PdfOutlineEntry]) -> dict[str, str]:
@@ -213,6 +226,22 @@ def _is_posting_subheader(line: str) -> bool:
     return stripped.endswith(":") and len(stripped.split()) <= 12
 
 
+def _inline_label(label: str, value: str, *, last: bool = False) -> str:
+    last_class = " body-text-last" if last else ""
+    return (
+        f'<p class="body-text body-text-tight{last_class}">'
+        f'<span class="inline-label">{_esc(label)}:</span> {_esc(value)}</p>'
+    )
+
+
+def _render_inline_identifier_line(text: str, *, last: bool = False) -> str:
+    if ": " in text:
+        label, value = text.split(": ", 1)
+        return _inline_label(label, value, last=last)
+    last_class = " body-text-last" if last else ""
+    return f'<p class="body-text body-text-tight{last_class}">{_esc(text)}</p>'
+
+
 def _render_keyword_line(items: list[str]) -> str:
     cleaned = [item.strip() for item in items if isinstance(item, str) and item.strip()]
     if not cleaned:
@@ -220,20 +249,18 @@ def _render_keyword_line(items: list[str]) -> str:
     return f'<p class="keyword-line">{", ".join(_esc(item) for item in cleaned)}</p>'
 
 
-def _render_takeaway_subsection(title: str, items: list[str]) -> str:
+def _render_takeaway_subsection(title: str, items: list[str], *, last: bool = False) -> str:
     if not items:
         return ""
-    avg_len = sum(len(item) for item in items) / len(items)
+    cleaned = [item.strip() for item in items if isinstance(item, str) and item.strip()]
+    if not cleaned:
+        return ""
+    avg_len = sum(len(item) for item in cleaned) / len(cleaned)
     if avg_len < 40:
-        body = _render_keyword_line(items)
+        value = ", ".join(cleaned)
     else:
-        body = "".join(f'<p class="body-text body-text-tight">{_esc(item)}</p>' for item in items)
-    return f"""
-    <div class="takeaway-block">
-      <p class="takeaway-subheading">{_esc(title)}</p>
-      {body}
-    </div>
-    """
+        value = " ".join(cleaned)
+    return _inline_label(title, value, last=last)
 
 
 def _fit_formula_markup(summary: dict[str, str]) -> str:
@@ -560,7 +587,7 @@ def _build_at_a_glance_table(view: PdfReportView) -> str:
         </tr>
         """
     return f"""
-    <div class="glance-feature">
+    <div class="glance-section">
       <p class="glance-heading">At a Glance</p>
       <p class="glance-subtitle">Your fit snapshot — the headline numbers from this report.</p>
       <table class="glance-table" cellpadding="0" cellspacing="0">{rows}</table>
@@ -711,12 +738,19 @@ def _resolve_source_documents(view: PdfReportView, doc: ReportPdfDocument) -> Pd
 
 def _build_overview_tab(view: PdfReportView, labels: dict[str, str], *, main_num: str) -> str:
     overview = view.overview
-    bullets_markup = "".join(f"<li>{_esc(item)}</li>" for item in overview.highlight_bullets)
+    bullets_markup = "".join(
+        _render_inline_identifier_line(item, last=(index == len(overview.highlight_bullets) - 1))
+        for index, item in enumerate(overview.highlight_bullets)
+    )
 
     takeaway_sections = (
         _render_takeaway_subsection("Most Common Tools and Requirements", overview.tool_chips)
         + _render_takeaway_subsection("Where Your Resume Is Strongest", overview.strength_chips)
-        + _render_takeaway_subsection("What's Missing or Under-Emphasized", overview.gap_chips)
+        + _render_takeaway_subsection(
+            "What's Missing or Under-Emphasized",
+            overview.gap_chips,
+            last=True,
+        )
     )
 
     bio_markup = ""
@@ -734,7 +768,7 @@ def _build_overview_tab(view: PdfReportView, labels: dict[str, str], *, main_num
     )
 
     takeaways_content = f"""
-      <ul class="bullet-list bullet-list-tight">{bullets_markup}</ul>
+      {bullets_markup}
       {takeaway_sections}
     """
     takeaways_block = _content_block(
@@ -818,46 +852,32 @@ def _locked_tab(
 
 
 def _role_snapshot_inner(role_view: PdfTargetRoleView) -> str:
-    target_posting = ""
+    parts: list[str] = []
+
+    if role_view.primary_role:
+        parts.append(_inline_label("Identified role family", role_view.primary_role))
+
     if role_view.target_posting_label:
         score_part = f" · {role_view.target_posting_fit_score} similarity" if role_view.target_posting_fit_score else ""
-        target_posting = f'<p class="body-text"><strong>Target posting:</strong> {_esc(role_view.target_posting_label)}{_esc(score_part)}</p>'
+        parts.append(_inline_label("Target posting", f"{role_view.target_posting_label}{score_part}"))
 
-    posting_sims = ""
-    if role_view.posting_similarities:
-        items = "".join(
-            f"<li>{_esc(sim.label)}: <strong>{_esc(sim.score)}</strong></li>"
-            for sim in role_view.posting_similarities
-        )
-        posting_sims = f"""
-        <p class="takeaway-subheading">Posting similarity scores</p>
-        <ul class="bullet-list bullet-list-tight">{items}</ul>
-        """
-
-    summary = ""
     if role_view.snapshot_summary:
-        summary = f'<p class="body-text">{_esc(role_view.snapshot_summary)}</p>'
+        parts.append(f'<p class="body-text body-text-tight">{_esc(role_view.snapshot_summary)}</p>')
 
-    role_family = ""
-    if role_view.primary_role:
-        role_family = f"""
-        <p class="takeaway-subheading">Identified role family</p>
-        <p class="role-family">{_esc(role_view.primary_role)}</p>
-        """
+    if role_view.posting_similarities:
+        sim_items = ", ".join(f"{sim.label}: {sim.score}" for sim in role_view.posting_similarities)
+        parts.append(_inline_label("Posting similarity scores", sim_items))
 
-    strengths = _render_takeaway_subsection("Top strengths", role_view.strength_chips) if role_view.strength_chips else ""
-    gaps = _render_takeaway_subsection("Top gaps", role_view.gap_chips) if role_view.gap_chips else ""
-    adjacent = _render_takeaway_subsection("Top adjacent roles right now", role_view.adjacent_roles) if role_view.adjacent_roles else ""
+    if role_view.strength_chips:
+        parts.append(_inline_label("Top strengths", ", ".join(role_view.strength_chips)))
 
-    return f"""
-    {role_family}
-    {target_posting}
-    {summary}
-    {posting_sims}
-    {strengths}
-    {gaps}
-    {adjacent}
-    """
+    if role_view.gap_chips:
+        parts.append(_inline_label("Top gaps", ", ".join(role_view.gap_chips)))
+
+    if role_view.adjacent_roles:
+        parts.append(_inline_label("Top adjacent roles right now", ", ".join(role_view.adjacent_roles), last=True))
+
+    return "".join(parts)
 
 
 def _build_target_role_tab(view: PdfReportView, labels: dict[str, str], *, main_num: str) -> str:

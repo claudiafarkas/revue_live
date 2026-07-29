@@ -117,16 +117,14 @@ p, ul, ol, pre { margin: 0; padding: 0; }
   margin: 0 0 2pt 0;
 }
 
-/* ── At a Glance (cover hook) ── */
-.glance-feature {
-  background-color: #faf8f4;
-  border: 2px solid #5d7767;
-  padding: 16pt 18pt 14pt 18pt;
+/* ── At a Glance ── */
+.glance-section {
+  margin-top: 20pt;
   margin-bottom: 24pt;
 }
 .glance-heading {
   font-family: PTSerif-Bold, PTSerif, Georgia, serif;
-  font-size: 22pt;
+  font-size: 20pt;
   color: #1d2a26;
   margin: 0 0 4pt 0;
 }
@@ -134,33 +132,32 @@ p, ul, ol, pre { margin: 0; padding: 0; }
   font-family: PTSans, Helvetica, Arial, sans-serif;
   font-size: 10pt;
   color: #5e6a66;
-  margin: 0 0 12pt 0;
+  margin: 0 0 10pt 0;
 }
 .glance-table {
   width: 100%;
   border-collapse: collapse;
-  border: none;
 }
 .glance-table td {
-  padding: 5pt 8pt 5pt 0;
+  padding: 4pt 8pt 4pt 0;
   border-bottom: 1px solid #e0dace;
   font-size: 11pt;
   vertical-align: top;
 }
 .glance-table tr:last-child td { border-bottom: none; }
 .glance-key {
-  width: 24%;
+  width: 26%;
   font-family: PTSans-Bold, PTSans, Helvetica, Arial, sans-serif;
-  font-size: 9pt;
-  text-transform: uppercase;
-  color: #5e6a66;
-  padding-right: 6pt;
+  font-size: 11pt;
+  font-weight: bold;
+  color: #1d2a26;
+  padding-right: 8pt;
 }
 .glance-val { color: #1d2a26; }
-.glance-row-highlight td { background-color: #eaefe7; }
+.glance-row-highlight td { background-color: transparent; }
 .glance-row-highlight .glance-val {
   font-family: PTSerif-Bold, PTSerif, Georgia, serif;
-  font-size: 16pt;
+  font-size: 13pt;
   color: #1d2a26;
 }
 
@@ -182,22 +179,29 @@ p, ul, ol, pre { margin: 0; padding: 0; }
 }
 .toc-row-main td {
   padding-top: 14pt;
-  padding-bottom: 5pt;
-  border-bottom: 1px dotted #c8c0b4;
-}
-.toc-row-main:first-child td {
-  padding-top: 0;
+  padding-bottom: 4pt;
+  border-bottom: 1px solid #d0c8bc;
 }
 .toc-row-child td {
-  padding-top: 2pt;
-  padding-bottom: 2pt;
+  padding-top: 1pt;
+  padding-bottom: 1pt;
   border-bottom: none;
 }
 .toc-num {
-  width: 32pt;
+  width: 28pt;
   font-family: PTSans-Bold, PTSans, Helvetica, Arial, sans-serif;
   font-size: 11pt;
   color: #5d7767;
+  vertical-align: top;
+}
+.toc-row-child .toc-num {
+  width: 28pt;
+  padding-left: 22pt;
+  font-family: PTSerif, Georgia, serif;
+  font-style: italic;
+  font-weight: normal;
+  font-size: 11pt;
+  color: #1d2a26;
 }
 .toc-name-main {
   font-family: PTSerif-Bold, PTSerif, Georgia, serif;
@@ -206,10 +210,11 @@ p, ul, ol, pre { margin: 0; padding: 0; }
   padding-right: 8pt;
 }
 .toc-name-child {
-  font-family: PTSans, Helvetica, Arial, sans-serif;
-  font-size: 11.5pt;
-  color: #3d4a46;
-  padding-left: 8pt;
+  font-family: PTSerif, Georgia, serif;
+  font-style: italic;
+  font-size: 11pt;
+  color: #1d2a26;
+  padding-left: 6pt;
   padding-right: 8pt;
 }
 .toc-page {
@@ -224,29 +229,35 @@ p, ul, ol, pre { margin: 0; padding: 0; }
 .section-page { page-break-before: always; padding-top: 4pt; }
 .section-page-first { padding-top: 0; }
 
-.major-section { margin-bottom: 16pt; }
-.content-block { margin-top: 18pt; page-break-inside: avoid; }
-.content-block-flow { margin-top: 18pt; }
+.major-section { margin-bottom: 0; }
+.content-block { margin-top: 0; page-break-inside: avoid; }
+.content-block-flow { margin-top: 0; }
 
 .tab-heading {
   font-family: PTSerif-Bold, PTSerif, Georgia, serif;
   font-size: 24pt;
   color: #1d2a26;
-  margin: 0 0 8pt 0;
+  margin: 0;
+  padding: 0;
+  line-height: 1.1;
 }
 .section-rule {
   border-top: 2px solid #5d7767;
-  margin: 0 0 10pt 0;
+  margin: 0;
+  padding: 0;
   height: 0;
 }
 .subsection-heading {
-  font-family: PTSans-Bold, PTSans, Helvetica, Arial, sans-serif;
-  font-size: 14pt;
+  font-family: PTSerif, Georgia, serif;
+  font-style: italic;
+  font-size: 12pt;
   color: #1d2a26;
-  margin: 0 0 6pt 0;
+  margin: 12pt 0 0 0;
+  padding: 0;
 }
 .section-body-plain {
   padding: 0;
+  margin: 0;
   vertical-align: top;
 }
 
@@ -255,7 +266,13 @@ p, ul, ol, pre { margin: 0; padding: 0; }
   font-size: 10.5pt;
   color: #5e6a66;
   line-height: 1.45;
-  margin: 0;
+  margin: 8pt 0 0 0;
+}
+
+.inline-label {
+  font-family: PTSans-Bold, PTSans, Helvetica, Arial, sans-serif;
+  font-weight: bold;
+  color: #1d2a26;
 }
 
 /* ── Score table ── */
@@ -325,7 +342,7 @@ p, ul, ol, pre { margin: 0; padding: 0; }
   color: #1d2a26;
   margin: 0 0 8pt 0;
 }
-.body-text-tight { margin: 0 0 4pt 0; }
+.body-text-tight { margin: 0 0 3pt 0; }
 .body-text-last { margin-bottom: 0; }
 .body-text-muted {
   font-family: PTSans, Helvetica, Arial, sans-serif;
