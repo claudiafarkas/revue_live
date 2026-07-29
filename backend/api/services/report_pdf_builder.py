@@ -52,10 +52,17 @@ def _esc(value: str) -> str:
     return html.escape(value, quote=True)
 
 
-def _content_block(heading: str, content: str, *, break_before: bool = False) -> str:
+def _content_block(
+    heading: str,
+    content: str,
+    *,
+    break_before: bool = False,
+    allow_flow: bool = False,
+) -> str:
     break_style = " page-break-before: always;" if break_before else ""
+    block_class = "content-block-flow" if allow_flow else "content-block"
     return f"""
-    <div class="content-block" style="{break_style}">
+    <div class="{block_class}" style="{break_style}">
       <table class="section-head-table" cellpadding="0" cellspacing="0"><tr>
         <td class="section-head-cell">{_esc(heading)}</td>
       </tr></table>
@@ -66,14 +73,21 @@ def _content_block(heading: str, content: str, *, break_before: bool = False) ->
     """
 
 
-def _section_header(kicker: str, title: str, lede: str) -> str:
-    return _content_block(
-        kicker,
-        f"""
-      <h3 class="block-title">{_esc(title)}</h3>
-      <p class="block-lede">{_esc(lede)}</p>
-    """,
-    )
+def _main_section_header(title: str, lede: str) -> str:
+    return f"""
+    <div class="content-block">
+      <table class="section-head-table" cellpadding="0" cellspacing="0"><tr>
+        <td class="section-head-cell-main">{_esc(title)}</td>
+      </tr></table>
+      <table class="section-body-table" cellpadding="0" cellspacing="0"><tr>
+        <td class="section-body-cell"><p class="block-lede">{_esc(lede)}</p></td>
+      </tr></table>
+    </div>
+    """
+
+
+def _section_header(_kicker: str, title: str, lede: str) -> str:
+    return _main_section_header(title, lede)
 
 
 def _divider(_light: bool = False) -> str:
@@ -308,7 +322,13 @@ def _format_plain_document(text: str, *, posting: bool = False) -> str:
     )
 
 
-def _format_resume_body(body: str, *, posting: bool = False) -> str:
+def _format_resume_body(
+    body: str,
+    *,
+    posting: bool = False,
+    paragraph_class: str = "doc-paragraph",
+    subheading_class: str = "doc-subheading",
+) -> str:
     header_check = _is_posting_subheader if posting else _is_resume_section_header
     lines = body.split("\n")
     chunks: list[str] = []
@@ -326,7 +346,7 @@ def _format_resume_body(body: str, *, posting: bool = False) -> str:
     def flush_paragraph() -> None:
         nonlocal paragraph_lines
         if paragraph_lines:
-            chunks.append(f'<p class="doc-paragraph">{_esc(" ".join(paragraph_lines))}</p>')
+            chunks.append(f'<p class="{paragraph_class}">{_esc(" ".join(paragraph_lines))}</p>')
             paragraph_lines = []
 
     for line in lines:
@@ -339,7 +359,7 @@ def _format_resume_body(body: str, *, posting: bool = False) -> str:
             flush_bullets()
             flush_paragraph()
             title = stripped.rstrip(":").title() if stripped.isupper() else stripped.rstrip(":")
-            chunks.append(f'<p class="doc-subheading">{_esc(title)}</p>')
+            chunks.append(f'<p class="{subheading_class}">{_esc(title)}</p>')
             continue
         if _is_bullet_line(stripped):
             flush_paragraph()
@@ -416,7 +436,11 @@ def _format_ats_resume(text: str) -> str:
         if current_header:
             title = current_header.rstrip(":").title() if current_header.isupper() else current_header.rstrip(":")
             header_html = f'<p class="ats-section-title">{_esc(title)}</p>'
-        body_html = _format_resume_body("\n".join(current_lines))
+        body_html = _format_resume_body(
+            "\n".join(current_lines),
+            paragraph_class="ats-paragraph",
+            subheading_class="ats-section-title",
+        )
         sections.append(f'<div class="ats-section">{header_html}{body_html}</div>')
         current_header = None
         current_lines = []
@@ -485,26 +509,85 @@ def _build_at_a_glance_table(view: PdfReportView) -> str:
     """
 
 
-def _toc_entries(view: PdfReportView, doc: ReportPdfDocument) -> list[str]:
-    entries = ["Fit overview"]
+def _toc_outline(view: PdfReportView, doc: ReportPdfDocument) -> list[tuple[int, str]]:
+    """Return (level, title) pairs: level 0 = main section, level 1 = subsection."""
+    items: list[tuple[int, str]] = []
+
+    items.append((0, "Fit overview"))
+    items.append((1, "Fit Overview"))
+    if view.fit_scoring:
+        items.append((1, view.fit_scoring.guide_title))
+        items.append((1, "Fit Legend"))
+    items.append((1, "Why This Score"))
+    if view.overview.bio:
+        items.append((1, "Overall Assessment"))
+    items.append((1, "Priority Takeaways"))
+    if view.overview.recommendation_items:
+        items.append((1, "Recommended Next Steps"))
+
     if view.target_role or view.target_role_locked:
-        entries.append("Target role deep-dive")
+        items.append((0, "Target role deep-dive"))
+        if view.target_role:
+            items.append((1, "Role Snapshot"))
+            if view.target_role.positioning_statement:
+                items.append((1, "Positioning Narrative"))
+            if view.target_role.pivot_plan:
+                items.append((1, "4-Week Pivot Plan"))
+            if view.target_role.tailored_tips:
+                items.append((1, "Tailored Tips"))
+        else:
+            items.append((1, "Premium Feature"))
+
     if view.rewrite or view.rewrite_locked:
-        entries.append("Resume rewrite workspace")
+        items.append((0, "Resume rewrite workspace"))
+        if view.rewrite:
+            if view.rewrite.glance:
+                items.append((1, "Recruiter Glance Review"))
+            if view.rewrite.deep_dive:
+                items.append((1, "Deeper Recruiter Read"))
+            if view.rewrite.rewrites:
+                items.append((1, "Rewrite Suggestions"))
+            if view.rewrite.ats_resume_text:
+                items.append((1, "ATS-Friendly Resume Draft"))
+
     if view.interview or view.interview_locked:
-        entries.append("Interview preparation")
-    if _resolve_source_documents(view, doc):
-        entries.append("Your uploaded materials")
-    return entries
+        items.append((0, "Interview preparation"))
+        if view.interview:
+            jd_title = (
+                "Chosen Job Description"
+                if "chosen" in view.interview.source_label.lower()
+                else "Primary Posting"
+            )
+            items.append((1, jd_title))
+            items.append((1, "Interview Paths"))
+            items.append((1, "Personalized For This Role + Your Resume"))
+
+    source = _resolve_source_documents(view, doc)
+    if source:
+        items.append((0, "Your uploaded materials"))
+        if source.resume_text:
+            items.append((1, "Uploaded resume"))
+        for index in range(len(source.postings)):
+            items.append((1, f"Job posting {index + 1}"))
+
+    return items
 
 
 def _build_toc_table(view: PdfReportView, doc: ReportPdfDocument) -> str:
     rows = ""
-    for index, title in enumerate(_toc_entries(view, doc), start=1):
+    main_index = 0
+    for level, title in _toc_outline(view, doc):
+        if level == 0:
+            main_index += 1
+            num_cell = f"{main_index:02d}"
+            name_class = "toc-name-main"
+        else:
+            num_cell = ""
+            name_class = "toc-name-child"
         rows += f"""
         <tr>
-          <td class="toc-num">{index:02d}</td>
-          <td class="toc-name">{_esc(title)}</td>
+          <td class="toc-num">{num_cell}</td>
+          <td class="{name_class}">{_esc(title)}</td>
           <td class="toc-page"></td>
         </tr>
         """
@@ -631,7 +714,7 @@ def _locked_tab(
           "Premium Feature",
           f"""
         <p class="subsection-label">Locked content</p>
-        <h3 class="subsection-title">{_esc(locked_title)}</h3>
+        <p class="subsection-title">{_esc(locked_title)}</p>
         <p class="body-text">{_esc(locked_description)}</p>
         {unlock_markup}
       """,
@@ -889,6 +972,7 @@ def _build_rewrite_tab(view: PdfReportView) -> str:
           {keywords_block}
           {_format_ats_resume(rewrite.ats_resume_text)}
         """,
+            allow_flow=True,
         )
 
     return f"""
@@ -1016,7 +1100,7 @@ def _build_source_documents_tab(view: PdfReportView, source: PdfSourceDocuments)
     return f"""
     <section class="section-page">
       {_section_header('Source Documents Tab', 'Your uploaded materials', 'Original resume and job postings analyzed for this report.')}
-      {_content_block('Uploaded Materials', source_content)}
+      {_content_block('Uploaded Materials', source_content, allow_flow=True)}
     </section>
     """
 

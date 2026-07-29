@@ -237,7 +237,7 @@ def test_build_merged_report_pdf_html_separates_keywords() -> None:
     assert "Fit Level" in html
     assert "Target Role" in html
     assert "Rewrite" in html
-    assert "Interview Prep" in html
+    assert "Interview preparation" in html
     assert "Report ID" in html
     assert "score-table" in html
 

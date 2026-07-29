@@ -208,6 +208,9 @@ def test_pdf_html_is_comprehensive_black_and_white_deliverable() -> None:
     assert "Revue Report" in html
     assert "Table of Contents" in html
     assert "toc-table" in html
+    assert "toc-name-main" in html
+    assert "toc-name-child" in html
+    assert "section-head-cell-main" in html
     assert "At a Glance" in html
     assert "glance-table" in html
     assert "meta-table" in html
@@ -230,7 +233,7 @@ def test_pdf_html_is_comprehensive_black_and_white_deliverable() -> None:
     assert "Technical" in html
     assert "Lead with these strengths" in html
     assert "Questions mapped to this JD" in html
-    assert "Source Documents" in html
+    assert "Your uploaded materials" in html
     assert "Uploaded resume" in html
     assert "Job posting 1" in html
     assert "source-prose" in html
