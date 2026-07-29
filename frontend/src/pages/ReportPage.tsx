@@ -7,6 +7,8 @@ import { ReportUpgradeButton } from '../components/ReportUpgradeButton';
 import { ReportUpsellCards } from '../components/ReportUpsellCards';
 import { InterviewPrepTab } from '../components/report/InterviewPrepTab';
 import { RewriteTab } from '../components/report/RewriteTab';
+import { PremiumTargetPostingPanel } from '../components/report/PremiumTargetPostingPanel';
+import { ReportProcessingModal } from '../components/report/ReportProcessingModal';
 import { SourceDocumentsSection } from '../components/report/SourceDocumentsSection';
 import { TargetRoleTab } from '../components/report/TargetRoleTab';
 import { StepShell } from '../components/StepShell';
@@ -16,8 +18,9 @@ import { useRevue } from '../context/RevueContext';
 import { useAdminReportTierPreview } from '../hooks/useAdminReportTierPreview';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import type { PaidReportTier } from '../types/credits';
-import type { ReportAccessResponse, ReportShareResponse, ReportTabId, ReportUpgradeResponse } from '../types/report';
+import type { ReportAccessResponse, ReportShareResponse, ReportTabId, ReportTargetPostingResponse, ReportUpgradeResponse } from '../types/report';
 import type { PremiumSections, PremiumSectionsGenerateResponse } from '../types/premiumSections';
+import { needsPremiumTargetPostingSelection } from '../utils/reportTargetPosting';
 import { setAdminReportActualTier } from '../utils/adminReportPreview';
 import { applyReportTierPreview } from '../utils/reportAccess';
 import { buildExpandedInterviewPrep } from '../utils/interviewPrep';
@@ -1193,6 +1196,8 @@ export function ReportPage() {
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [isUpgrading, setIsUpgrading] = useState(false);
   const [isGeneratingPremium, setIsGeneratingPremium] = useState(false);
+  const [isSavingTargetPosting, setIsSavingTargetPosting] = useState(false);
+  const [targetPostingError, setTargetPostingError] = useState('');
   const [showFitLegend, setShowFitLegend] = useState(false);
   const [similarPriorReport, setSimilarPriorReport] = useState<{ jobId: string; label: string } | null>(null);
 
@@ -1283,7 +1288,12 @@ export function ReportPage() {
           const loadedSections = getPremiumSections(content.report_json);
           const needed = premiumSectionsNeededForAccess(accessBody.report_tier, accessBody);
           const missing = needed.filter((key) => loadedSections[key]?.status !== 'ready');
-          if (missing.length) {
+          const deferPremiumGeneration = needsPremiumTargetPostingSelection(
+            accessBody.report_tier,
+            content.source_documents?.postings,
+            content.source_documents?.target_posting_index,
+          );
+          if (missing.length && !deferPremiumGeneration) {
             setIsGeneratingPremium(true);
             try {
               const generateResponse = await authenticatedApiFetch(
@@ -1418,6 +1428,20 @@ export function ReportPage() {
 
     return reportAccess;
   }, [reportAccess, credits?.is_admin, adminPreviewTier]);
+
+  const showTargetPostingPicker = useMemo(
+    () =>
+      needsPremiumTargetPostingSelection(
+        effectiveReportAccess?.report_tier,
+        reportContent?.source_documents?.postings,
+        reportContent?.source_documents?.target_posting_index,
+      ),
+    [
+      effectiveReportAccess?.report_tier,
+      reportContent?.source_documents?.postings,
+      reportContent?.source_documents?.target_posting_index,
+    ],
+  );
 
   const matchedKeywords = filterReportKeywords(reportContent?.report_json.highlights?.matched_keywords || []);
   const missingKeywords = filterReportKeywords(reportContent?.report_json.highlights?.missing_keywords || []);
@@ -1654,7 +1678,20 @@ export function ReportPage() {
 
       setReportAccess(body.access);
       await refreshCredits();
-      await generatePremiumSectionsForAccess(body.access);
+      const refreshed = await refreshReportContent();
+      const refreshedContent =
+        refreshed?.body && 'report_json' in refreshed.body ? refreshed.body : reportContent;
+      const shouldPickTargetPosting = needsPremiumTargetPostingSelection(
+        body.report_tier,
+        refreshedContent?.source_documents?.postings,
+        refreshedContent?.source_documents?.target_posting_index,
+      );
+
+      if (!shouldPickTargetPosting) {
+        await generatePremiumSectionsForAccess(body.access);
+      } else {
+        setActiveTab('overview');
+      }
       workflowLog.info('report', 'Report upgraded', {
         jobId: activeJobId,
         previousTier: body.previous_tier,
@@ -1666,6 +1703,48 @@ export function ReportPage() {
       setError(message);
     } finally {
       setIsUpgrading(false);
+    }
+  }
+
+  async function handleConfirmTargetPosting(targetPostingIndex: number) {
+    if (!activeJobId || !reportAccess) {
+      return;
+    }
+
+    setIsSavingTargetPosting(true);
+    setTargetPostingError('');
+
+    try {
+      const response = await authenticatedApiFetch(`/report/${encodeURIComponent(activeJobId)}/target-posting`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ target_posting_index: targetPostingIndex }),
+      });
+      const body = (await readJsonResponse(response)) as ReportTargetPostingResponse | { detail?: string } | null;
+
+      if (!response.ok || !body || !('target_posting_index' in body)) {
+        const detail =
+          body && 'detail' in body && typeof body.detail === 'string'
+            ? body.detail
+            : 'Unable to save target posting selection.';
+        throw new Error(detail);
+      }
+
+      const refreshed = await refreshReportContent();
+      const access = refreshed?.accessBody && 'report_tier' in refreshed.accessBody ? refreshed.accessBody : reportAccess;
+      await generatePremiumSectionsForAccess(access);
+      workflowLog.info('report', 'Target posting saved from overview', {
+        jobId: activeJobId,
+        targetPostingIndex: body.target_posting_index,
+      });
+    } catch (saveError) {
+      const message =
+        saveError instanceof Error ? saveError.message : 'Unable to save target posting selection.';
+      setTargetPostingError(message);
+    } finally {
+      setIsSavingTargetPosting(false);
     }
   }
 
@@ -1950,6 +2029,15 @@ export function ReportPage() {
             </article>
           ) : null}
 
+          {showTargetPostingPicker ? (
+            <PremiumTargetPostingPanel
+              postings={reportContent?.source_documents?.postings || []}
+              onConfirm={handleConfirmTargetPosting}
+              confirming={isSavingTargetPosting}
+              error={targetPostingError}
+            />
+          ) : null}
+
           <SourceDocumentsSection
             resumeText={reportContent?.source_documents?.resume_text}
             postings={reportContent?.source_documents?.postings}
@@ -2029,6 +2117,24 @@ export function ReportPage() {
           </button>
         </div>
       </div>
+
+      <ReportProcessingModal
+        isOpen={isUpgrading || isGeneratingPremium || isSavingTargetPosting}
+        title={
+          isUpgrading
+            ? 'Processing upgrade'
+            : isSavingTargetPosting
+              ? 'Saving your posting selection'
+              : 'Generating premium sections'
+        }
+        message={
+          isUpgrading
+            ? 'Applying your tier upgrade and updating report access. This usually takes a few seconds.'
+            : isSavingTargetPosting
+              ? 'Saving your primary posting choice before generating Premium sections.'
+              : 'Building target-role analysis, rewrite workspace, and interview prep for your report.'
+        }
+      />
     </StepShell>
   );
 }

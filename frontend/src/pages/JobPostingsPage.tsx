@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { StepShell } from '../components/StepShell';
+import { TargetPostingPicker } from '../components/TargetPostingPicker';
 import { TierPickerModal } from '../components/TierPickerModal';
 import { UsageCounter } from '../components/UsageCounter';
 import { useCredits } from '../context/CreditsContext';
@@ -325,41 +326,14 @@ export function JobPostingsPage() {
           })}
 
           {isPremium ? (
-            <fieldset className="target-role-picker">
-              <legend className="target-role-picker__legend">Which role are you targeting most?</legend>
-              <p className="target-role-picker__hint">
-                Revue pre-selects the posting that best matches your other roles. You can change it below.
-              </p>
-              <div className="target-role-picker__options">
-                {postings.map((posting, index) => {
-                  const hasContent = posting.trim().length > 0;
-
-                  return (
-                    <label
-                      key={`target-${index}`}
-                      className={
-                        hasContent
-                          ? 'target-role-picker__option'
-                          : 'target-role-picker__option target-role-picker__option--disabled'
-                      }
-                    >
-                      <input
-                        type="radio"
-                        name="target-posting"
-                        value={index}
-                        checked={targetPostingIndex === index}
-                        disabled={!hasContent}
-                        onChange={() => {
-                          setTargetPostingManual(true);
-                          setTargetPostingIndex(index);
-                        }}
-                      />
-                      <span>Job Posting {index + 1}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
+            <TargetPostingPicker
+              postings={postings}
+              selectedIndex={targetPostingIndex}
+              onSelect={(index) => {
+                setTargetPostingManual(true);
+                setTargetPostingIndex(index);
+              }}
+            />
           ) : null}
 
           <div className="form-actions form-actions--split">

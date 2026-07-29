@@ -108,3 +108,17 @@ class ReportShareResponse(BaseModel):
     share_token: str
     share_path: str
     detail: str = "Share link ready."
+
+
+class ReportTargetPostingRequest(BaseModel):
+    """Choose the primary posting for a Premium report after upgrade."""
+
+    target_posting_index: int = Field(..., ge=0)
+
+
+class ReportTargetPostingResponse(BaseModel):
+    """Confirmation of a saved Premium target posting selection."""
+
+    job_id: str
+    target_posting_index: int
+    detail: str = "Target posting saved."

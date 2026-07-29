@@ -9,6 +9,8 @@ from pydantic import ValidationError
 from api.schemas.credits import (
     ReportAccessResponse,
     ReportShareResponse,
+    ReportTargetPostingRequest,
+    ReportTargetPostingResponse,
     ReportUpgradeRequest,
     ReportUpgradeResponse,
 )
@@ -28,6 +30,7 @@ from api.services.credits import (
     ReportUpgradeError,
     generate_report_share_token,
     get_report_access,
+    set_report_target_posting,
     upgrade_report_tier,
 )
 from api.services.tiers import build_access_map, normalize_report_tier
@@ -171,6 +174,43 @@ def upgrade_report_route(
 		credit_balance=result["credit_balance"],
 		access=access,
 	)
+
+
+@router.post("/{job_id}/target-posting", response_model=ReportTargetPostingResponse)
+def set_report_target_posting_route(
+	job_id: str,
+	payload: ReportTargetPostingRequest,
+	current_user: AuthenticatedUser = Depends(require_verified_user),
+) -> ReportTargetPostingResponse:
+	"""Save the primary posting for a Premium report (e.g. after tier upgrade)."""
+	logger.info(
+		"Report target posting requested: job_id=%s uid=%s index=%s",
+		job_id,
+		current_user.uid,
+		payload.target_posting_index,
+	)
+	try:
+		result = set_report_target_posting(
+			job_id,
+			current_user.uid,
+			payload.target_posting_index,
+		)
+	except ReportUpgradeError as exc:
+		logger.info(
+			"Report target posting rejected: job_id=%s uid=%s reason=%s",
+			job_id,
+			current_user.uid,
+			exc,
+		)
+		raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+	except Exception as exc:
+		logger.exception("Failed to save report target posting: job_id=%s", job_id)
+		raise HTTPException(
+			status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+			detail="Unable to save target posting selection.",
+		) from exc
+
+	return ReportTargetPostingResponse(**result)
 
 
 @router.post("/{job_id}/share", response_model=ReportShareResponse)

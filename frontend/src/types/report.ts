@@ -37,3 +37,9 @@ export type ReportShareResponse = {
   share_path: string;
   detail?: string;
 };
+
+export type ReportTargetPostingResponse = {
+  job_id: string;
+  target_posting_index: number;
+  detail?: string;
+};

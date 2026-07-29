@@ -112,7 +112,7 @@ const testimonials = [
   },
   {
     quote:
-      '"The website is easy to use and very intuitive. I was able to uplaod my 3 job postings and resume and it generate a very clear report."',
+      '"The website is easy to use and very intuitive. I was able to upload my 3 job postings and resume and it generated a very clear report."',
     author: 'Alex C. | Software Engineer Candidate',
   },
 ];

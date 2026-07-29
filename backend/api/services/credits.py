@@ -654,6 +654,89 @@ def upgrade_report_tier(
     }
 
 
+def set_report_target_posting(
+    job_id: str,
+    user_uid: str,
+    target_posting_index: int,
+) -> dict[str, Any]:
+    """Persist the primary posting index for a Premium report."""
+    with psycopg.connect(connection_string()) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT report_tier, expires_at
+                FROM reports
+                WHERE job_id = %s AND user_uid = %s;
+                """,
+                (job_id, user_uid),
+            )
+            row = cur.fetchone()
+            if row is None:
+                raise ReportUpgradeError("Unknown report for current user.", status_code=404)
+
+            report_tier = normalize_report_tier(row[0])
+            expires_at = row[1]
+            if expires_at and expires_at <= _utc_now():
+                raise ReportUpgradeError(
+                    "This report has expired. Generate a new report to continue.",
+                    status_code=410,
+                )
+
+            if tier_rank(report_tier) < tier_rank("premium"):
+                raise ReportUpgradeError(
+                    "Target posting selection requires a Premium report.",
+                    status_code=400,
+                )
+
+            cur.execute(
+                """
+                SELECT COUNT(*)
+                FROM job_postings
+                WHERE job_id = %s;
+                """,
+                (job_id,),
+            )
+            posting_count_row = cur.fetchone()
+            posting_count = int(posting_count_row[0]) if posting_count_row else 0
+            if posting_count == 0:
+                raise ReportUpgradeError("This report has no saved job postings.", status_code=400)
+            if target_posting_index >= posting_count:
+                raise ReportUpgradeError(
+                    f"target_posting_index must be between 0 and {posting_count - 1}.",
+                    status_code=400,
+                )
+
+            cur.execute(
+                """
+                UPDATE job_batches
+                SET target_posting_index = %s
+                WHERE job_id = %s AND user_uid = %s;
+                """,
+                (target_posting_index, job_id, user_uid),
+            )
+            if cur.rowcount == 0:
+                cur.execute(
+                    """
+                    INSERT INTO job_batches (job_id, user_uid, workflow_tier, target_posting_index)
+                    VALUES (%s, %s, %s, %s)
+                    ON CONFLICT (job_id)
+                    DO UPDATE SET target_posting_index = EXCLUDED.target_posting_index;
+                    """,
+                    (job_id, user_uid, report_tier, target_posting_index),
+                )
+
+    logger.info(
+        "Saved report target posting: job_id=%s user_uid=%s target_posting_index=%s",
+        job_id,
+        user_uid,
+        target_posting_index,
+    )
+    return {
+        "job_id": job_id,
+        "target_posting_index": target_posting_index,
+    }
+
+
 def generate_report_share_token(job_id: str, user_uid: str) -> dict[str, str]:
     """Return an existing or newly created share token for a report."""
     with psycopg.connect(connection_string()) as conn:
