@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import html
 import re
+from datetime import datetime, timezone
 from pathlib import Path
 
 from api.schemas.report_pdf import ReportPdfDocument, ReportPdfRewriteEntry, ReportPdfUnlockHint
@@ -47,6 +48,16 @@ _FIT_METRIC_SUBTITLES = {
     ),
 }
 
+# xhtml2pdf often ignores class-based font sizes on nested doc content — inline styles are reliable.
+_READABLE_P_STYLE = (
+    "font-size: 11pt; line-height: 1.65; font-family: PTSans, Helvetica, Arial, sans-serif; "
+    "color: #1d2a26; margin-bottom: 9pt;"
+)
+_READABLE_H_STYLE = (
+    "font-size: 12pt; line-height: 1.5; font-family: PTSerif-Bold, PTSerif, Georgia, serif; "
+    "color: #1d2a26; margin-bottom: 8pt;"
+)
+
 
 def _esc(value: str) -> str:
     return html.escape(value, quote=True)
@@ -63,12 +74,8 @@ def _content_block(
     block_class = "content-block-flow" if allow_flow else "content-block"
     return f"""
     <div class="{block_class}" style="{break_style}">
-      <table class="section-head-table" cellpadding="0" cellspacing="0"><tr>
-        <td class="section-head-cell">{_esc(heading)}</td>
-      </tr></table>
-      <table class="section-body-table" cellpadding="0" cellspacing="0"><tr>
-        <td class="section-body-cell">{content}</td>
-      </tr></table>
+      <p class="section-heading">{_esc(heading)}</p>
+      <div class="section-body-plain">{content}</div>
     </div>
     """
 
@@ -76,12 +83,8 @@ def _content_block(
 def _main_section_header(title: str, lede: str) -> str:
     return f"""
     <div class="content-block">
-      <table class="section-head-table" cellpadding="0" cellspacing="0"><tr>
-        <td class="section-head-cell-main">{_esc(title)}</td>
-      </tr></table>
-      <table class="section-body-table" cellpadding="0" cellspacing="0"><tr>
-        <td class="section-body-cell"><p class="block-lede">{_esc(lede)}</p></td>
-      </tr></table>
+      <p class="tab-heading">{_esc(title)}</p>
+      <p class="block-lede">{_esc(lede)}</p>
     </div>
     """
 
@@ -175,8 +178,11 @@ def _render_chip_list(items: list[str]) -> str:
     cleaned = [item.strip() for item in items if isinstance(item, str) and item.strip()]
     if not cleaned:
         return ""
-    chips = "".join(f'<span class="chip">{_esc(item)}</span>' for item in cleaned)
-    return f'<p class="chip-row">{chips}</p>'
+    rows = "".join(
+        f'<p class="keyword-item" style="{_READABLE_P_STYLE}">&#8226; {_esc(item)}</p>'
+        for item in cleaned
+    )
+    return f'<div class="keyword-list">{rows}</div>'
 
 
 def _render_takeaway_subsection(title: str, items: list[str]) -> str:
@@ -338,7 +344,7 @@ def _format_resume_body(
     def flush_bullets() -> None:
         nonlocal bullet_items
         if bullet_items:
-            items = "".join(f"<li>{_esc(item)}</li>" for item in bullet_items)
+            items = "".join(f'<li style="{_READABLE_P_STYLE}">{_esc(item)}</li>' for item in bullet_items)
             list_class = "bullet-list bullet-list-posting" if posting else "bullet-list bullet-list-compact"
             chunks.append(f'<ul class="{list_class}">{items}</ul>')
             bullet_items = []
@@ -346,7 +352,7 @@ def _format_resume_body(
     def flush_paragraph() -> None:
         nonlocal paragraph_lines
         if paragraph_lines:
-            chunks.append(f'<p class="{paragraph_class}">{_esc(" ".join(paragraph_lines))}</p>')
+            chunks.append(f'<p style="{_READABLE_P_STYLE}">{_esc(" ".join(paragraph_lines))}</p>')
             paragraph_lines = []
 
     for line in lines:
@@ -359,7 +365,7 @@ def _format_resume_body(
             flush_bullets()
             flush_paragraph()
             title = stripped.rstrip(":").title() if stripped.isupper() else stripped.rstrip(":")
-            chunks.append(f'<p class="{subheading_class}">{_esc(title)}</p>')
+            chunks.append(f'<p style="{_READABLE_H_STYLE}">{_esc(title)}</p>')
             continue
         if _is_bullet_line(stripped):
             flush_paragraph()
@@ -394,7 +400,7 @@ def _format_structured_document(text: str, *, posting: bool = False) -> str:
         header_html = ""
         if current_header:
             title = current_header.rstrip(":").title() if current_header.isupper() else current_header.rstrip(":")
-            header_html = f'<p class="doc-section-title">{_esc(title)}</p>'
+            header_html = f'<p style="{_READABLE_H_STYLE}">{_esc(title)}</p>'
         body_html = _format_resume_body("\n".join(current_lines), posting=posting)
         sections.append(f'<div class="doc-section">{header_html}{body_html}</div>')
         current_header = None
@@ -414,8 +420,8 @@ def _format_structured_document(text: str, *, posting: bool = False) -> str:
 
     flush_section()
     if sections:
-        return f'<div class="source-prose">{"".join(sections)}</div>'
-    return f'<div class="source-prose">{_format_plain_document(cleaned, posting=posting)}</div>'
+        return f'<div class="source-prose" style="{_READABLE_P_STYLE}">{"".join(sections)}</div>'
+    return f'<div class="source-prose" style="{_READABLE_P_STYLE}">{_format_plain_document(cleaned, posting=posting)}</div>'
 
 
 def _format_ats_resume(text: str) -> str:
@@ -435,7 +441,7 @@ def _format_ats_resume(text: str) -> str:
         header_html = ""
         if current_header:
             title = current_header.rstrip(":").title() if current_header.isupper() else current_header.rstrip(":")
-            header_html = f'<p class="ats-section-title">{_esc(title)}</p>'
+            header_html = f'<p style="{_READABLE_H_STYLE}">{_esc(title)}</p>'
         body_html = _format_resume_body(
             "\n".join(current_lines),
             paragraph_class="ats-paragraph",
@@ -459,8 +465,8 @@ def _format_ats_resume(text: str) -> str:
 
     flush_section()
     if sections:
-        return f'<div class="ats-resume-doc">{"".join(sections)}</div>'
-    return f'<div class="ats-resume-doc">{_format_plain_document(cleaned)}</div>'
+        return f'<div class="ats-resume-doc" style="{_READABLE_P_STYLE}">{"".join(sections)}</div>'
+    return f'<div class="ats-resume-doc" style="{_READABLE_P_STYLE}">{_format_plain_document(cleaned)}</div>'
 
 
 def _first_nonempty(items: list[str] | None) -> str:
@@ -580,14 +586,16 @@ def _build_toc_table(view: PdfReportView, doc: ReportPdfDocument) -> str:
         if level == 0:
             main_index += 1
             num_cell = f"{main_index:02d}"
-            name_class = "toc-name-main"
+            name_markup = f'<td class="toc-name-main">{_esc(title)}</td>'
+            row_class = "toc-row-main"
         else:
             num_cell = ""
-            name_class = "toc-name-child"
+            name_markup = f'<td class="toc-name-child">&#8226; {_esc(title)}</td>'
+            row_class = "toc-row-child"
         rows += f"""
-        <tr>
+        <tr class="{row_class}">
           <td class="toc-num">{num_cell}</td>
-          <td class="{name_class}">{_esc(title)}</td>
+          {name_markup}
           <td class="toc-page"></td>
         </tr>
         """
@@ -601,26 +609,28 @@ def _build_cover_page(view: PdfReportView, doc: ReportPdfDocument) -> str:
     logo_uri = _logo_data_uri()
     logo_cell = f'<img class="cover-logo" src="{logo_uri}" alt="" />' if logo_uri else ""
 
-    role_family = ""
+    role_line = ""
     if view.target_role and view.target_role.primary_role:
-        role_family = view.target_role.primary_role
+        role_line = f'<p class="cover-meta-line"><strong>Role family:</strong> {_esc(view.target_role.primary_role)}</p>'
     elif view.overview.headline_verdict:
-        role_family = view.overview.headline_verdict[:120]
+        role_line = f'<p class="cover-meta-line"><strong>Summary:</strong> {_esc(view.overview.headline_verdict[:120])}</p>'
 
-    meta_rows = f"""
-      <tr><td class="meta-key">Report ID</td><td class="meta-val">{_esc(view.job_id)}</td></tr>
-      <tr><td class="meta-key">Status</td><td class="meta-val">{_esc(view.status_label)}</td></tr>
-      <tr><td class="meta-key">Report Tier</td><td class="meta-val">{_esc(view.report_tier)}</td></tr>
+    generated_on = datetime.now(timezone.utc).strftime("%B %d, %Y")
+
+    meta_markup = f"""
+    <p class="cover-meta-line"><strong>Report ID:</strong> {_esc(view.job_id)}</p>
+    <p class="cover-meta-line"><strong>Status:</strong> {_esc(view.status_label)}</p>
+    <p class="cover-meta-line"><strong>Report tier:</strong> {_esc(view.report_tier)}</p>
+    <p class="cover-meta-line"><strong>Generated:</strong> {_esc(generated_on)}</p>
+    {role_line}
     """
-    if role_family:
-        meta_rows += f'<tr><td class="meta-key">Role Family</td><td class="meta-val">{_esc(role_family)}</td></tr>'
 
     return f"""
     <table class="cover-lockup-table" cellpadding="0" cellspacing="0"><tr>
       <td>{logo_cell}<span class="cover-wordmark">Revue.ai</span></td>
     </tr></table>
-    <h1 class="cover-title">Revue Report</h1>
-    <table class="meta-table" cellpadding="0" cellspacing="0">{meta_rows}</table>
+    <h1 class="cover-title">Your Revue.ai Report</h1>
+    <div class="cover-meta">{meta_markup}</div>
     {_build_at_a_glance_table(view)}
     {_build_toc_table(view, doc)}
     """
@@ -713,10 +723,12 @@ def _locked_tab(
       {_content_block(
           "Premium Feature",
           f"""
-        <p class="subsection-label">Locked content</p>
-        <p class="subsection-title">{_esc(locked_title)}</p>
-        <p class="body-text">{_esc(locked_description)}</p>
-        {unlock_markup}
+        <div class="accent-panel">
+          <p class="subsection-label">Locked content</p>
+          <p class="subsection-title">{_esc(locked_title)}</p>
+          <p class="body-text">{_esc(locked_description)}</p>
+          {unlock_markup}
+        </div>
       """,
       )}
     </section>
@@ -1125,7 +1137,7 @@ def build_merged_report_pdf_html(doc: ReportPdfDocument) -> str:
 <html>
 <head>
   <meta charset="utf-8" />
-  <title>Revue Report — {_esc(view.job_id)}</title>
+  <title>Your Revue.ai Report — {_esc(view.job_id)}</title>
   <style>{PDF_STYLES}</style>
 </head>
 <body>

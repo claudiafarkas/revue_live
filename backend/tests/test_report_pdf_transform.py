@@ -205,15 +205,19 @@ def test_transform_skips_overlapping_positioning_only() -> None:
 def test_pdf_html_is_comprehensive_black_and_white_deliverable() -> None:
     html = build_merged_report_pdf_html(_rich_pdf_document())
 
-    assert "Revue Report" in html
+    assert "Your Revue.ai Report" in html
     assert "Table of Contents" in html
     assert "toc-table" in html
     assert "toc-name-main" in html
     assert "toc-name-child" in html
-    assert "section-head-cell-main" in html
+    assert "toc-row-main" in html
+    assert "toc-row-child" in html
+    assert "tab-heading" in html
+    assert "section-heading" in html
     assert "At a Glance" in html
     assert "glance-table" in html
-    assert "meta-table" in html
+    assert "cover-meta-line" in html
+    assert "Generated:" in html
     assert "header_content" in html
     assert "footer_content" in html
     assert "pdf:pagenumber" in html
