@@ -212,12 +212,16 @@ def test_pdf_html_is_comprehensive_black_and_white_deliverable() -> None:
     assert "toc-name-child" in html
     assert "toc-row-main" in html
     assert "toc-row-child" in html
+    assert "a." in html
     assert "tab-heading" in html
-    assert "section-heading" in html
+    assert "subsection-heading" in html
+    assert "section-rule" in html
     assert "At a Glance" in html
-    assert "glance-table" in html
+    assert "glance-feature" in html
     assert "cover-meta-line" in html
     assert "Generated:" in html
+    assert "takeaway-subheading" in html
+    assert "content-panel" in html
     assert "header_content" in html
     assert "footer_content" in html
     assert "pdf:pagenumber" in html
@@ -245,7 +249,7 @@ def test_pdf_html_is_comprehensive_black_and_white_deliverable() -> None:
     assert "cover-logo" in html
     assert "score-table" in html
     assert "score-cell-result" in html
-    assert "chip-row" in html
+    assert "keyword-line" in html
     assert "PTSans" in html
     assert "5d7767" in html
     assert "running-meta" not in html

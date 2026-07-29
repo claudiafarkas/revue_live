@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import html
 import re
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -50,13 +51,47 @@ _FIT_METRIC_SUBTITLES = {
 
 # xhtml2pdf often ignores class-based font sizes on nested doc content — inline styles are reliable.
 _READABLE_P_STYLE = (
-    "font-size: 11pt; line-height: 1.65; font-family: PTSans, Helvetica, Arial, sans-serif; "
-    "color: #1d2a26; margin-bottom: 9pt;"
+    "font-size: 11pt; line-height: 1.45; font-family: PTSans, Helvetica, Arial, sans-serif; "
+    "color: #1d2a26; margin-bottom: 4pt;"
 )
 _READABLE_H_STYLE = (
-    "font-size: 12pt; line-height: 1.5; font-family: PTSerif-Bold, PTSerif, Georgia, serif; "
-    "color: #1d2a26; margin-bottom: 8pt;"
+    "font-size: 12pt; line-height: 1.4; font-family: PTSerif-Bold, PTSerif, Georgia, serif; "
+    "color: #1d2a26; margin-bottom: 6pt;"
 )
+
+
+@dataclass(frozen=True)
+class PdfOutlineEntry:
+    level: int
+    main_index: int
+    child_index: int
+    title: str
+
+    @property
+    def main_label(self) -> str:
+        return f"{self.main_index:02d}"
+
+    @property
+    def child_label(self) -> str:
+        if self.level != 1 or self.child_index < 1:
+            return ""
+        return f"{chr(ord('a') + self.child_index - 1)}."
+
+
+def _subsection_labels(outline: list[PdfOutlineEntry]) -> dict[str, str]:
+    labels: dict[str, str] = {}
+    for entry in outline:
+        if entry.level == 1:
+            labels[entry.title] = entry.child_label
+    return labels
+
+
+def _main_section_numbers(outline: list[PdfOutlineEntry]) -> dict[str, str]:
+    numbers: dict[str, str] = {}
+    for entry in outline:
+        if entry.level == 0:
+            numbers[entry.title] = entry.main_label
+    return numbers
 
 
 def _esc(value: str) -> str:
@@ -67,30 +102,34 @@ def _content_block(
     heading: str,
     content: str,
     *,
+    label: str = "",
     break_before: bool = False,
     allow_flow: bool = False,
 ) -> str:
     break_style = " page-break-before: always;" if break_before else ""
     block_class = "content-block-flow" if allow_flow else "content-block"
+    heading_text = f"{label} {_esc(heading)}" if label else _esc(heading)
     return f"""
     <div class="{block_class}" style="{break_style}">
-      <p class="section-heading">{_esc(heading)}</p>
+      <p class="subsection-heading">{heading_text}</p>
       <div class="section-body-plain">{content}</div>
     </div>
     """
 
 
-def _main_section_header(title: str, lede: str) -> str:
+def _main_section_header(title: str, lede: str, *, main_num: str = "") -> str:
+    num_prefix = f"{main_num} · " if main_num else ""
     return f"""
-    <div class="content-block">
-      <p class="tab-heading">{_esc(title)}</p>
+    <div class="major-section">
+      <p class="tab-heading">{num_prefix}{_esc(title)}</p>
+      <div class="section-rule"></div>
       <p class="block-lede">{_esc(lede)}</p>
     </div>
     """
 
 
-def _section_header(_kicker: str, title: str, lede: str) -> str:
-    return _main_section_header(title, lede)
+def _section_header(_kicker: str, title: str, lede: str, *, main_num: str = "") -> str:
+    return _main_section_header(title, lede, main_num=main_num)
 
 
 def _divider(_light: bool = False) -> str:
@@ -174,24 +213,25 @@ def _is_posting_subheader(line: str) -> bool:
     return stripped.endswith(":") and len(stripped.split()) <= 12
 
 
-def _render_chip_list(items: list[str]) -> str:
+def _render_keyword_line(items: list[str]) -> str:
     cleaned = [item.strip() for item in items if isinstance(item, str) and item.strip()]
     if not cleaned:
         return ""
-    rows = "".join(
-        f'<p class="keyword-item" style="{_READABLE_P_STYLE}">&#8226; {_esc(item)}</p>'
-        for item in cleaned
-    )
-    return f'<div class="keyword-list">{rows}</div>'
+    return f'<p class="keyword-line">{", ".join(_esc(item) for item in cleaned)}</p>'
 
 
 def _render_takeaway_subsection(title: str, items: list[str]) -> str:
     if not items:
         return ""
+    avg_len = sum(len(item) for item in items) / len(items)
+    if avg_len < 40:
+        body = _render_keyword_line(items)
+    else:
+        body = "".join(f'<p class="body-text body-text-tight">{_esc(item)}</p>' for item in items)
     return f"""
     <div class="takeaway-block">
-      <p class="subsection-label">{_esc(title)}</p>
-      <div class="takeaway-panel">{_render_chip_list(items)}</div>
+      <p class="takeaway-subheading">{_esc(title)}</p>
+      {body}
     </div>
     """
 
@@ -221,7 +261,11 @@ def _fit_formula_markup(summary: dict[str, str]) -> str:
     """
 
 
-def _fit_scoring_markup(fit: PdfFitScoringView, combined_fit_score: str) -> str:
+def _fit_scoring_markup(
+    fit: PdfFitScoringView,
+    combined_fit_score: str,
+    labels: dict[str, str],
+) -> str:
     band_rows = ""
     for band in fit.fit_bands:
         active = ' class="fit-band-active"' if band.is_active else ""
@@ -261,13 +305,14 @@ def _fit_scoring_markup(fit: PdfFitScoringView, combined_fit_score: str) -> str:
 
     guide_block = _content_block(
         fit.guide_title,
-        f'<p class="body-text">{_esc(fit.guide_body)}</p>',
+        f'<p class="body-text body-text-tight">{_esc(fit.guide_body)}</p>',
+        label=labels.get(fit.guide_title, ""),
     )
 
     legend_block = _content_block(
         "Fit Legend",
         f"""
-      <p class="body-text">{_esc(fit.legend_summary)}</p>
+      <p class="body-text body-text-tight">{_esc(fit.legend_summary)}</p>
       {legend_tracks}
       <table class="fit-band-table">
         <thead>
@@ -281,8 +326,9 @@ def _fit_scoring_markup(fit: PdfFitScoringView, combined_fit_score: str) -> str:
         </thead>
         <tbody>{band_rows}</tbody>
       </table>
-      <p class="body-text">{_esc(' '.join(guidance_parts))}</p>
+      <p class="body-text body-text-tight body-text-last">{_esc(' '.join(guidance_parts))}</p>
     """,
+        label=labels.get("Fit Legend", ""),
     )
 
     return guide_block + legend_block
@@ -292,7 +338,11 @@ def _format_body_paragraphs(body: str) -> str:
     parts = [part.strip() for part in body.split("\n\n") if part.strip()]
     if not parts:
         parts = [body.strip()] if body.strip() else []
-    return "".join(f'<p class="body-text">{_esc(part)}</p>' for part in parts)
+    chunks = []
+    for index, part in enumerate(parts):
+        last_class = " body-text-last" if index == len(parts) - 1 else ""
+        chunks.append(f'<p class="body-text body-text-tight{last_class}">{_esc(part)}</p>')
+    return "".join(chunks)
 
 
 def _is_bullet_line(line: str) -> bool:
@@ -510,87 +560,104 @@ def _build_at_a_glance_table(view: PdfReportView) -> str:
         </tr>
         """
     return f"""
-    <p class="glance-heading">At a Glance</p>
-    <table class="glance-table" cellpadding="0" cellspacing="0">{rows}</table>
+    <div class="glance-feature">
+      <p class="glance-heading">At a Glance</p>
+      <p class="glance-subtitle">Your fit snapshot — the headline numbers from this report.</p>
+      <table class="glance-table" cellpadding="0" cellspacing="0">{rows}</table>
+    </div>
     """
 
 
-def _toc_outline(view: PdfReportView, doc: ReportPdfDocument) -> list[tuple[int, str]]:
-    """Return (level, title) pairs: level 0 = main section, level 1 = subsection."""
-    items: list[tuple[int, str]] = []
+def _build_report_outline(view: PdfReportView, doc: ReportPdfDocument) -> list[PdfOutlineEntry]:
+    items: list[PdfOutlineEntry] = []
+    main_index = 0
+    child_index = 0
 
-    items.append((0, "Fit overview"))
-    items.append((1, "Fit Overview"))
+    def add_main(title: str) -> None:
+        nonlocal main_index, child_index
+        main_index += 1
+        child_index = 0
+        items.append(PdfOutlineEntry(0, main_index, 0, title))
+
+    def add_child(title: str) -> None:
+        nonlocal child_index
+        child_index += 1
+        items.append(PdfOutlineEntry(1, main_index, child_index, title))
+
+    add_main("Fit overview")
+    add_child("Fit Overview")
     if view.fit_scoring:
-        items.append((1, view.fit_scoring.guide_title))
-        items.append((1, "Fit Legend"))
-    items.append((1, "Why This Score"))
+        add_child(view.fit_scoring.guide_title)
+        add_child("Fit Legend")
+    add_child("Why This Score")
     if view.overview.bio:
-        items.append((1, "Overall Assessment"))
-    items.append((1, "Priority Takeaways"))
+        add_child("Overall Assessment")
+    add_child("Priority Takeaways")
     if view.overview.recommendation_items:
-        items.append((1, "Recommended Next Steps"))
+        add_child("Recommended Next Steps")
 
     if view.target_role or view.target_role_locked:
-        items.append((0, "Target role deep-dive"))
+        add_main("Target role deep-dive")
         if view.target_role:
-            items.append((1, "Role Snapshot"))
+            add_child("Role Snapshot")
             if view.target_role.positioning_statement:
-                items.append((1, "Positioning Narrative"))
+                add_child("Positioning Narrative")
             if view.target_role.pivot_plan:
-                items.append((1, "4-Week Pivot Plan"))
+                add_child("4-Week Pivot Plan")
             if view.target_role.tailored_tips:
-                items.append((1, "Tailored Tips"))
+                add_child("Tailored Tips")
         else:
-            items.append((1, "Premium Feature"))
+            add_child("Premium Feature")
 
     if view.rewrite or view.rewrite_locked:
-        items.append((0, "Resume rewrite workspace"))
+        add_main("Resume rewrite workspace")
         if view.rewrite:
             if view.rewrite.glance:
-                items.append((1, "Recruiter Glance Review"))
+                add_child("Recruiter Glance Review")
             if view.rewrite.deep_dive:
-                items.append((1, "Deeper Recruiter Read"))
+                add_child("Deeper Recruiter Read")
             if view.rewrite.rewrites:
-                items.append((1, "Rewrite Suggestions"))
+                add_child("Rewrite Suggestions")
             if view.rewrite.ats_resume_text:
-                items.append((1, "ATS-Friendly Resume Draft"))
+                add_child("ATS-Friendly Resume Draft")
+        else:
+            add_child("Premium Feature")
 
     if view.interview or view.interview_locked:
-        items.append((0, "Interview preparation"))
+        add_main("Interview preparation")
         if view.interview:
             jd_title = (
                 "Chosen Job Description"
                 if "chosen" in view.interview.source_label.lower()
                 else "Primary Posting"
             )
-            items.append((1, jd_title))
-            items.append((1, "Interview Paths"))
-            items.append((1, "Personalized For This Role + Your Resume"))
+            add_child(jd_title)
+            add_child("Interview Paths")
+            add_child("Personalized For This Role + Your Resume")
+        else:
+            add_child("Premium Feature")
 
     source = _resolve_source_documents(view, doc)
     if source:
-        items.append((0, "Your uploaded materials"))
+        add_main("Your uploaded materials")
         if source.resume_text:
-            items.append((1, "Uploaded resume"))
+            add_child("Uploaded resume")
         for index in range(len(source.postings)):
-            items.append((1, f"Job posting {index + 1}"))
+            add_child(f"Job posting {index + 1}")
 
     return items
 
 
-def _build_toc_table(view: PdfReportView, doc: ReportPdfDocument) -> str:
+def _build_toc_table(outline: list[PdfOutlineEntry]) -> str:
     rows = ""
-    main_index = 0
-    for level, title in _toc_outline(view, doc):
-        if level == 0:
-            main_index += 1
-            num_cell = f"{main_index:02d}"
-            name_markup = f'<td class="toc-name-main">{_esc(title)}</td>'
+    for entry in outline:
+        if entry.level == 0:
+            num_cell = entry.main_label
+            name_markup = f'<td class="toc-name-main">{_esc(entry.title)}</td>'
             row_class = "toc-row-main"
         else:
-            num_cell = ""
-            name_markup = f'<td class="toc-name-child">&#8226; {_esc(title)}</td>'
+            num_cell = entry.child_label
+            name_markup = f'<td class="toc-name-child">{_esc(entry.title)}</td>'
             row_class = "toc-row-child"
         rows += f"""
         <tr class="{row_class}">
@@ -605,7 +672,7 @@ def _build_toc_table(view: PdfReportView, doc: ReportPdfDocument) -> str:
     """
 
 
-def _build_cover_page(view: PdfReportView, doc: ReportPdfDocument) -> str:
+def _build_cover_page(view: PdfReportView, outline: list[PdfOutlineEntry]) -> str:
     logo_uri = _logo_data_uri()
     logo_cell = f'<img class="cover-logo" src="{logo_uri}" alt="" />' if logo_uri else ""
 
@@ -632,7 +699,7 @@ def _build_cover_page(view: PdfReportView, doc: ReportPdfDocument) -> str:
     <h1 class="cover-title">Your Revue.ai Report</h1>
     <div class="cover-meta">{meta_markup}</div>
     {_build_at_a_glance_table(view)}
-    {_build_toc_table(view, doc)}
+    {_build_toc_table(outline)}
     """
 
 
@@ -642,7 +709,7 @@ def _resolve_source_documents(view: PdfReportView, doc: ReportPdfDocument) -> Pd
     return _build_source_documents(doc)
 
 
-def _build_overview_tab(view: PdfReportView) -> str:
+def _build_overview_tab(view: PdfReportView, labels: dict[str, str], *, main_num: str) -> str:
     overview = view.overview
     bullets_markup = "".join(f"<li>{_esc(item)}</li>" for item in overview.highlight_bullets)
 
@@ -657,22 +724,32 @@ def _build_overview_tab(view: PdfReportView) -> str:
         bio_markup = _content_block(
             "Overall Assessment",
             _format_body_paragraphs(overview.bio),
+            label=labels.get("Overall Assessment", ""),
         )
 
-    fit_markup = _fit_scoring_markup(view.fit_scoring, view.report_summary["combined_fit_score"]) if view.fit_scoring else ""
+    fit_markup = (
+        _fit_scoring_markup(view.fit_scoring, view.report_summary["combined_fit_score"], labels)
+        if view.fit_scoring
+        else ""
+    )
 
     takeaways_content = f"""
-      <ul class="bullet-list">{bullets_markup}</ul>
+      <ul class="bullet-list bullet-list-tight">{bullets_markup}</ul>
       {takeaway_sections}
     """
-    takeaways_block = _content_block("Priority Takeaways", takeaways_content)
+    takeaways_block = _content_block(
+        "Priority Takeaways",
+        takeaways_content,
+        label=labels.get("Priority Takeaways", ""),
+    )
 
     rec_block = ""
     if overview.recommendation_items:
         rec_items = "".join(f"<li>{_esc(item)}</li>" for item in overview.recommendation_items)
         rec_block = _content_block(
             "Recommended Next Steps",
-            f'<ul class="bullet-list">{rec_items}</ul>',
+            f'<ul class="bullet-list bullet-list-tight">{rec_items}</ul>',
+            label=labels.get("Recommended Next Steps", ""),
         )
 
     fit_overview_block = _content_block(
@@ -681,16 +758,18 @@ def _build_overview_tab(view: PdfReportView) -> str:
       {_fit_formula_markup(view.report_summary)}
       <p class="verdict">{_esc(overview.headline_verdict)}</p>
     """,
+        label=labels.get("Fit Overview", ""),
     )
 
     why_block = _content_block(
         "Why This Score",
-        f'<p class="body-text">{_esc(overview.why_explanation)}</p>',
+        f'<p class="body-text body-text-tight body-text-last">{_esc(overview.why_explanation)}</p>',
+        label=labels.get("Why This Score", ""),
     )
 
     return f"""
     <section class="section-page section-page-first">
-      {_section_header('Overview Tab', 'Fit overview', 'Your scores, assessment, and priority actions. Later sections add role-specific detail without repeating this context.')}
+      {_section_header('Overview Tab', 'Fit overview', 'Your scores, assessment, and priority actions. Later sections add role-specific detail without repeating this context.', main_num=main_num)}
       {fit_overview_block}
       {fit_markup}
       {why_block}
@@ -710,6 +789,8 @@ def _locked_tab(
     locked_title: str,
     locked_description: str,
     hint: ReportPdfUnlockHint | None,
+    labels: dict[str, str],
+    main_num: str,
 ) -> str:
     unlock_markup = ""
     if hint:
@@ -719,17 +800,18 @@ def _locked_tab(
         )
     return f"""
     <section class="section-page">
-      {_section_header(kicker, title, lede)}
+      {_section_header(kicker, title, lede, main_num=main_num)}
       {_content_block(
           "Premium Feature",
           f"""
-        <div class="accent-panel">
-          <p class="subsection-label">Locked content</p>
+        <div class="content-panel">
+          <p class="body-text-muted">Locked content</p>
           <p class="subsection-title">{_esc(locked_title)}</p>
-          <p class="body-text">{_esc(locked_description)}</p>
+          <p class="body-text body-text-tight body-text-last">{_esc(locked_description)}</p>
           {unlock_markup}
         </div>
       """,
+          label=labels.get("Premium Feature", ""),
       )}
     </section>
     """
@@ -748,8 +830,8 @@ def _role_snapshot_inner(role_view: PdfTargetRoleView) -> str:
             for sim in role_view.posting_similarities
         )
         posting_sims = f"""
-        <p class="subsection-label" style="margin-top:10px;">Posting similarity scores</p>
-        <ul class="bullet-list">{items}</ul>
+        <p class="takeaway-subheading">Posting similarity scores</p>
+        <ul class="bullet-list bullet-list-tight">{items}</ul>
         """
 
     summary = ""
@@ -759,7 +841,7 @@ def _role_snapshot_inner(role_view: PdfTargetRoleView) -> str:
     role_family = ""
     if role_view.primary_role:
         role_family = f"""
-        <p class="subsection-label">Identified role family</p>
+        <p class="takeaway-subheading">Identified role family</p>
         <p class="role-family">{_esc(role_view.primary_role)}</p>
         """
 
@@ -778,7 +860,7 @@ def _role_snapshot_inner(role_view: PdfTargetRoleView) -> str:
     """
 
 
-def _build_target_role_tab(view: PdfReportView) -> str:
+def _build_target_role_tab(view: PdfReportView, labels: dict[str, str], *, main_num: str) -> str:
     if view.target_role_locked:
         locked = view.target_role_locked
         return _locked_tab(
@@ -789,6 +871,8 @@ def _build_target_role_tab(view: PdfReportView) -> str:
             locked_title=locked["title"],
             locked_description=locked["description"],
             hint=view.unlock_hints.get("target_role"),
+            labels=labels,
+            main_num=main_num,
         )
 
     role_view = view.target_role
@@ -801,6 +885,8 @@ def _build_target_role_tab(view: PdfReportView) -> str:
             locked_title="Role guidance unavailable",
             locked_description="We could not infer role guidance for this report yet.",
             hint=None,
+            labels=labels,
+            main_num=main_num,
         )
 
     pivot_markup = ""
@@ -810,14 +896,18 @@ def _build_target_role_tab(view: PdfReportView) -> str:
             action_markup = "".join(f"<li>{_esc(action)}</li>" for action in milestone.actions)
             cards.append(
                 f"""
-                <div class="numbered-item">
-                  <p class="numbered-item-title">{index}. {_esc(milestone.phase)} · {_esc(milestone.timeframe)}</p>
-                  <p class="body-text">{_esc(milestone.focus)}</p>
-                  {f'<ul class="bullet-list bullet-list-compact">{action_markup}</ul>' if action_markup else ''}
+                <div class="content-panel">
+                  <p class="panel-item-title">{index}. {_esc(milestone.phase)} · {_esc(milestone.timeframe)}</p>
+                  <p class="body-text body-text-tight">{_esc(milestone.focus)}</p>
+                  {f'<ul class="bullet-list bullet-list-tight">{action_markup}</ul>' if action_markup else ''}
                 </div>
                 """
             )
-        pivot_markup = _content_block("4-Week Pivot Plan", "".join(cards))
+        pivot_markup = _content_block(
+            "4-Week Pivot Plan",
+            "".join(cards),
+            label=labels.get("4-Week Pivot Plan", ""),
+        )
 
     tips_markup = ""
     if role_view.tailored_tips:
@@ -825,27 +915,36 @@ def _build_target_role_tab(view: PdfReportView) -> str:
         for index, tip in enumerate(role_view.tailored_tips, start=1):
             tip_cards.append(
                 f"""
-                <div class="numbered-item">
-                  <p class="numbered-item-title">{index}. {_esc(tip.get('area', ''))}</p>
-                  <p class="body-text">{_esc(tip.get('tip', ''))}</p>
-                  {f'<p class="body-text"><strong>Proof prompt:</strong> {_esc(tip.get("evidence_prompt", ""))}</p>' if tip.get('evidence_prompt') else ''}
+                <div class="content-panel">
+                  <p class="panel-item-title">{index}. {_esc(tip.get('area', ''))}</p>
+                  <p class="body-text body-text-tight">{_esc(tip.get('tip', ''))}</p>
+                  {f'<p class="body-text body-text-tight body-text-last"><strong>Proof prompt:</strong> {_esc(tip.get("evidence_prompt", ""))}</p>' if tip.get('evidence_prompt') else ''}
                 </div>
                 """
             )
-        tips_markup = _content_block("Tailored Tips", "".join(tip_cards))
+        tips_markup = _content_block(
+            "Tailored Tips",
+            "".join(tip_cards),
+            label=labels.get("Tailored Tips", ""),
+        )
 
     positioning_markup = ""
     if role_view.positioning_statement:
         positioning_markup = _content_block(
             "Positioning Narrative",
             _format_body_paragraphs(role_view.positioning_statement),
+            label=labels.get("Positioning Narrative", ""),
         )
 
-    snapshot_block = _content_block("Role Snapshot", _role_snapshot_inner(role_view))
+    snapshot_block = _content_block(
+        "Role Snapshot",
+        _role_snapshot_inner(role_view),
+        label=labels.get("Role Snapshot", ""),
+    )
 
     return f"""
     <section class="section-page">
-      {_section_header('Target Role Tab', 'Target role deep-dive', 'Positioning, posting fit, and pivot actions — bio and score context are in Overview.')}
+      {_section_header('Target Role Tab', 'Target role deep-dive', 'Positioning, posting fit, and pivot actions — bio and score context are in Overview.', main_num=main_num)}
       <p class="verdict">{_esc(role_view.verdict)}</p>
       {snapshot_block}
       {positioning_markup}
@@ -855,7 +954,7 @@ def _build_target_role_tab(view: PdfReportView) -> str:
     """
 
 
-def _recruiter_glance_markup(glance: PdfRecruiterGlanceView) -> str:
+def _recruiter_glance_markup(glance: PdfRecruiterGlanceView, labels: dict[str, str]) -> str:
     signals_markup = ""
     if glance.signals:
         signal_rows = ""
@@ -873,26 +972,33 @@ def _recruiter_glance_markup(glance: PdfRecruiterGlanceView) -> str:
     content = f"""
     <p><span class="recruiter-score-num">{_esc(glance.overall)}</span>
        <span class="recruiter-score-label">{_esc(glance.label)}</span></p>
-    <p class="body-text">{_esc(glance.headline)}</p>
+    <p class="body-text body-text-tight">{_esc(glance.headline)}</p>
     {signals_markup}
     """
-    return _content_block("Recruiter Glance Review", content)
+    return _content_block(
+        "Recruiter Glance Review",
+        content,
+        label=labels.get("Recruiter Glance Review", ""),
+    )
 
 
-def _recruiter_deep_dive_markup(deep_dive: PdfRecruiterDeepDive) -> str:
+def _recruiter_deep_dive_markup(deep_dive: PdfRecruiterDeepDive, labels: dict[str, str]) -> str:
     sections_markup = ""
     for index, section in enumerate(deep_dive.sections, start=1):
         sections_markup += f"""
-        <div class="numbered-item">
-          <p class="numbered-item-title">{index}. {_esc(section.title)}</p>
-          <p class="body-text"><strong>Assessment:</strong> {_esc(section.assessment)}</p>
-          <p class="body-text"><strong>Fix:</strong> {_esc(section.fix)}</p>
+        <div class="content-panel">
+          <p class="panel-item-title">{index}. {_esc(section.title)}</p>
+          <p class="body-text body-text-tight"><strong>Assessment:</strong> {_esc(section.assessment)}</p>
+          <p class="body-text body-text-tight body-text-last"><strong>Fix:</strong> {_esc(section.fix)}</p>
         </div>
         """
-    summary = f'<p class="body-text">{_esc(deep_dive.summary)}</p>' if deep_dive.summary else ""
+    summary = (
+        f'<p class="body-text body-text-tight">{_esc(deep_dive.summary)}</p>' if deep_dive.summary else ""
+    )
     return _content_block(
         "Deeper Recruiter Read",
         f"{summary}{sections_markup}",
+        label=labels.get("Deeper Recruiter Read", ""),
     )
 
 
@@ -909,18 +1015,18 @@ def _rewrite_entries_markup(rewrites: list) -> str:
             continue
         chunks.append(
             f"""
-            <div class="numbered-item">
-              <p class="numbered-item-title">{index}. Rewrite suggestion</p>
-              <p class="body-text"><span class="rewrite-tag">Current</span> <em>{_esc(before)}</em></p>
-              <p class="body-text"><span class="rewrite-tag">Updated</span> {_esc(after)}</p>
-              <p class="rewrite-why">Why this helps: {_esc(why)}</p>
+            <div class="content-panel">
+              <p class="panel-item-title">{index}. Rewrite suggestion</p>
+              <p class="body-text body-text-tight"><span class="rewrite-tag">Current</span> <em>{_esc(before)}</em></p>
+              <p class="body-text body-text-tight"><span class="rewrite-tag">Updated</span> {_esc(after)}</p>
+              <p class="rewrite-why body-text-last">Why this helps: {_esc(why)}</p>
             </div>
             """
         )
     return "".join(chunks)
 
 
-def _build_rewrite_tab(view: PdfReportView) -> str:
+def _build_rewrite_tab(view: PdfReportView, labels: dict[str, str], *, main_num: str) -> str:
     if view.rewrite_locked:
         locked = view.rewrite_locked
         return _locked_tab(
@@ -931,6 +1037,8 @@ def _build_rewrite_tab(view: PdfReportView) -> str:
             locked_title=locked["title"],
             locked_description=locked["description"],
             hint=view.unlock_hints.get("rewrite"),
+            labels=labels,
+            main_num=main_num,
         )
 
     rewrite = view.rewrite
@@ -943,6 +1051,8 @@ def _build_rewrite_tab(view: PdfReportView) -> str:
             locked_title="Rewrite unavailable",
             locked_description="We could not generate rewrite pairs for this report.",
             hint=None,
+            labels=labels,
+            main_num=main_num,
         )
 
     has_content = bool(
@@ -957,39 +1067,43 @@ def _build_rewrite_tab(view: PdfReportView) -> str:
             locked_title="Rewrite unavailable",
             locked_description="We could not generate rewrite pairs for this report.",
             hint=None,
+            labels=labels,
+            main_num=main_num,
         )
 
-    glance_markup = _recruiter_glance_markup(rewrite.glance) if rewrite.glance else ""
-    deep_dive_markup = _recruiter_deep_dive_markup(rewrite.deep_dive) if rewrite.deep_dive else ""
+    glance_markup = _recruiter_glance_markup(rewrite.glance, labels) if rewrite.glance else ""
+    deep_dive_markup = _recruiter_deep_dive_markup(rewrite.deep_dive, labels) if rewrite.deep_dive else ""
 
     rewrites_markup = ""
     if rewrite.rewrites:
         rewrites_markup = _content_block(
             "Rewrite Suggestions",
             _rewrite_entries_markup(rewrite.rewrites),
+            label=labels.get("Rewrite Suggestions", ""),
         )
 
     ats_markup = ""
     if rewrite.ats_resume_text:
         notes = "".join(f"<li>{_esc(note)}</li>" for note in rewrite.formatting_notes)
-        notes_block = f'<ul class="bullet-list bullet-list-compact">{notes}</ul>' if notes else ""
+        notes_block = f'<ul class="bullet-list bullet-list-tight">{notes}</ul>' if notes else ""
         keywords_block = ""
         if rewrite.keywords_added:
-            keywords_block = f'<p class="body-text"><strong>Keywords to surface explicitly:</strong> {_esc(", ".join(rewrite.keywords_added))}</p>'
+            keywords_block = f'<p class="body-text body-text-tight"><strong>Keywords to surface explicitly:</strong> {_esc(", ".join(rewrite.keywords_added))}</p>'
         ats_markup = _content_block(
             "ATS-Friendly Resume Draft",
             f"""
-          <p class="body-text">Generated from your uploaded resume, premium rewrites, and posting keyword gaps.</p>
+          <p class="body-text body-text-tight">Generated from your uploaded resume, premium rewrites, and posting keyword gaps.</p>
           {notes_block}
           {keywords_block}
           {_format_ats_resume(rewrite.ats_resume_text)}
         """,
+            label=labels.get("ATS-Friendly Resume Draft", ""),
             allow_flow=True,
         )
 
     return f"""
     <section class="section-page">
-      {_section_header('Rewrite Tab', 'Resume rewrite workspace', 'Recruiter diagnostics, bullet rewrites, and ATS-ready draft.')}
+      {_section_header('Rewrite Tab', 'Resume rewrite workspace', 'Recruiter diagnostics, bullet rewrites, and ATS-ready draft.', main_num=main_num)}
       <p class="verdict">{_esc(rewrite.verdict)}</p>
       {glance_markup}
       {deep_dive_markup}
@@ -1005,13 +1119,13 @@ def _interview_question_block(title: str, items: list[str]) -> str:
     list_markup = "".join(f"<li>{_esc(item)}</li>" for item in items)
     return f"""
     <div class="interview-path">
-      <h4>{_esc(title)}</h4>
-      <ul class="bullet-list bullet-list-compact">{list_markup}</ul>
+      <p class="path-title">{_esc(title)}</p>
+      <ul class="bullet-list bullet-list-tight">{list_markup}</ul>
     </div>
     """
 
 
-def _build_interview_tab(view: PdfReportView) -> str:
+def _build_interview_tab(view: PdfReportView, labels: dict[str, str], *, main_num: str) -> str:
     if view.interview_locked:
         locked = view.interview_locked
         return _locked_tab(
@@ -1022,6 +1136,8 @@ def _build_interview_tab(view: PdfReportView) -> str:
             locked_title=locked["title"],
             locked_description=locked["description"],
             hint=view.unlock_hints.get("interview"),
+            labels=labels,
+            main_num=main_num,
         )
 
     interview = view.interview
@@ -1034,6 +1150,8 @@ def _build_interview_tab(view: PdfReportView) -> str:
             locked_title="Interview prep unavailable",
             locked_description="We could not generate interview prep for this report yet.",
             hint=None,
+            labels=labels,
+            main_num=main_num,
         )
 
     paths_markup = "".join(
@@ -1049,8 +1167,8 @@ def _build_interview_tab(view: PdfReportView) -> str:
     jd_markup = ""
     if interview.jd_preview:
         jd_content = f"""
-      <p class="subsection-label">{_esc(interview.source_label)}</p>
-      <p class="jd-role">{_esc(interview.role_title)}</p>
+      <p class="body-text-muted">Based on your primary posting for this report.</p>
+      <p class="path-title">{_esc(interview.role_title)}</p>
       {_format_structured_document(interview.jd_preview)}
     """
         jd_title = (
@@ -1061,22 +1179,28 @@ def _build_interview_tab(view: PdfReportView) -> str:
         jd_markup = _content_block(
             jd_title,
             jd_content,
+            label=labels.get(jd_title, ""),
         )
 
     paths_content = f"""
-      <p class="body-text">Rehearse both domain-depth and behavioral questions tailored to this role and your resume.</p>
+      <p class="body-text body-text-tight">Rehearse both domain-depth and behavioral questions tailored to this role and your resume.</p>
       {paths_markup}
     """
-    paths_block = _content_block("Interview Paths", paths_content)
+    paths_block = _content_block(
+        "Interview Paths",
+        paths_content,
+        label=labels.get("Interview Paths", ""),
+    )
 
     personalized_block = _content_block(
         "Personalized For This Role + Your Resume",
         personalized_markup,
+        label=labels.get("Personalized For This Role + Your Resume", ""),
     )
 
     return f"""
     <section class="section-page">
-      {_section_header('Interview Prep Tab', 'Interview preparation', 'Technical and behavioral paths personalized to your chosen posting and resume.')}
+      {_section_header('Interview Prep Tab', 'Interview preparation', 'Technical and behavioral paths personalized to your chosen posting and resume.', main_num=main_num)}
       <p class="verdict">{_esc(interview.verdict)}</p>
       {jd_markup}
       {paths_block}
@@ -1085,12 +1209,19 @@ def _build_interview_tab(view: PdfReportView) -> str:
     """
 
 
-def _build_source_documents_tab(view: PdfReportView, source: PdfSourceDocuments) -> str:
+def _build_source_documents_tab(
+    view: PdfReportView,
+    source: PdfSourceDocuments,
+    labels: dict[str, str],
+    *,
+    main_num: str,
+) -> str:
     resume_markup = ""
     if source.resume_text:
+        resume_label = labels.get("Uploaded resume", "")
         resume_markup = f"""
         <div class="source-block source-block-first">
-          <p class="source-block-title">Uploaded resume</p>
+          <p class="subsection-heading">{f"{resume_label} " if resume_label else ""}Uploaded resume</p>
           {_format_structured_document(source.resume_text)}
         </div>
         """
@@ -1098,9 +1229,11 @@ def _build_source_documents_tab(view: PdfReportView, source: PdfSourceDocuments)
     postings_markup = ""
     for index, posting in enumerate(source.postings):
         target_note = " (target posting)" if source.target_posting_index == index else ""
+        posting_title = f"Job posting {index + 1}"
+        label = labels.get(posting_title, "")
         postings_markup += f"""
         <div class="source-block">
-          <p class="source-block-title">Job posting {index + 1}{target_note}</p>
+          <p class="subsection-heading">{f"{label} " if label else ""}{posting_title}{target_note}</p>
           {_format_structured_document(posting, posting=True)}
         </div>
         """
@@ -1111,8 +1244,8 @@ def _build_source_documents_tab(view: PdfReportView, source: PdfSourceDocuments)
     source_content = resume_markup + postings_markup
     return f"""
     <section class="section-page">
-      {_section_header('Source Documents Tab', 'Your uploaded materials', 'Original resume and job postings analyzed for this report.')}
-      {_content_block('Uploaded Materials', source_content, allow_flow=True)}
+      {_section_header('Source Documents Tab', 'Your uploaded materials', 'Original resume and job postings analyzed for this report.', main_num=main_num)}
+      {source_content}
     </section>
     """
 
@@ -1121,16 +1254,27 @@ def build_merged_report_pdf_html(doc: ReportPdfDocument) -> str:
     """Render the full multi-tab PDF HTML document from a de-duplicated PDF view."""
     view = transform_report_for_pdf(doc)
     source_documents = _resolve_source_documents(view, doc)
+    outline = _build_report_outline(view, doc)
+    labels = _subsection_labels(outline)
+    main_nums = _main_section_numbers(outline)
+
     content_sections = [
-        _build_overview_tab(view),
-        _build_target_role_tab(view),
-        _build_rewrite_tab(view),
-        _build_interview_tab(view),
+        _build_overview_tab(view, labels, main_num=main_nums.get("Fit overview", "01")),
+        _build_target_role_tab(view, labels, main_num=main_nums.get("Target role deep-dive", "02")),
+        _build_rewrite_tab(view, labels, main_num=main_nums.get("Resume rewrite workspace", "03")),
+        _build_interview_tab(view, labels, main_num=main_nums.get("Interview preparation", "04")),
     ]
     if source_documents:
-        content_sections.append(_build_source_documents_tab(view, source_documents))
+        content_sections.append(
+            _build_source_documents_tab(
+                view,
+                source_documents,
+                labels,
+                main_num=main_nums.get("Your uploaded materials", "05"),
+            )
+        )
 
-    cover_html = _build_cover_page(view, doc)
+    cover_html = _build_cover_page(view, outline)
     content_html = "".join(section for section in content_sections if section)
 
     return f"""<!doctype html>
