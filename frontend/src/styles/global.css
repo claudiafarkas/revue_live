@@ -3919,16 +3919,16 @@ main {
 }
 
 .social-proof-metrics {
-  align-self: stretch;
+  align-self: start;
   display: grid;
   gap: 0;
-  padding: 28px;
+  padding: 20px 22px;
 }
 
 .social-proof-metrics__item {
   display: grid;
-  gap: 6px;
-  padding: 16px 0;
+  gap: 4px;
+  padding: 10px 0;
   border-bottom: 1px solid rgba(29, 42, 38, 0.1);
 }
 
