@@ -52,11 +52,17 @@ class PdfPostingSimilarity:
 
 
 @dataclass
+class PdfPivotAction:
+    text: str
+    sub_points: list[str] = field(default_factory=list)
+
+
+@dataclass
 class PdfPivotMilestone:
     phase: str
     timeframe: str
     focus: str
-    actions: list[str]
+    actions: list[PdfPivotAction] = field(default_factory=list)
 
 
 @dataclass
@@ -99,7 +105,9 @@ class PdfDeepDiveSection:
 
 @dataclass
 class PdfRecruiterDeepDive:
-    summary: str
+    intro: str
+    score_sections: list[PdfDeepDiveSection] = field(default_factory=list)
+    resume_sections: list[PdfDeepDiveSection] = field(default_factory=list)
     sections: list[PdfDeepDiveSection] = field(default_factory=list)
 
 
@@ -121,12 +129,27 @@ class PdfInterviewPath:
 
 
 @dataclass
+class PdfToolPrepItem:
+    tool: str
+    status_label: str
+    practice_ideas: list[str] = field(default_factory=list)
+
+
+@dataclass
+class PdfInterviewQuestionsToAsk:
+    jd_specific: list[str] = field(default_factory=list)
+    general: list[str] = field(default_factory=list)
+
+
+@dataclass
 class PdfInterviewView:
     verdict: str
     source_label: str
     role_title: str
     jd_preview: str
     paths: list[PdfInterviewPath] = field(default_factory=list)
+    tool_prep: list[PdfToolPrepItem] = field(default_factory=list)
+    questions_to_ask: PdfInterviewQuestionsToAsk = field(default_factory=PdfInterviewQuestionsToAsk)
     strengths: list[str] = field(default_factory=list)
     gap_questions: list[str] = field(default_factory=list)
     jd_specific_questions: list[str] = field(default_factory=list)
@@ -457,7 +480,7 @@ def _build_target_role(doc: ReportPdfDocument, overview: PdfOverviewView) -> Pdf
                     phase="Quick pivot tips",
                     timeframe="Now",
                     focus="Focus on the top gap identified in your Overview.",
-                    actions=list(role.pivot_tips),
+                    actions=[PdfPivotAction(text=tip) for tip in role.pivot_tips if isinstance(tip, str) and tip.strip()],
                 )
             ]
         return view
@@ -476,26 +499,12 @@ def _build_target_role(doc: ReportPdfDocument, overview: PdfOverviewView) -> Pdf
             if not isinstance(milestone, dict):
                 continue
             actions = milestone.get("actions") if isinstance(milestone.get("actions"), list) else []
-            normalized_actions: list[str] = []
-            for action in actions:
-                if isinstance(action, str) and action.strip():
-                    normalized_actions.append(action.strip())
-                elif isinstance(action, dict):
-                    text = action.get("text")
-                    if isinstance(text, str) and text.strip():
-                        line = text.strip()
-                        sub_points = action.get("sub_points")
-                        if isinstance(sub_points, list):
-                            for sub_point in sub_points:
-                                if isinstance(sub_point, str) and sub_point.strip():
-                                    line = f"{line} — {sub_point.strip()}"
-                        normalized_actions.append(line)
             milestones.append(
                 PdfPivotMilestone(
                     phase=str(milestone.get("phase", "")),
                     timeframe=str(milestone.get("timeframe", "")),
                     focus=str(milestone.get("focus", "")).strip(),
-                    actions=normalized_actions,
+                    actions=_normalize_pivot_actions(actions),
                 )
             )
         view.pivot_plan = milestones
@@ -515,6 +524,44 @@ def _build_target_role(doc: ReportPdfDocument, overview: PdfOverviewView) -> Pdf
     return view
 
 
+def _normalize_pivot_actions(actions: list[Any]) -> list[PdfPivotAction]:
+    normalized: list[PdfPivotAction] = []
+    for action in actions:
+        if isinstance(action, str) and action.strip():
+            normalized.append(PdfPivotAction(text=action.strip()))
+            continue
+        if not isinstance(action, dict):
+            continue
+        text = action.get("text")
+        if not isinstance(text, str) or not text.strip():
+            continue
+        sub_points = [
+            str(point).strip()
+            for point in (action.get("sub_points") if isinstance(action.get("sub_points"), list) else [])
+            if isinstance(point, str) and point.strip()
+        ]
+        normalized.append(PdfPivotAction(text=text.strip(), sub_points=sub_points))
+    return normalized
+
+
+def _format_score_for_pdf(score: Any) -> str:
+    if isinstance(score, (int, float)):
+        rounded = round(float(score))
+        if 0 <= rounded <= 100:
+            return f"{rounded}%"
+        return str(rounded)
+    text = str(score or "").strip()
+    if not text:
+        return ""
+    if text.isdigit():
+        value = int(text)
+        if 0 <= value <= 100:
+            return f"{value}%"
+    if text.endswith("%") or "/" in text:
+        return text
+    return text
+
+
 def _parse_glance(raw: dict[str, Any]) -> PdfRecruiterGlanceView:
     signals: list[PdfGlanceSignal] = []
     raw_signals = raw.get("signals")
@@ -525,12 +572,12 @@ def _parse_glance(raw: dict[str, Any]) -> PdfRecruiterGlanceView:
             signals.append(
                 PdfGlanceSignal(
                     label=str(signal.get("label", "")),
-                    score=str(signal.get("score", "")),
+                    score=_format_score_for_pdf(signal.get("score")),
                     note=str(signal.get("note", "")),
                 )
             )
     return PdfRecruiterGlanceView(
-        overall=str(raw.get("overall", "")),
+        overall=_format_score_for_pdf(raw.get("overall")),
         label=str(raw.get("label", "")),
         headline=str(raw.get("headline", "")),
         signals=signals,
@@ -540,19 +587,21 @@ def _parse_glance(raw: dict[str, Any]) -> PdfRecruiterGlanceView:
 def _parse_deep_dive(raw: dict[str, Any] | None) -> PdfRecruiterDeepDive | None:
     if not isinstance(raw, dict):
         return None
-    sections: list[PdfDeepDiveSection] = []
 
-    score_sections = raw.get("scoreSections") or raw.get("score_sections")
-    if isinstance(score_sections, list):
-        for section in score_sections:
+    score_sections: list[PdfDeepDiveSection] = []
+    resume_sections: list[PdfDeepDiveSection] = []
+    legacy_sections: list[PdfDeepDiveSection] = []
+
+    score_raw = raw.get("scoreSections") or raw.get("score_sections")
+    if isinstance(score_raw, list):
+        for section in score_raw:
             if not isinstance(section, dict):
                 continue
             label = str(section.get("label", "")).strip()
-            score = section.get("score")
-            score_label = f"{score}%" if isinstance(score, (int, float)) else str(score or "").strip()
+            score_label = _format_score_for_pdf(section.get("score"))
             what_drives_it = str(section.get("whatDrivesIt") or section.get("what_drives_it") or "").strip()
             focus_next = str(section.get("focusNext") or section.get("focus_next") or "").strip()
-            sections.append(
+            score_sections.append(
                 PdfDeepDiveSection(
                     title=f"{label} · {score_label}".strip(" ·"),
                     assessment=what_drives_it,
@@ -560,9 +609,9 @@ def _parse_deep_dive(raw: dict[str, Any] | None) -> PdfRecruiterDeepDive | None:
                 )
             )
 
-    resume_sections = raw.get("resumeSections") or raw.get("resume_sections")
-    if isinstance(resume_sections, list):
-        for section in resume_sections:
+    resume_raw = raw.get("resumeSections") or raw.get("resume_sections")
+    if isinstance(resume_raw, list):
+        for section in resume_raw:
             if not isinstance(section, dict):
                 continue
             title = str(section.get("title", "")).strip()
@@ -571,7 +620,7 @@ def _parse_deep_dive(raw: dict[str, Any] | None) -> PdfRecruiterDeepDive | None:
                 title = f"{title} · Not detected"
             read = str(section.get("read") or section.get("assessment") or "").strip()
             suggestion = str(section.get("suggestion") or section.get("fix") or "").strip()
-            sections.append(
+            resume_sections.append(
                 PdfDeepDiveSection(
                     title=title,
                     assessment=read,
@@ -580,11 +629,11 @@ def _parse_deep_dive(raw: dict[str, Any] | None) -> PdfRecruiterDeepDive | None:
             )
 
     raw_sections = raw.get("sections")
-    if isinstance(raw_sections, list) and not sections:
+    if isinstance(raw_sections, list):
         for section in raw_sections:
             if not isinstance(section, dict):
                 continue
-            sections.append(
+            legacy_sections.append(
                 PdfDeepDiveSection(
                     title=str(section.get("title", "")),
                     assessment=str(section.get("assessment", "")),
@@ -592,10 +641,16 @@ def _parse_deep_dive(raw: dict[str, Any] | None) -> PdfRecruiterDeepDive | None:
                 )
             )
 
-    summary = str(raw.get("intro") or raw.get("summary", "")).strip()
-    if not summary and not sections:
+    intro = str(raw.get("intro") or raw.get("summary", "")).strip()
+    if not intro and not score_sections and not resume_sections and not legacy_sections:
         return None
-    return PdfRecruiterDeepDive(summary=summary, sections=sections)
+
+    return PdfRecruiterDeepDive(
+        intro=intro,
+        score_sections=score_sections,
+        resume_sections=resume_sections,
+        sections=legacy_sections if not score_sections and not resume_sections else [],
+    )
 
 
 def _parse_rewrite_recommendation(text: str) -> ReportPdfRewriteEntry | None:
@@ -809,12 +864,42 @@ def _build_interview(doc: ReportPdfDocument, overview: PdfOverviewView) -> PdfIn
 
     teaser_limit = 2 if access != "full" else None
 
+    tool_prep: list[PdfToolPrepItem] = []
+    tool_prep_raw = prep.tool_prep if isinstance(prep.tool_prep, list) else []
+    if tool_prep_raw:
+        for item in tool_prep_raw:
+            if not isinstance(item, dict):
+                continue
+            tool = str(item.get("tool", "")).strip()
+            if not tool:
+                continue
+            status_label = str(item.get("status_label") or item.get("statusLabel") or item.get("status") or "").strip()
+            practice_raw = item.get("practice_ideas") if isinstance(item.get("practice_ideas"), list) else item.get("practiceIdeas")
+            practice_ideas = [
+                str(idea).strip()
+                for idea in (practice_raw if isinstance(practice_raw, list) else [])
+                if isinstance(idea, str) and idea.strip()
+            ]
+            tool_prep.append(PdfToolPrepItem(tool=tool, status_label=status_label, practice_ideas=practice_ideas))
+
+    questions_to_ask = PdfInterviewQuestionsToAsk()
+    qta_raw = prep.questions_to_ask if isinstance(prep.questions_to_ask, dict) else {}
+    if qta_raw:
+        jd_specific = qta_raw.get("jd_specific") if isinstance(qta_raw.get("jd_specific"), list) else []
+        general = qta_raw.get("general") if isinstance(qta_raw.get("general"), list) else []
+        questions_to_ask = PdfInterviewQuestionsToAsk(
+            jd_specific=_clean(jd_specific, teaser_limit),
+            general=_clean(general, teaser_limit),
+        )
+
     return PdfInterviewView(
         verdict=verdict,
         source_label=source_label,
         role_title=role_title,
         jd_preview=jd_preview,
         paths=interview_paths,
+        tool_prep=tool_prep if access == "full" else tool_prep[:2],
+        questions_to_ask=questions_to_ask,
         strengths=_clean(strengths, teaser_limit),
         gap_questions=_clean(gap_questions, teaser_limit),
         jd_specific_questions=_clean(jd_questions, teaser_limit),

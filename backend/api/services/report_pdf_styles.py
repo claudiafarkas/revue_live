@@ -334,6 +334,54 @@ p, ul, ol, pre { margin: 0; padding: 0; }
   margin: 0;
 }
 
+.fit-scoring-table { width: 100%; border-collapse: collapse; margin: 0; }
+.fit-scoring-overall {
+  width: 28%;
+  padding: 10pt 12pt;
+  vertical-align: top;
+  border: 1px solid #d8d0c4;
+  background-color: #eaefe7;
+}
+.fit-scoring-metrics {
+  width: 72%;
+  vertical-align: top;
+  padding: 0;
+}
+.fit-scoring-metrics-table { width: 100%; border-collapse: collapse; }
+.fit-scoring-metric {
+  padding: 10pt 12pt;
+  border: 1px solid #d8d0c4;
+  border-left: none;
+  background-color: #faf8f4;
+}
+.fit-scoring-metric-last { border-top: none; }
+.fit-metric-top {
+  font-family: PTSans-Bold, PTSans, Helvetica, Arial, sans-serif;
+  font-size: 10pt;
+  color: #1d2a26;
+  margin: 0 0 4pt 0;
+}
+.fit-metric-top strong {
+  font-family: PTSerif-Bold, PTSerif, Georgia, serif;
+  font-size: 20pt;
+  float: right;
+}
+.rec-why-line {
+  font-family: PTSans, Helvetica, Arial, sans-serif;
+  font-size: 10pt;
+  color: #5e6a66;
+}
+.bullet-list-nested {
+  margin-top: 3pt;
+  margin-left: 14pt;
+}
+.tool-status {
+  font-family: PTSans, Helvetica, Arial, sans-serif;
+  font-size: 10pt;
+  color: #5d7767;
+  font-weight: normal;
+}
+
 .verdict {
   font-family: PTSans-Bold, PTSans, Helvetica, Arial, sans-serif;
   font-size: 11pt;

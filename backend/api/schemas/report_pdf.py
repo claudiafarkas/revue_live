@@ -46,6 +46,8 @@ class ReportPdfInterviewPrep(BaseModel):
     chosen_jd: dict[str, Any] = Field(default_factory=dict)
     paths: dict[str, Any] = Field(default_factory=dict)
     personalized: dict[str, Any] = Field(default_factory=dict)
+    tool_prep: list[dict[str, Any]] = Field(default_factory=list)
+    questions_to_ask: dict[str, Any] = Field(default_factory=dict)
 
 
 class ReportPdfUnlockHint(BaseModel):

@@ -48,7 +48,7 @@ def _rich_pdf_document() -> ReportPdfDocument:
             ],
             "recommendation_section": {
                 "title": "Recommended Next Steps",
-                "items": ["Add one orchestration bullet with measurable impact."],
+                "items": ["Add one orchestration bullet with measurable impact. | Why: Closes the top posting gap."],
             },
             "role_guidance": {
                 "primary_role": "Data Engineer",
@@ -81,7 +81,11 @@ def _rich_pdf_document() -> ReportPdfDocument:
                         "phase": "Week 1",
                         "timeframe": "Days 1-7",
                         "focus": "Add orchestration proof.",
-                        "actions": ["Action one", "Action two", "Action three"],
+                        "actions": [
+                            {"text": "Action one", "sub_points": ["Example bullet", "Keyword: Airflow"]},
+                            "Action two",
+                            "Action three",
+                        ],
                     },
                     {
                         "phase": "Week 4",
@@ -103,12 +107,21 @@ def _rich_pdf_document() -> ReportPdfDocument:
                     ],
                 },
                 "deep_dive": {
-                    "summary": "Needs stronger impact metrics.",
-                    "sections": [
+                    "intro": "Needs stronger impact metrics.",
+                    "scoreSections": [
+                        {
+                            "label": "6-second scan",
+                            "score": 84,
+                            "whatDrivesIt": "Role story is visible.",
+                            "focusNext": "Lead with target role and one metric.",
+                        }
+                    ],
+                    "resumeSections": [
                         {
                             "title": "Summary / headline",
-                            "assessment": "Summary is concise.",
-                            "fix": "Open with target role and one metric.",
+                            "present": True,
+                            "read": "Summary is concise.",
+                            "suggestion": "Open with target role and one metric.",
                         }
                     ],
                 },
@@ -133,6 +146,17 @@ def _rich_pdf_document() -> ReportPdfDocument:
                     "gap_questions": ["How would you add orchestration?"],
                     "jd_specific_questions": ["Describe Airflow experience."],
                     "talking_points": ["Quantify dashboard impact.", "Extra point"],
+                },
+                "tool_prep": [
+                    {
+                        "tool": "Python",
+                        "status_label": "Ready",
+                        "practice_ideas": ["Review pandas groupby patterns."],
+                    }
+                ],
+                "questions_to_ask": {
+                    "jd_specific": ["How does the team use Airflow today?"],
+                    "general": ["What does success look like in the first 90 days?"],
                 },
             },
             "target_role_snapshot": {
@@ -177,13 +201,19 @@ def test_transform_preserves_unique_content() -> None:
     assert view.target_role.primary_role == "Data Engineer"
     assert len(view.target_role.pivot_plan) == 2
     assert len(view.target_role.pivot_plan[0].actions) == 3
+    assert view.target_role.pivot_plan[0].actions[0].text == "Action one"
+    assert len(view.target_role.pivot_plan[0].actions[0].sub_points) == 2
     assert len(view.target_role.posting_similarities) == 3
     assert view.target_role.posting_similarities[1].score == "82%"
     assert view.rewrite is not None
     assert len(view.rewrite.rewrites) == 2
     assert view.rewrite.glance is not None
     assert len(view.rewrite.glance.signals) == 3
+    assert len(view.interview.tool_prep) == 1
+    assert view.interview.questions_to_ask.jd_specific
     assert view.rewrite.deep_dive is not None
+    assert len(view.rewrite.deep_dive.score_sections) == 1
+    assert len(view.rewrite.deep_dive.resume_sections) == 1
     assert view.rewrite.ats_resume_text
     assert view.interview is not None
     assert len(view.interview.paths) == 2
@@ -238,19 +268,26 @@ def test_pdf_html_is_comprehensive_black_and_white_deliverable() -> None:
     assert "additional questions available" not in html
     assert "Posting similarity scores" in html
     assert "6-second scan" in html
-    assert "Deeper Recruiter Read" in html
+    assert "Deeper Read" in html
+    assert "Score breakdown" in html
+    assert "Resume section read" in html
+    assert "Resume Scan Review" in html
     assert "ATS-Friendly Resume Draft" in html
     assert "Technical" in html
     assert "Lead with these strengths" in html
     assert "Questions mapped to this JD" in html
+    assert "Tools to Practice" in html
+    assert "Questions to Ask Them" in html
     assert "Your uploaded materials" in html
     assert "Uploaded resume" in html
     assert "Job posting 1" in html
     assert "source-prose" in html
     assert "ats-resume-doc" in html
     assert "cover-logo" in html
-    assert "score-table" in html
-    assert "score-cell-result" in html
+    assert "fit-scoring-table" in html
+    assert "84%" in html
+    assert "rec-why-line" in html
+    assert "Example bullet" in html
     assert "PTSans" in html
     assert "5d7767" in html
     assert "running-meta" not in html

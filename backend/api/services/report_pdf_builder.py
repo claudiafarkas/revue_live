@@ -273,27 +273,42 @@ def _render_takeaway_subsection(title: str, items: list[str], *, last: bool = Fa
 
 def _fit_formula_markup(summary: dict[str, str]) -> str:
     return f"""
-    <table class="score-table" cellpadding="0" cellspacing="0">
+    <table class="fit-scoring-table" cellpadding="0" cellspacing="0">
       <tr>
-        <td class="score-cell-input">
-          <p class="score-number">{_esc(summary['match_score'])}</p>
-          <p class="score-label">Match Score</p>
-          <p class="score-caption">{_esc(_FIT_METRIC_SUBTITLES['match_score'])}</p>
+        <td class="fit-scoring-overall">
+          <p class="score-number">{_esc(summary['combined_fit_score'])}</p>
+          <p class="score-label">{_esc(summary['fit_label'])}</p>
         </td>
-        <td class="score-cell-input">
-          <p class="score-number">{_esc(summary['embedding_similarity'])}</p>
-          <p class="score-label">Alignment Similarity</p>
-          <p class="score-caption">{_esc(_FIT_METRIC_SUBTITLES['alignment'])}</p>
-        </td>
-        <td class="score-cell-result">
-          <p class="score-number">{_esc(summary['fit_label'])}</p>
-          <p class="score-number-secondary">{_esc(summary['combined_fit_score'])}</p>
-          <p class="score-label">Fit Level</p>
-          <p class="score-caption">{_esc(_FIT_METRIC_SUBTITLES['fit_level'])}</p>
+        <td class="fit-scoring-metrics">
+          <table class="fit-scoring-metrics-table" cellpadding="0" cellspacing="0" width="100%">
+            <tr>
+              <td class="fit-scoring-metric">
+                <p class="fit-metric-top"><span>Match Score</span><strong>{_esc(summary['match_score'])}</strong></p>
+                <p class="score-caption">{_esc(_FIT_METRIC_SUBTITLES['match_score'])}</p>
+              </td>
+            </tr>
+            <tr>
+              <td class="fit-scoring-metric fit-scoring-metric-last">
+                <p class="fit-metric-top"><span>Alignment Similarity</span><strong>{_esc(summary['embedding_similarity'])}</strong></p>
+                <p class="score-caption">{_esc(_FIT_METRIC_SUBTITLES['alignment'])}</p>
+              </td>
+            </tr>
+          </table>
         </td>
       </tr>
     </table>
     """
+
+
+def _format_recommendation_item(item: str) -> str:
+    match = re.match(r"^([\s\S]+?)\s*\|\s*Why:\s*([\s\S]+)$", item, re.IGNORECASE)
+    if not match:
+        return f"<li>{_esc(item)}</li>"
+    main, why = match.group(1).strip(), match.group(2).strip()
+    return (
+        f"<li>{_esc(main)}"
+        f'<br/><span class="rec-why-line"><em>| Why: {_esc(why)}</em></span></li>'
+    )
 
 
 def _fit_scoring_markup(
@@ -646,10 +661,10 @@ def _build_report_outline(view: PdfReportView, doc: ReportPdfDocument) -> list[P
             add_child("Role Snapshot")
             if view.target_role.positioning_statement:
                 add_child("Positioning Narrative")
-            if view.target_role.pivot_plan:
-                add_child("4-Week Pivot Plan")
             if view.target_role.tailored_tips:
                 add_child("Tailored Tips")
+            if view.target_role.pivot_plan:
+                add_child("4-Week Pivot Plan")
         else:
             add_child("Premium Feature")
 
@@ -657,9 +672,9 @@ def _build_report_outline(view: PdfReportView, doc: ReportPdfDocument) -> list[P
         add_main("Resume rewrite workspace")
         if view.rewrite:
             if view.rewrite.glance:
-                add_child("Recruiter Glance Review")
+                add_child("Resume Scan Review")
             if view.rewrite.deep_dive:
-                add_child("Deeper Recruiter Read")
+                add_child("Deeper Read")
             if view.rewrite.rewrites:
                 add_child("Rewrite Suggestions")
             if view.rewrite.ats_resume_text:
@@ -677,7 +692,11 @@ def _build_report_outline(view: PdfReportView, doc: ReportPdfDocument) -> list[P
             )
             add_child(jd_title)
             add_child("Interview Paths")
+            if view.interview.tool_prep:
+                add_child("Tools to Practice")
             add_child("Personalized For This Role + Your Resume")
+            if view.interview.questions_to_ask.jd_specific or view.interview.questions_to_ask.general:
+                add_child("Questions to Ask Them")
         else:
             add_child("Premium Feature")
 
@@ -804,7 +823,7 @@ def _build_overview_tab(view: PdfReportView, labels: dict[str, str], *, main_num
 
     rec_block = ""
     if overview.recommendation_items:
-        rec_items = "".join(f"<li>{_esc(item)}</li>" for item in overview.recommendation_items)
+        rec_items = "".join(_format_recommendation_item(item) for item in overview.recommendation_items)
         rec_block = _content_block(
             "Recommended Next Steps",
             f'<ul class="bullet-list bullet-list-tight">{rec_items}</ul>',
@@ -938,7 +957,16 @@ def _build_target_role_tab(view: PdfReportView, labels: dict[str, str], *, main_
     if role_view.pivot_plan:
         cards = []
         for index, milestone in enumerate(role_view.pivot_plan, start=1):
-            action_markup = "".join(f"<li>{_esc(action)}</li>" for action in milestone.actions)
+            action_items: list[str] = []
+            for action in milestone.actions:
+                text = action.text if hasattr(action, "text") else str(action)
+                sub_points = action.sub_points if hasattr(action, "sub_points") else []
+                sub_markup = ""
+                if sub_points:
+                    sub_items = "".join(f"<li>{_esc(sub_point)}</li>" for sub_point in sub_points)
+                    sub_markup = f'<ul class="bullet-list bullet-list-nested">{sub_items}</ul>'
+                action_items.append(f"<li>{_esc(text)}{sub_markup}</li>")
+            action_markup = "".join(action_items)
             cards.append(
                 f"""
                 <div class="nested-item">
@@ -993,8 +1021,8 @@ def _build_target_role_tab(view: PdfReportView, labels: dict[str, str], *, main_
       <p class="verdict">{_esc(role_view.verdict)}</p>
       {snapshot_block}
       {positioning_markup}
-      {pivot_markup}
       {tips_markup}
+      {pivot_markup}
     </section>
     """
 
@@ -1021,29 +1049,75 @@ def _recruiter_glance_markup(glance: PdfRecruiterGlanceView, labels: dict[str, s
     {signals_markup}
     """
     return _content_block(
-        "Recruiter Glance Review",
+        "Resume Scan Review",
         content,
-        label=labels.get("Recruiter Glance Review", ""),
+        label=labels.get("Resume Scan Review", ""),
     )
+
+
+def _deep_dive_section_markup(
+    section,
+    *,
+    index: int,
+    assessment_label: str,
+    fix_label: str,
+) -> str:
+    return f"""
+        <div class="nested-item">
+          <p class="nested-item-title">{index}. {_esc(section.title)}</p>
+          <p class="body-text body-text-tight"><strong>{_esc(assessment_label)}:</strong> {_esc(section.assessment)}</p>
+          <p class="body-text body-text-tight body-text-last"><strong>{_esc(fix_label)}:</strong> {_esc(section.fix)}</p>
+        </div>
+        """
 
 
 def _recruiter_deep_dive_markup(deep_dive: PdfRecruiterDeepDive, labels: dict[str, str]) -> str:
-    sections_markup = ""
-    for index, section in enumerate(deep_dive.sections, start=1):
-        sections_markup += f"""
-        <div class="nested-item">
-          <p class="nested-item-title">{index}. {_esc(section.title)}</p>
-          <p class="body-text body-text-tight"><strong>Assessment:</strong> {_esc(section.assessment)}</p>
-          <p class="body-text body-text-tight body-text-last"><strong>Fix:</strong> {_esc(section.fix)}</p>
-        </div>
-        """
-    summary = (
-        f'<p class="body-text body-text-tight">{_esc(deep_dive.summary)}</p>' if deep_dive.summary else ""
+    intro = (
+        f'<p class="body-text body-text-tight">{_esc(deep_dive.intro)}</p>' if deep_dive.intro else ""
     )
+
+    score_markup = ""
+    if deep_dive.score_sections:
+        sections = "".join(
+            _deep_dive_section_markup(
+                section,
+                index=index,
+                assessment_label="What drives it",
+                fix_label="Focus next",
+            )
+            for index, section in enumerate(deep_dive.score_sections, start=1)
+        )
+        score_markup = f'<p class="subsection-label">Score breakdown</p>{sections}'
+
+    resume_markup = ""
+    if deep_dive.resume_sections:
+        sections = "".join(
+            _deep_dive_section_markup(
+                section,
+                index=index,
+                assessment_label="Read",
+                fix_label="Suggestion",
+            )
+            for index, section in enumerate(deep_dive.resume_sections, start=1)
+        )
+        resume_markup = f'<p class="subsection-label">Resume section read</p>{sections}'
+
+    legacy_markup = ""
+    if deep_dive.sections:
+        legacy_markup = "".join(
+            _deep_dive_section_markup(
+                section,
+                index=index,
+                assessment_label="Assessment",
+                fix_label="Fix",
+            )
+            for index, section in enumerate(deep_dive.sections, start=1)
+        )
+
     return _content_block(
-        "Deeper Recruiter Read",
-        f"{summary}{sections_markup}",
-        label=labels.get("Deeper Recruiter Read", ""),
+        "Deeper Read",
+        f"{intro}{score_markup}{resume_markup}{legacy_markup}",
+        label=labels.get("Deeper Read", ""),
     )
 
 
@@ -1170,6 +1244,36 @@ def _interview_question_block(title: str, items: list[str]) -> str:
     """
 
 
+def _tool_prep_markup(interview: PdfInterviewView) -> str:
+    if not interview.tool_prep:
+        return ""
+    cards = []
+    for item in interview.tool_prep:
+        ideas = "".join(f"<li>{_esc(idea)}</li>" for idea in item.practice_ideas)
+        status = (
+            f'<span class="tool-status"> · {_esc(item.status_label)}</span>'
+            if item.status_label
+            else ""
+        )
+        cards.append(
+            f"""
+            <div class="nested-item">
+              <p class="nested-item-title">{_esc(item.tool)}{status}</p>
+              {f'<ul class="bullet-list bullet-list-tight">{ideas}</ul>' if ideas else ''}
+            </div>
+            """
+        )
+    return "".join(cards)
+
+
+def _questions_to_ask_markup(interview: PdfInterviewView) -> str:
+    qta = interview.questions_to_ask
+    return (
+        _interview_question_block("Questions for this role", qta.jd_specific)
+        + _interview_question_block("General questions", qta.general)
+    )
+
+
 def _build_interview_tab(view: PdfReportView, labels: dict[str, str], *, main_num: str) -> str:
     if view.interview_locked:
         locked = view.interview_locked
@@ -1237,11 +1341,29 @@ def _build_interview_tab(view: PdfReportView, labels: dict[str, str], *, main_nu
         label=labels.get("Interview Paths", ""),
     )
 
+    tool_prep_block = ""
+    tool_prep_content = _tool_prep_markup(interview)
+    if tool_prep_content:
+        tool_prep_block = _content_block(
+            "Tools to Practice",
+            f'<p class="body-text body-text-tight">Practice ideas for tools mentioned in the job description.</p>{tool_prep_content}',
+            label=labels.get("Tools to Practice", ""),
+        )
+
     personalized_block = _content_block(
         "Personalized For This Role + Your Resume",
         personalized_markup,
         label=labels.get("Personalized For This Role + Your Resume", ""),
     )
+
+    questions_block = ""
+    questions_content = _questions_to_ask_markup(interview)
+    if questions_content:
+        questions_block = _content_block(
+            "Questions to Ask Them",
+            questions_content,
+            label=labels.get("Questions to Ask Them", ""),
+        )
 
     return f"""
     <section class="section-page">
@@ -1249,7 +1371,9 @@ def _build_interview_tab(view: PdfReportView, labels: dict[str, str], *, main_nu
       <p class="verdict">{_esc(interview.verdict)}</p>
       {jd_markup}
       {paths_block}
+      {tool_prep_block}
       {personalized_block}
+      {questions_block}
     </section>
     """
 
