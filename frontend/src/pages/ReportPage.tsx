@@ -1874,21 +1874,21 @@ export function ReportPage() {
           <>
         <section className="report-fit-overview">
           <p className="eyebrow report-fit-overview__label">Fit Overview</p>
-          <div className="report-fit-scoring">
-            <div className="report-fit-scoring__overall">
+          <div className="report-recruiter-glance report-recruiter-glance--flat">
+            <div className="report-recruiter-glance__score">
               <strong>{reportSummary.combinedFitScore}</strong>
               <span>{reportSummary.fitLabel}</span>
             </div>
-            <div className="report-fit-scoring__signals">
-              <article className="report-fit-scoring__signal">
-                <div className="report-fit-scoring__signal-top">
+            <div className="report-recruiter-glance__signals report-recruiter-glance__signals--list">
+              <article className="report-recruiter-glance__signal">
+                <div className="report-recruiter-glance__signal-top">
                   <span>Match Score</span>
                   <strong>{reportSummary.matchScore}</strong>
                 </div>
                 <p>{FIT_METRIC_SUBTITLES.matchScore}</p>
               </article>
-              <article className="report-fit-scoring__signal">
-                <div className="report-fit-scoring__signal-top">
+              <article className="report-recruiter-glance__signal">
+                <div className="report-recruiter-glance__signal-top">
                   <span>Alignment Similarity</span>
                   <strong>{reportSummary.embeddingSimilarity}</strong>
                 </div>

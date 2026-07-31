@@ -272,31 +272,24 @@ def _render_takeaway_subsection(title: str, items: list[str], *, last: bool = Fa
 
 
 def _fit_formula_markup(summary: dict[str, str]) -> str:
+    signal_rows = f"""
+            <tr>
+              <td class="signal-label-cell">Match Score<br/>
+                <span class="body-text body-text-last">{_esc(_FIT_METRIC_SUBTITLES['match_score'])}</span>
+              </td>
+              <td class="signal-score-cell">{_esc(summary['match_score'])}</td>
+            </tr>
+            <tr>
+              <td class="signal-label-cell">Alignment Similarity<br/>
+                <span class="body-text body-text-last">{_esc(_FIT_METRIC_SUBTITLES['alignment'])}</span>
+              </td>
+              <td class="signal-score-cell">{_esc(summary['embedding_similarity'])}</td>
+            </tr>
+            """
     return f"""
-    <table class="fit-scoring-table" cellpadding="0" cellspacing="0">
-      <tr>
-        <td class="fit-scoring-overall">
-          <p class="score-number">{_esc(summary['combined_fit_score'])}</p>
-          <p class="score-label">{_esc(summary['fit_label'])}</p>
-        </td>
-        <td class="fit-scoring-metrics">
-          <table class="fit-scoring-metrics-table" cellpadding="0" cellspacing="0" width="100%">
-            <tr>
-              <td class="fit-scoring-metric">
-                <p class="fit-metric-top"><span>Match Score</span><strong>{_esc(summary['match_score'])}</strong></p>
-                <p class="score-caption">{_esc(_FIT_METRIC_SUBTITLES['match_score'])}</p>
-              </td>
-            </tr>
-            <tr>
-              <td class="fit-scoring-metric fit-scoring-metric-last">
-                <p class="fit-metric-top"><span>Alignment Similarity</span><strong>{_esc(summary['embedding_similarity'])}</strong></p>
-                <p class="score-caption">{_esc(_FIT_METRIC_SUBTITLES['alignment'])}</p>
-              </td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
+    <p><span class="recruiter-score-num">{_esc(summary['combined_fit_score'])}</span>
+       <span class="recruiter-score-label">{_esc(summary['fit_label'])}</span></p>
+    <table class="signal-table" cellpadding="0" cellspacing="0">{signal_rows}</table>
     """
 
 

@@ -196,7 +196,7 @@ function RecruiterGlanceSection({
           <span>{glance.label}</span>
         </div>
         <p className="report-recruiter-glance__headline">{glance.headline}</p>
-        <div className="report-recruiter-glance__signals">
+        <div className="report-recruiter-glance__signals report-recruiter-glance__signals--list">
           {glance.signals.map((signal) => (
             <article key={signal.label} className="report-recruiter-glance__signal">
               <div className="report-recruiter-glance__signal-top">

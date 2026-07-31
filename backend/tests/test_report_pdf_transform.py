@@ -284,7 +284,7 @@ def test_pdf_html_is_comprehensive_black_and_white_deliverable() -> None:
     assert "source-prose" in html
     assert "ats-resume-doc" in html
     assert "cover-logo" in html
-    assert "fit-scoring-table" in html
+    assert "signal-table" in html
     assert "84%" in html
     assert "rec-why-line" in html
     assert "Example bullet" in html
