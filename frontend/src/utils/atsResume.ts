@@ -46,53 +46,57 @@ function scoreLabel(score: number): RecruiterGlanceScore['label'] {
   return 'Needs work';
 }
 
-function extractResumeSections(resumeText: string): Array<{ title: string; body: string }> {
-  const lines = resumeText.split('\n');
-  const sections: Array<{ title: string; body: string }> = [];
-  let currentTitle = 'Profile';
-  let buffer: string[] = [];
+const KNOWN_SECTION_HEADING =
+  /^(summary|profile|about me|about|objective|professional summary|experience|work history|employment|professional experience|education|academic|skills|technical skills|core competencies|tools|projects|portfolio|certifications|licenses|awards|honors|publications|volunteer|leadership|interests|references)/i;
 
-  function flush() {
-    const body = buffer.join('\n').trim();
-    if (body) {
-      sections.push({ title: currentTitle, body });
-    }
-    buffer = [];
+function isLikelyPersonName(line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed || trimmed.length > 56) {
+    return false;
+  }
+  if (/[@|http|linkedin|github|\.com|\+|\d{3}|,\s*[A-Z]{2}\b/i.test(trimmed)) {
+    return false;
+  }
+  if (KNOWN_SECTION_HEADING.test(trimmed)) {
+    return false;
   }
 
-  for (const line of lines) {
-    const trimmed = line.trim();
-    const isHeading =
-      trimmed.length > 0 &&
-      trimmed.length <= 48 &&
-      /^[A-Z][A-Za-z/&\s]+$/.test(trimmed) &&
-      !trimmed.endsWith('.');
-
-    if (isHeading && buffer.length > 0) {
-      flush();
-      currentTitle = trimmed;
-      continue;
-    }
-
-    if (isHeading && buffer.length === 0) {
-      currentTitle = trimmed;
-      continue;
-    }
-
-    buffer.push(line);
+  const words = trimmed.split(/\s+/).filter(Boolean);
+  if (words.length < 2 || words.length > 5) {
+    return false;
   }
 
-  flush();
-
-  if (!sections.length && resumeText.trim()) {
-    sections.push({ title: 'Experience', body: resumeText.trim() });
+  const titleCaseName = words.every((word) => /^[A-Z][a-z]+(?:-[A-Z][a-z]+)?$/.test(word) || /^[A-Z]\.?$/.test(word));
+  if (titleCaseName) {
+    return true;
   }
 
-  return sections;
+  const allCapsName =
+    words.every((word) => /^[A-Z'.-]+$/.test(word)) &&
+    trimmed === trimmed.toUpperCase() &&
+    !/^(EXPERIENCE|EDUCATION|SKILLS|PROJECTS|SUMMARY|PROFILE)$/.test(trimmed);
+
+  return allCapsName;
 }
 
-function findSection(sections: Array<{ title: string; body: string }>, pattern: RegExp) {
-  return sections.find((section) => pattern.test(section.title));
+function isSectionHeading(line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed || trimmed.length > 56 || trimmed.endsWith('.')) {
+    return false;
+  }
+  if (isLikelyPersonName(trimmed)) {
+    return false;
+  }
+  if (KNOWN_SECTION_HEADING.test(trimmed)) {
+    return true;
+  }
+
+  return (
+    trimmed === trimmed.toUpperCase() &&
+    /^[A-Z][A-Z\s/&-]+$/.test(trimmed) &&
+    trimmed.split(/\s+/).length <= 5 &&
+    KNOWN_SECTION_HEADING.test(trimmed.replace(/\s+/g, ' '))
+  );
 }
 
 function countBullets(text: string): number {
@@ -102,6 +106,147 @@ function countBullets(text: string): number {
       const trimmed = line.trim();
       return trimmed.startsWith('-') || trimmed.startsWith('•') || trimmed.startsWith('*') || /^\d+[.)]\s/.test(trimmed);
     }).length;
+}
+
+function looksLikeSummaryProse(text: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed || trimmed.length < 32) {
+    return false;
+  }
+  if (countBullets(trimmed) >= 2) {
+    return false;
+  }
+
+  const lineCount = trimmed.split('\n').filter((line) => line.trim()).length;
+  const sentenceCount = trimmed.split(/[.!?]+/).filter((part) => part.trim().length > 8).length;
+
+  return sentenceCount >= 1 || (lineCount <= 4 && trimmed.length >= 48);
+}
+
+type ParsedSummary = {
+  title: string;
+  body: string;
+  implicit: boolean;
+};
+
+type ResumeStructure = {
+  nameLine: string | null;
+  summary: ParsedSummary | null;
+  sections: Array<{ title: string; body: string }>;
+};
+
+function normalizeSectionTitle(title: string): string {
+  if (/^summary|profile|about|objective|professional summary/i.test(title)) {
+    return 'Summary';
+  }
+  return title;
+}
+
+function parseResumeStructure(resumeText: string): ResumeStructure {
+  const lines = resumeText.split('\n');
+  let index = 0;
+  let nameLine: string | null = null;
+
+  while (index < lines.length && !lines[index].trim()) {
+    index += 1;
+  }
+
+  if (index < lines.length && isLikelyPersonName(lines[index].trim())) {
+    nameLine = lines[index].trim();
+    index += 1;
+  }
+
+  let summary: ParsedSummary | null = null;
+  const openingBuffer: string[] = [];
+
+  while (index < lines.length) {
+    const trimmed = lines[index].trim();
+    if (!trimmed) {
+      if (openingBuffer.length) {
+        openingBuffer.push(lines[index]);
+      }
+      index += 1;
+      continue;
+    }
+    if (isSectionHeading(trimmed)) {
+      break;
+    }
+    openingBuffer.push(lines[index]);
+    index += 1;
+  }
+
+  const openingBody = openingBuffer.join('\n').trim();
+  if (looksLikeSummaryProse(openingBody)) {
+    summary = {
+      title: 'Summary',
+      body: openingBody,
+      implicit: true,
+    };
+  }
+
+  const sections: Array<{ title: string; body: string }> = [];
+  let currentTitle = '';
+  let buffer: string[] = [];
+
+  function flushSection() {
+    const body = buffer.join('\n').trim();
+    if (!currentTitle || !body) {
+      buffer = [];
+      return;
+    }
+
+    const normalizedTitle = normalizeSectionTitle(currentTitle);
+    if (/^summary|profile|about|objective|professional summary/i.test(currentTitle)) {
+      summary = {
+        title: normalizedTitle,
+        body,
+        implicit: false,
+      };
+    } else {
+      sections.push({ title: normalizedTitle, body });
+    }
+    buffer = [];
+  }
+
+  while (index < lines.length) {
+    const trimmed = lines[index].trim();
+
+    if (isSectionHeading(trimmed)) {
+      flushSection();
+      currentTitle = trimmed;
+      index += 1;
+      continue;
+    }
+
+    if (!currentTitle) {
+      index += 1;
+      continue;
+    }
+
+    buffer.push(lines[index]);
+    index += 1;
+  }
+
+  flushSection();
+
+  if (!summary && !sections.length && resumeText.trim()) {
+    sections.push({ title: 'Experience', body: resumeText.trim() });
+  }
+
+  return { nameLine, summary, sections };
+}
+
+function extractResumeSections(resumeText: string): Array<{ title: string; body: string }> {
+  const structure = parseResumeStructure(resumeText);
+  const sections = [...structure.sections];
+  if (structure.summary) {
+    sections.unshift({ title: structure.summary.title, body: structure.summary.body });
+  }
+  return sections;
+}
+
+function findSection(sections: Array<{ title: string; body: string }>, pattern: RegExp) {
+  return sections.find((section) => pattern.test(section.title));
 }
 
 function countQuantifiedLines(text: string): number {
@@ -144,21 +289,35 @@ function buildDeepDive(input: {
   glance: RecruiterGlanceScore;
   resumeText: string;
   workingText: string;
+  structure: ResumeStructure;
   sections: Array<{ title: string; body: string }>;
   matchedKeywords: string[];
   missingKeywords: string[];
   keywordsAdded: string[];
   primaryRole: string | null;
 }): RecruiterDeepDive {
-  const { glance, resumeText, workingText, sections, matchedKeywords, missingKeywords, keywordsAdded, primaryRole } =
-    input;
+  const {
+    glance,
+    resumeText,
+    workingText,
+    structure,
+    sections,
+    matchedKeywords,
+    missingKeywords,
+    keywordsAdded,
+    primaryRole,
+  } = input;
   const scanSignal = glance.signals.find((signal) => /6-second|scan/i.test(signal.label)) || glance.signals[0];
   const keywordSignal = glance.signals.find((signal) => /keyword/i.test(signal.label)) || glance.signals[1];
   const impactSignal = glance.signals.find((signal) => /impact/i.test(signal.label)) || glance.signals[2];
 
+  const summary = structure.summary;
+  const summaryBody = summary?.body || '';
+  const hasSummary = Boolean(summaryBody.trim());
+  const summaryLabel = summary?.implicit ? 'opening summary paragraph' : summary?.title.toLowerCase() || 'summary';
+
   const topChunk = workingText.slice(0, 650).toLowerCase();
   const roleNamedEarly = primaryRole ? topChunk.includes(primaryRole.toLowerCase()) : false;
-  const summarySection = findSection(sections, /summary|profile|about|objective|headline/i);
   const skillsSection = findSection(sections, /skills|technical|competencies|tools/i);
   const experienceSection = findSection(sections, /experience|work history|employment|professional/i);
   const educationSection = findSection(sections, /education|academic|coursework/i);
@@ -173,18 +332,33 @@ function buildDeepDive(input: {
   const quantifiedCount = countQuantifiedLines(experienceBody || workingText);
   const impactRatio = bulletCount ? Math.round((quantifiedCount / bulletCount) * 100) : 0;
 
+  const scanWhatDrivesIt = (() => {
+    if (!hasSummary) {
+      return scanSignal?.score && scanSignal.score >= 70
+        ? 'The top of the resume still communicates some role context, but there is no clear summary paragraph to anchor a quick scan.'
+        : 'No summary paragraph or headline block was detected near the top, so the role story is harder to catch in a quick scan.';
+    }
+    if (roleNamedEarly) {
+      return `An ${summaryLabel} appears near the top and names the target role within the opening scan window.`;
+    }
+    if (scanSignal?.score && scanSignal.score >= 70) {
+      return `An ${summaryLabel} appears near the top and gives enough role context for a quick scan, even without a labeled "Summary" heading.`;
+    }
+    return `An ${summaryLabel} is present, but the target role is not obvious in the first screen of text.`;
+  })();
+
+  const scanFocusNext = hasSummary
+    ? roleNamedEarly
+      ? `Tighten the ${summaryLabel} to lead with ${primaryRole || 'the target role'} and one outcome metric in the first sentence.`
+      : `Revise the ${summaryLabel} so the first sentence names ${primaryRole || 'the target role'} and one measurable outcome.`
+    : `Add a 2–3 line summary beneath ${structure.nameLine || 'your title'} that names ${primaryRole || 'the target role'} and one measurable outcome.`;
+
   const scoreSections: DeepDiveScoreSection[] = [
     {
       label: scanSignal?.label || '6-second scan',
       score: scanSignal?.score || 0,
-      whatDrivesIt: summarySection
-        ? roleNamedEarly
-          ? `Your ${summarySection.title.toLowerCase()} section appears early and names the target role in the opening scan window.`
-          : `A ${summarySection.title.toLowerCase()} section is present, but the target role is not obvious in the first screen of text.`
-        : 'No dedicated summary or headline block was detected, so the role story may not register in a quick scan.',
-      focusNext: summarySection
-        ? `Lead the ${summarySection.title.toLowerCase()} with ${primaryRole || 'the target role'} and one outcome metric in the first sentence.`
-        : `Add a short summary under the title that names ${primaryRole || 'the target role'} and the business outcome you own.`,
+      whatDrivesIt: scanWhatDrivesIt,
+      focusNext: scanFocusNext,
     },
     {
       label: keywordSignal?.label || 'Keyword alignment',
@@ -218,21 +392,19 @@ function buildDeepDive(input: {
 
   const resumeSections: DeepDiveResumeSection[] = [];
 
-  const openingLines = resumeText.split('\n').map((line) => line.trim()).filter(Boolean).slice(0, 4);
-  const hasNameLine = openingLines.some((line) => line.length <= 48 && !/[@|http|linkedin|github]/i.test(line));
-  const summaryBody = summarySection?.body || (sections[0]?.title === 'Profile' ? sections[0].body : '');
-
   resumeSections.push({
     title: 'Title & summary',
-    present: Boolean(summarySection || summaryBody),
-    read: summarySection
-      ? `${summarySection.title} is present${summaryBody.length > 220 ? ' but runs long for a fast scan' : ' and readable at a glance'}.`
-      : hasNameLine
-        ? 'A name or title line appears at the top, but no summary or headline block was detected.'
+    present: hasSummary || Boolean(structure.nameLine),
+    read: hasSummary
+      ? structure.nameLine
+        ? `${structure.nameLine} is at the top, followed by an ${summaryLabel}${summaryBody.length > 220 ? ' that runs long for a fast scan' : ' that reads clearly at a glance'}.`
+        : `An ${summaryLabel} is present${summaryBody.length > 220 ? ' but runs long for a fast scan' : ' near the top of the resume'}.`
+      : structure.nameLine
+        ? `${structure.nameLine} appears at the top, but no summary paragraph was detected before the next section.`
         : 'No clear title or summary block was detected at the top of the resume.',
-    suggestion: summarySection
-      ? `Tighten the ${summarySection.title.toLowerCase()} to two sentences: role target, scope, and one proof point.`
-      : `Add a 2–3 line summary beneath your title that names ${primaryRole || 'the target role'} and one measurable outcome.`,
+    suggestion: hasSummary
+      ? `Tighten the ${summaryLabel} to two sentences: role target, scope, and one proof point.`
+      : `Add a 2–3 line summary beneath ${structure.nameLine || 'your title'} that names ${primaryRole || 'the target role'} and one measurable outcome.`,
   });
 
   resumeSections.push({
@@ -287,16 +459,29 @@ function buildDeepDive(input: {
   }
 
   const coveredTitles = new Set(
-    [summarySection, skillsSection, experienceSection, educationSection, projectsSection]
+    [skillsSection, experienceSection, educationSection, projectsSection]
       .filter(Boolean)
       .map((section) => section!.title.toLowerCase()),
   );
-  const otherSections = sections.filter((section) => !coveredTitles.has(section.title.toLowerCase()));
+
+  if (summary) {
+    coveredTitles.add(summary.title.toLowerCase());
+  }
+
+  const otherSections = structure.sections.filter((section) => {
+    if (coveredTitles.has(section.title.toLowerCase())) {
+      return false;
+    }
+    if (structure.nameLine && section.title.toLowerCase() === structure.nameLine.toLowerCase()) {
+      return false;
+    }
+    if (isLikelyPersonName(section.title)) {
+      return false;
+    }
+    return true;
+  });
 
   for (const section of otherSections.slice(0, 2)) {
-    if (section.title === 'Profile' && summarySection) {
-      continue;
-    }
     resumeSections.push({
       title: section.title,
       present: true,
@@ -305,7 +490,7 @@ function buildDeepDive(input: {
     });
   }
 
-  if (!educationSection && !projectsSection && otherSections.length === 0 && sections.length <= 2) {
+  if (!educationSection && !projectsSection && otherSections.length === 0 && structure.sections.length <= 1) {
     resumeSections.push({
       title: 'Supporting sections',
       present: false,
@@ -345,15 +530,22 @@ export function buildAtsResumeResult(input: {
     .slice(0, 6);
 
   const atsSummary = buildAtsSummary(input);
+  const structure = parseResumeStructure(workingText);
   const sections = extractResumeSections(workingText);
-  const experienceSection = sections.find((section) => /experience|work history/i.test(section.title));
+  const experienceSection = findSection(sections, /experience|work history|employment|professional/i);
+  const hasOpeningSummary = Boolean(structure.summary?.body.trim());
 
   const keywordCoverage = input.matchedKeywords.length + keywordsAdded.length;
   const keywordScore = clampScore(42 + keywordCoverage * 6 + input.rewrites.length * 4);
   const impactScore = clampScore(
     35 + (workingText.match(/\d+%|\$\d|saved|improved|reduced|increased/gi) || []).length * 8,
   );
-  const scanScore = clampScore(50 + (atsSummary.length < 320 ? 18 : 8) + (experienceSection ? 16 : 0));
+  const scanScore = clampScore(
+    50 +
+      (hasOpeningSummary ? 22 : 8) +
+      (experienceSection ? 12 : 0) +
+      (structure.nameLine ? 6 : 0),
+  );
   const overall = clampScore((keywordScore + impactScore + scanScore) / 3);
 
   const glance: RecruiterGlanceScore = {
@@ -364,7 +556,11 @@ export function buildAtsResumeResult(input: {
       {
         label: '6-second scan',
         score: scanScore,
-        note: scanScore >= 70 ? 'Role story is visible above the fold.' : 'Role family and impact are buried below the fold.',
+        note: scanScore >= 70
+          ? hasOpeningSummary
+            ? 'Role story is visible above the fold.'
+            : 'Some role context appears early, but a clearer summary would help the first scan.'
+          : 'Role family and impact are buried below the fold.',
       },
       {
         label: 'Keyword alignment',
@@ -389,6 +585,7 @@ export function buildAtsResumeResult(input: {
     glance,
     resumeText,
     workingText,
+    structure,
     sections,
     matchedKeywords: input.matchedKeywords,
     missingKeywords: input.missingKeywords,
