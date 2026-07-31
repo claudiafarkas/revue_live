@@ -8,7 +8,13 @@ from typing import Any
 import stripe
 
 from api.services.credits import grant_purchased_credits
-from api.services.stripe_settings import StripeSettings, get_stripe_settings, validate_stripe_price_id
+from api.services.stripe_settings import (
+    StripeSettings,
+    get_stripe_settings,
+    validate_stripe_key_mode_for_app_env,
+    validate_stripe_price_id,
+)
+from api.services.settings import get_settings
 from api.services.tiers import PurchasableProduct, get_purchasable_product
 
 logger = logging.getLogger(__name__)
@@ -73,6 +79,13 @@ def create_checkout_session(*, user_uid: str, product_id: str) -> str:
     settings = get_stripe_settings()
     if not settings.secret_key:
         raise StripeConfigurationError("Stripe secret key is not configured.")
+
+    key_mode_error = validate_stripe_key_mode_for_app_env(
+        settings.secret_key,
+        app_env=get_settings().app_env,
+    )
+    if key_mode_error:
+        raise StripeConfigurationError(key_mode_error)
 
     product = get_purchasable_product(product_id)
     if product is None:

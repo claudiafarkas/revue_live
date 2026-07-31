@@ -87,3 +87,12 @@ def validate_stripe_price_id(product_id: str, price_id: str) -> str | None:
         return f"{env_key} must start with price_. Check the value in your .env file."
     return None
 
+
+def validate_stripe_key_mode_for_app_env(secret_key: str, *, app_env: str) -> str | None:
+    """Return a config error when test/live Stripe keys do not match APP_ENV."""
+    if app_env == "production" and secret_key.startswith("sk_test_"):
+        return "APP_ENV=production cannot use Stripe test keys (sk_test_...). Switch Render to sk_live_... keys."
+    if app_env == "local" and secret_key.startswith("sk_live_"):
+        return "Local dev should use sk_test_... Stripe keys, not sk_live_... ."
+    return None
+
