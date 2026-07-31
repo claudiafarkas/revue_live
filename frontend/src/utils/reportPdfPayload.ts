@@ -191,6 +191,16 @@ function serializeInterviewPrep(prep: ExpandedInterviewPrep) {
       jd_specific_questions: prep.personalized.jdSpecificQuestions,
       talking_points: prep.personalized.talkingPoints,
     },
+    tool_prep: prep.toolPrep.map((item) => ({
+      tool: item.tool,
+      status: item.status,
+      status_label: item.statusLabel,
+      practice_ideas: item.practiceIdeas,
+    })),
+    questions_to_ask: {
+      jd_specific: prep.questionsToAsk.jdSpecific,
+      general: prep.questionsToAsk.general,
+    },
   };
 }
 

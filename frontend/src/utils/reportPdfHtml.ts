@@ -423,6 +423,33 @@ function buildInterviewTab(input: ReportPdfInput): string {
     `,
   );
 
+  const toolPrepMarkup = interviewPrep.toolPrep.length
+    ? sectionBlock(
+        'Tools To Practice',
+        `
+          <p class="body">Skills and tools called out in this posting, with practical ways to brush up.</p>
+          ${interviewPrep.toolPrep
+            .map(
+              (item) => `
+                <div class="numbered-item">
+                  <p class="numbered-item__title">${escapeHtml(item.tool)} · ${escapeHtml(item.statusLabel)}</p>
+                  <ul class="bullet-list">${item.practiceIdeas.map((idea) => `<li>${escapeHtml(idea)}</li>`).join('')}</ul>
+                </div>
+              `,
+            )
+            .join('')}
+        `,
+      )
+    : '';
+
+  const askMarkup = sectionBlock(
+    'Questions To Ask Them',
+    `
+      ${renderQuestionList('Based on this JD', interviewPrep.questionsToAsk.jdSpecific)}
+      ${renderQuestionList('Good general questions', interviewPrep.questionsToAsk.general)}
+    `,
+  );
+
   const personalizedMarkup = sectionBlock(
     'Personalized For This Role + Your Resume',
     `
@@ -437,7 +464,9 @@ function buildInterviewTab(input: ReportPdfInput): string {
     <section class="tab-page tab-page--interview">
       ${tabPageHeader('Interview Prep Tab', 'Interview preparation', 'JD-personalized interview paths from the Interview Prep tab.')}
       ${jdMarkup}
+      ${toolPrepMarkup}
       ${pathsMarkup}
+      ${askMarkup}
       ${personalizedMarkup}
     </section>
   `;

@@ -133,6 +133,24 @@ export function buildInterviewPrepFromPremium(
         ? content.personalized.talking_points
         : fallback.personalized.talkingPoints,
     },
+    toolPrep: content.tool_prep?.length
+      ? content.tool_prep
+          .map((item) => ({
+            tool: item.tool || '',
+            status: item.status || 'brush_up',
+            statusLabel: item.status_label || 'Brush up before interviewing',
+            practiceIdeas: item.practice_ideas || [],
+          }))
+          .filter((item) => item.tool)
+      : fallback.toolPrep,
+    questionsToAsk: {
+      jdSpecific: content.questions_to_ask?.jd_specific?.length
+        ? content.questions_to_ask.jd_specific
+        : fallback.questionsToAsk.jdSpecific,
+      general: content.questions_to_ask?.general?.length
+        ? content.questions_to_ask.general
+        : fallback.questionsToAsk.general,
+    },
   };
 }
 

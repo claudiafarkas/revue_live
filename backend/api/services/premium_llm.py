@@ -736,6 +736,8 @@ Return JSON with keys:
 - chosen_jd (object: index, preview, role_title|null, explicitly_chosen, posting_label)
 - paths (object: primary_label, primary_questions[], secondary_label, secondary_questions[])
 - personalized (object: strengths[], gap_questions[], jd_specific_questions[], talking_points[])
+- tool_prep (array of objects: tool, status [ready|brush_up|learn], status_label, practice_ideas[])
+- questions_to_ask (object: jd_specific[], general[])
 - star_prompts (array of objects: question, situation_prompt, gap_area)
 
 Target posting index: {target_index}

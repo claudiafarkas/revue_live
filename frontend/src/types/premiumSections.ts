@@ -93,6 +93,16 @@ export type InterviewPrepContent = {
     talking_points?: string[];
   };
   star_prompts?: Array<{ question: string; situation_prompt: string; gap_area: string }>;
+  tool_prep?: Array<{
+    tool?: string;
+    status?: 'ready' | 'brush_up' | 'learn';
+    status_label?: string;
+    practice_ideas?: string[];
+  }>;
+  questions_to_ask?: {
+    jd_specific?: string[];
+    general?: string[];
+  };
 };
 
 export type PremiumSections = {
