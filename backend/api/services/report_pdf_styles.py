@@ -113,7 +113,7 @@ p, ul, ol, pre { margin: 0; padding: 0; }
   margin: 0 0 10pt 0;
 }
 
-.cover-meta { margin-bottom: 24pt; }
+.cover-meta { margin-bottom: 36pt; }
 .cover-meta-line {
   font-family: PTSans, Helvetica, Arial, sans-serif;
   font-size: 11pt;
@@ -125,7 +125,7 @@ p, ul, ol, pre { margin: 0; padding: 0; }
 
 /* ── At a Glance ── */
 .glance-section {
-  margin-top: 12pt;
+  margin-top: 24pt;
   margin-bottom: 0;
 }
 .glance-heading {
@@ -191,7 +191,7 @@ p, ul, ol, pre { margin: 0; padding: 0; }
   border-bottom: 1px solid #d0c8bc;
 }
 .toc-row-main-gap td {
-  padding-top: 18pt;
+  padding-top: 32pt;
 }
 .toc-row-main-first td {
   padding-top: 0;
@@ -202,7 +202,7 @@ p, ul, ol, pre { margin: 0; padding: 0; }
   border-bottom: none;
 }
 .toc-row-child-last td {
-  padding-bottom: 10pt;
+  padding-bottom: 16pt;
 }
 .toc-num {
   width: 32pt;
