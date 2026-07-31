@@ -573,6 +573,18 @@ function parseRewriteRecommendation(item: string): { before: string; after: stri
   };
 }
 
+function parseRecommendationWhy(item: string): { main: string; why?: string } {
+  const match = item.match(/^([\s\S]+?)\s*\|\s*Why:\s*([\s\S]+)$/i);
+  if (!match) {
+    return { main: item };
+  }
+
+  return {
+    main: match[1].trim(),
+    why: match[2].trim(),
+  };
+}
+
 function splitRecommendations(items: string[], resumeText?: string): {
   rewrites: Array<{ key: string; before: string; after: string; why: string }>;
   others: string[];
@@ -1194,6 +1206,7 @@ export function ReportPage() {
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [isUpgrading, setIsUpgrading] = useState(false);
   const [isGeneratingPremium, setIsGeneratingPremium] = useState(false);
+  const [showPremiumProcessingModal, setShowPremiumProcessingModal] = useState(false);
   const [isSavingTargetPosting, setIsSavingTargetPosting] = useState(false);
   const [targetPostingError, setTargetPostingError] = useState('');
   const [showFitLegend, setShowFitLegend] = useState(false);
@@ -1292,7 +1305,6 @@ export function ReportPage() {
             content.source_documents?.target_posting_index,
           );
           if (missing.length && !deferPremiumGeneration) {
-            setIsGeneratingPremium(true);
             try {
               const generateResponse = await authenticatedApiFetch(
                 `/report/${encodeURIComponent(activeJobId)}/generate`,
@@ -1309,10 +1321,6 @@ export function ReportPage() {
                 jobId: activeJobId,
                 error: generationError instanceof Error ? generationError.message : 'unknown',
               });
-            } finally {
-              if (!cancelled) {
-                setIsGeneratingPremium(false);
-              }
             }
           }
         }
@@ -1656,6 +1664,7 @@ export function ReportPage() {
     }
 
     setIsUpgrading(true);
+    setShowPremiumProcessingModal(true);
     setError('');
 
     try {
@@ -1701,6 +1710,7 @@ export function ReportPage() {
       setError(message);
     } finally {
       setIsUpgrading(false);
+      setShowPremiumProcessingModal(false);
     }
   }
 
@@ -1710,6 +1720,7 @@ export function ReportPage() {
     }
 
     setIsSavingTargetPosting(true);
+    setShowPremiumProcessingModal(true);
     setTargetPostingError('');
 
     try {
@@ -1743,6 +1754,7 @@ export function ReportPage() {
       setTargetPostingError(message);
     } finally {
       setIsSavingTargetPosting(false);
+      setShowPremiumProcessingModal(false);
     }
   }
 
@@ -2000,9 +2012,19 @@ export function ReportPage() {
               ) : null}
               {groupedRecommendations.others.length ? (
                 <ul className="report-recommendations">
-                  {groupedRecommendations.others.map((item) => (
-                    <li key={item} className="report-recommendation">{item}</li>
-                  ))}
+                  {groupedRecommendations.others.map((item) => {
+                    const parsed = parseRecommendationWhy(item);
+                    return (
+                      <li key={item} className="report-recommendation">
+                        <p className="report-recommendation__line">{parsed.main}</p>
+                        {parsed.why ? (
+                          <p className="report-recommendation__why report-recommendation__why--conclusion">
+                            | <em>{parsed.why}</em>
+                          </p>
+                        ) : null}
+                      </li>
+                    );
+                  })}
                 </ul>
               ) : recommendationSection.body ? (
                 <p className="report-card__body">{recommendationSection.body}</p>
@@ -2117,7 +2139,7 @@ export function ReportPage() {
       </div>
 
       <ReportProcessingModal
-        isOpen={isUpgrading || isGeneratingPremium || isSavingTargetPosting}
+        isOpen={isUpgrading || showPremiumProcessingModal}
         title={
           isUpgrading
             ? 'Processing upgrade'

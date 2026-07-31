@@ -163,8 +163,8 @@ function PremiumTargetRoleDeepDive({
         <section className="report-tab-tile report-tab-tile--pivot-plan">
           <p className="report-tab-tile__title report-tab-tile__title--pivot">4-week pivot plan</p>
           <p className="report-tab-tile__body">
-            A sequenced action plan with concrete next steps. Each action includes an example or keyword cue to make it
-            easier to execute.
+            A sequenced action plan with concrete next steps. Each action includes an indented example or keyword cue so
+            you know exactly what to do next.
           </p>
           <PivotPlanTimeline milestones={pivotPlan} />
         </section>

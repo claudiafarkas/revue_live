@@ -363,6 +363,104 @@ def _build_target_role_deep_dive_heuristic(context: dict[str, Any]) -> dict[str,
     }
 
 
+def _infer_pivot_sub_points(text: str) -> list[str]:
+    normalized = text.lower()
+    if "a/b test" in normalized or "experimental design" in normalized:
+        return [
+            "Example project: simulate a pricing or feature rollout test in Python (statsmodels/scipy) and document lift, sample size, and significance.",
+            "Keywords to use: experiment design, hypothesis testing, statistical significance, control group.",
+        ]
+    if "docker" in normalized or "ci/cd" in normalized or "production-ready" in normalized:
+        return [
+            "Example project: containerize a notebook model, add a GitHub Actions test step, and deploy a read-only inference endpoint.",
+            "Keywords to use: MLOps, deployment pipeline, reproducibility, monitoring.",
+        ]
+    if "dbt" in normalized:
+        return [
+            "Example project: rebuild one reporting workflow as dbt models with tests and documentation.",
+            "Keywords to use: ELT, data modeling, transformation layer, lineage.",
+        ]
+    if "rewrite resume" in normalized or "opportunity sizing" in normalized or "business value" in normalized:
+        return [
+            "Keywords to use: revenue impact, cost savings, forecast accuracy, stakeholder adoption, cycle time.",
+            "Example rewrite: replace task language with scope, stakeholder, and one measurable result.",
+        ]
+    if "blog post" in normalized or "case study" in normalized:
+        return [
+            "Example outline: problem → approach → metric moved → lessons learned in 600–900 words.",
+            "Keywords to use: product impact, technical depth, cross-functional outcome.",
+        ]
+    if "star" in normalized:
+        return [
+            "Example prompt: Situation, Task, Action, Result — one story per top gap.",
+            "Prepare a 60-second and a 3-minute version for each story.",
+        ]
+    if "hands-on project" in normalized or "implementing" in normalized:
+        return [
+            "Keep scope small: one portfolio repo or work sample tied to the target posting language.",
+            "Document tool stack, decision criteria, and one measurable outcome in the README.",
+        ]
+    if "summary" in normalized:
+        return [
+            "Keywords to lead with: business impact, stakeholder outcomes, scope owned.",
+            "Name the target role and the outcome metric you influence in the first sentence.",
+        ]
+    if "bullet" in normalized or "quantified" in normalized:
+        return [
+            "Include tool, scope, stakeholder, and one measurable result in the same bullet.",
+            "Example: reduce manual prep time by 30% for a named stakeholder group.",
+        ]
+    return [
+        "Make this concrete: pick one tool, one stakeholder, and one metric you can cite in a bullet or project README.",
+    ]
+
+
+def _normalize_pivot_action(action: Any) -> dict[str, Any]:
+    if isinstance(action, str) and action.strip():
+        text = action.strip()
+        return {"text": text, "sub_points": _infer_pivot_sub_points(text)}
+    if isinstance(action, dict):
+        text = action.get("text")
+        if not isinstance(text, str) or not text.strip():
+            return {"text": "", "sub_points": []}
+        sub_points = [
+            str(point).strip()
+            for point in _as_list(action.get("sub_points"))
+            if isinstance(point, str) and point.strip()
+        ]
+        if not sub_points:
+            sub_points = _infer_pivot_sub_points(text.strip())
+        return {"text": text.strip(), "sub_points": sub_points[:2]}
+    return {"text": "", "sub_points": []}
+
+
+def _normalize_pivot_plan(content: dict[str, Any]) -> dict[str, Any]:
+    pivot_plan = content.get("pivot_plan")
+    if not isinstance(pivot_plan, list):
+        return content
+
+    normalized_plan: list[dict[str, Any]] = []
+    for milestone in pivot_plan:
+        if not isinstance(milestone, dict):
+            continue
+        actions = [
+            _normalize_pivot_action(action)
+            for action in _as_list(milestone.get("actions"))
+        ]
+        actions = [action for action in actions if action.get("text")]
+        normalized_plan.append(
+            {
+                "phase": str(milestone.get("phase", "")).strip(),
+                "timeframe": str(milestone.get("timeframe", "")).strip(),
+                "focus": str(milestone.get("focus", "")).strip(),
+                "actions": actions,
+            }
+        )
+
+    content["pivot_plan"] = normalized_plan
+    return content
+
+
 def _build_target_role_deep_dive(context: dict[str, Any]) -> dict[str, Any]:
     highlights = _report_highlights(context)
     target_index = _resolve_target_posting_index(context)
@@ -378,7 +476,7 @@ Create a Premium target-role deep-dive.
 
 Return JSON with keys:
 - positioning_statement (string)
-- pivot_plan (array of objects: phase, timeframe, focus, actions[] where each action is an object with text and sub_points[]; sub_points should include 1-2 concrete examples such as sample projects, keywords to use, or proof cues)
+- pivot_plan (array of 3-4 objects: phase, timeframe, focus, actions[] where each action is an object with text and sub_points[]; include 3-4 actions per phase; every action MUST include 1-2 sub_points with concrete examples such as sample projects, keywords to use, or proof cues)
 - tailored_tips (array of objects: area, tip, evidence_prompt)
 - side_by_side (object: resume_signals[], posting_requirements[], alignment_notes)
 - action_plan (array of 3-5 concise action strings)
@@ -396,11 +494,11 @@ Strengths: {_string_list(highlights.get("section_three_strengths"), limit=5)}
 
     parsed, source = _call_gemini_json(system_prompt, user_prompt)
     if parsed:
-        return build_section_record(status="ready", content=parsed, source=source)
+        return build_section_record(status="ready", content=_normalize_pivot_plan(parsed), source=source)
 
     return build_section_record(
         status="ready",
-        content=_build_target_role_deep_dive_heuristic(context),
+        content=_normalize_pivot_plan(_build_target_role_deep_dive_heuristic(context)),
         source="heuristic",
     )
 
