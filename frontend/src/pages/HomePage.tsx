@@ -266,14 +266,6 @@ export function HomePage() {
       </section>
 
       <section className="magazine-grid">
-        <div className="section-intro section-intro--social-proof">
-          <p className="eyebrow">Social proof</p>
-          <h2>People actually use this thing</h2>
-          <p className="lede lede--full-span">
-            Early users said the report felt organized and actionable — like someone finally read the posting before
-            reading the resume.
-          </p>
-        </div>
         <div className="social-proof-grid">
           <FeedbackCarousel testimonials={testimonials} />
           <SocialProofMetrics />
