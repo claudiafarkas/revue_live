@@ -269,16 +269,12 @@ export function HomePage() {
           <FeedbackCarousel testimonials={testimonials} />
           <article className="social-proof-metrics" aria-label="social proof metrics">
             <div>
-              <strong>1,200+</strong>
+              <strong>100+</strong>
               <span>reports generated</span>
             </div>
             <div>
-              <strong>4.8/5</strong>
+              <strong>4/5</strong>
               <span>average user rating</span>
-            </div>
-            <div>
-              <strong>2.1x faster</strong>
-              <span>interview readiness time</span>
             </div>
           </article>
         </div>
