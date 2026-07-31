@@ -5151,35 +5151,34 @@ main {
   font-weight: 600;
 }
 
-.report-recruiter-glance__score {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 10px;
+.report-recruiter-glance__overall {
+  max-width: 320px;
 }
 
-.report-recruiter-glance__score strong {
-  font-size: 2.4rem;
-  line-height: 1;
+.report-recruiter-glance__score-suffix {
+  font-size: 0.48em;
+  font-weight: 600;
+  color: var(--muted);
+  margin-left: 3px;
+  letter-spacing: 0.02em;
+}
+
+.report-recruiter-glance__headline {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.5;
+  font-family: 'Instrument Sans', sans-serif;
 }
 
 .report-recruiter-glance__signals {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
 }
 
 .report-recruiter-glance__signal {
-  padding: 12px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.62);
-  border: 1px solid rgba(29, 42, 38, 0.1);
-}
-
-.report-recruiter-glance__signal-top {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 6px;
+  min-height: 0;
 }
 
 .report-recruiter-deep-dive {

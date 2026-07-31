@@ -48,6 +48,47 @@ function RewriteWorkspace({ rewrites }: { rewrites: RewriteEntry[] }) {
   );
 }
 
+function formatScanScore(score: number | string | undefined): { value: string; suffix: string } {
+  if (score === undefined || score === null || score === '') {
+    return { value: '—', suffix: '' };
+  }
+
+  if (typeof score === 'number' && Number.isFinite(score)) {
+    const rounded = Math.round(score);
+    if (rounded >= 0 && rounded <= 100) {
+      return { value: String(rounded), suffix: '/100' };
+    }
+  }
+
+  const normalized = String(score).trim();
+  if (/^\d+$/.test(normalized)) {
+    const numeric = Number(normalized);
+    if (numeric >= 0 && numeric <= 100) {
+      return { value: normalized, suffix: '/100' };
+    }
+  }
+
+  if (normalized.includes('/') || normalized.includes('%') || /^[A-F][+-]?$/i.test(normalized)) {
+    return { value: normalized, suffix: '' };
+  }
+
+  if (/^\d+(\.\d+)?$/.test(normalized)) {
+    return { value: normalized, suffix: '%' };
+  }
+
+  return { value: normalized, suffix: '' };
+}
+
+function ScoreValue({ score }: { score: number | string | undefined }) {
+  const formatted = formatScanScore(score);
+  return (
+    <>
+      {formatted.value}
+      {formatted.suffix ? <span className="report-recruiter-glance__score-suffix">{formatted.suffix}</span> : null}
+    </>
+  );
+}
+
 function RecruiterDeepDivePanel({
   summary,
   sections,
@@ -122,21 +163,24 @@ function RecruiterGlanceSection({
 
   return (
     <section className="report-tab-tile report-recruiter-tile">
-      <p className="report-tab-tile__title">Recruiter glance review</p>
+      <p className="report-tab-tile__title">Resume scan review</p>
       <div className="report-recruiter-glance report-recruiter-glance--flat">
-        <div className="report-recruiter-glance__score">
-          <strong>{glance.overall}</strong>
+        <article className="report-metric-card report-metric-card--emphasis report-recruiter-glance__overall">
+          <p>Overall scan score</p>
+          <strong>
+            <ScoreValue score={glance.overall} />
+          </strong>
           <span>{glance.label}</span>
-        </div>
+        </article>
         <p className="report-recruiter-glance__headline">{glance.headline}</p>
         <div className="report-recruiter-glance__signals">
           {glance.signals.map((signal) => (
-            <article key={signal.label} className="report-recruiter-glance__signal">
-              <div className="report-recruiter-glance__signal-top">
-                <span>{signal.label}</span>
-                <strong>{signal.score}</strong>
-              </div>
-              <p>{signal.note}</p>
+            <article key={signal.label} className="report-metric-card report-metric-card--score report-recruiter-glance__signal">
+              <p>{signal.label}</p>
+              <strong>
+                <ScoreValue score={signal.score} />
+              </strong>
+              <span>{signal.note}</span>
             </article>
           ))}
         </div>
@@ -149,7 +193,7 @@ function RecruiterGlanceSection({
             aria-expanded={showDeepDive}
             onClick={() => setShowDeepDive((value) => !value)}
           >
-            {showDeepDive ? 'Hide deeper recruiter read' : 'Show deeper recruiter read'}
+            {showDeepDive ? 'Hide deeper read' : 'Show deeper read'}
           </button>
           {showDeepDive ? (
             <RecruiterDeepDivePanel summary={deepDive.summary} sections={deepDive.sections} />
@@ -315,8 +359,8 @@ export function RewriteTab({
       ) : null}
       <p className="report-card__body report-card__body--lede">
         {accessLevel === 'one_tip'
-          ? 'One grounded rewrite to strengthen alignment fast. Upgrade to Premium for recruiter scoring, every rewrite, and an ATS draft.'
-          : 'Start with how a recruiter would read your resume at a glance, then apply rewrites and export an ATS-friendly draft.'}
+          ? 'One grounded rewrite to strengthen alignment fast. Upgrade to Premium for resume scoring, every rewrite, and an ATS draft.'
+          : 'Start with a quick scan of how your resume reads at a glance, then apply rewrites and export an ATS-friendly draft.'}
       </p>
 
       <div className="report-tab-body">
@@ -352,7 +396,7 @@ export function RewriteTab({
 
       {accessLevel === 'one_tip' ? (
         <div className="report-tab-panel__inline-upgrade">
-          <p>Want recruiter scoring, every rewrite, and an ATS-friendly resume draft?</p>
+          <p>Want resume scoring, every rewrite, and an ATS-friendly resume draft?</p>
           <button
             type="button"
             className="button button--secondary"

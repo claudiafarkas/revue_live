@@ -330,7 +330,7 @@ function buildRewriteTab(input: ReportPdfInput): string {
               )
               .join('')}
           </div>
-          <p class="body"><strong>Deeper recruiter read:</strong> ${escapeHtml(atsResult.deepDive.summary)}</p>
+          <p class="body"><strong>Deeper read:</strong> ${escapeHtml(atsResult.deepDive.summary)}</p>
           ${atsResult.deepDive.sections
             .map(
               (section, index) => `

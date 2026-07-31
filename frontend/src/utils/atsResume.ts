@@ -139,7 +139,7 @@ export function buildAtsResumeResult(input: {
   const glance: RecruiterGlanceScore = {
     overall,
     label: scoreLabel(overall),
-    headline: `A recruiter would likely read this as a ${input.fitLabel.toLowerCase()} fit for ${input.primaryRole || 'the target role'} in the first pass.`,
+    headline: `This reads as a ${input.fitLabel.toLowerCase()} fit for ${input.primaryRole || 'the target role'} in a quick first pass.`,
     signals: [
       {
         label: '6-second scan',
@@ -168,8 +168,8 @@ export function buildAtsResumeResult(input: {
   const deepDive: RecruiterDeepDive = {
     summary:
       overall >= 70
-        ? 'After a deeper read, this version is interview-worthy with clearer posting overlap and stronger proof density.'
-        : 'After a deeper read, a recruiter would still want more direct evidence for the target role requirements.',
+        ? 'With a closer read, this version shows clearer posting overlap and stronger proof density.'
+        : 'With a closer read, the draft still needs more direct evidence for the target role requirements.',
     sections: [
       {
         title: 'Summary / headline',
