@@ -5118,78 +5118,175 @@ main {
   margin-top: 4px;
 }
 
-.report-recruiter-deep-dive {
-  display: grid;
-  gap: 16px;
-  margin-top: 4px;
-  padding-top: 18px;
-  border-top: 1px dashed rgba(29, 42, 38, 0.16);
+.report-recruiter-glance__score {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 12px;
 }
 
-.report-recruiter-deep-dive__summary {
-  margin: 0;
-  font-family: 'Instrument Sans', sans-serif;
-  font-size: 0.96rem;
-  line-height: 1.65;
-  color: #2a3632;
+.report-recruiter-glance__score strong {
+  font-size: 2.35rem;
+  line-height: 1;
+  font-weight: 700;
+  color: #1a2522;
 }
 
-.report-recruiter-deep-dive__section {
-  display: grid;
-  gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid rgba(29, 42, 38, 0.08);
-}
-
-.report-recruiter-deep-dive__section h4 {
-  margin: 0 0 8px;
-  font-family: 'Instrument Sans', sans-serif;
-  font-size: 0.78rem;
-  letter-spacing: 0.11em;
-  text-transform: uppercase;
+.report-recruiter-glance__score > span {
+  font-size: 0.92rem;
   color: #5f6f69;
-  font-weight: 600;
-}
-
-.report-recruiter-glance__overall {
-  max-width: 320px;
+  letter-spacing: 0.02em;
 }
 
 .report-recruiter-glance__score-suffix {
-  font-size: 0.48em;
+  font-size: 0.58em;
   font-weight: 600;
-  color: var(--muted);
-  margin-left: 3px;
-  letter-spacing: 0.02em;
+  color: #5f6f69;
+  margin-left: 1px;
 }
 
 .report-recruiter-glance__headline {
   margin: 0;
-  color: var(--muted);
-  font-size: 0.88rem;
-  line-height: 1.5;
+  color: #4f5d58;
+  font-size: 0.94rem;
+  line-height: 1.58;
   font-family: 'Instrument Sans', sans-serif;
 }
 
 .report-recruiter-glance__signals {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
 }
 
 .report-recruiter-glance__signal {
-  min-height: 0;
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(29, 42, 38, 0.12);
+}
+
+.report-recruiter-glance__signal-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: baseline;
+  margin-bottom: 8px;
+}
+
+.report-recruiter-glance__signal-top span {
+  font-size: 0.74rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #5f6f69;
+  font-weight: 600;
+}
+
+.report-recruiter-glance__signal-top strong {
+  font-size: 1.35rem;
+  line-height: 1;
+  color: #1a2522;
+}
+
+.report-recruiter-glance__signal p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: #3d4b46;
 }
 
 .report-recruiter-deep-dive {
   display: grid;
-  gap: 12px;
-  margin-top: 12px;
+  gap: 20px;
+  margin-top: 4px;
+  padding-top: 18px;
+  border-top: 1px dashed rgba(29, 42, 38, 0.16);
 }
 
-.report-recruiter-deep-dive__section h3 {
-  margin: 0 0 8px;
-  font-size: 1rem;
+.report-recruiter-deep-dive__intro {
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.62;
+  color: #2f3f39;
+}
+
+.report-recruiter-deep-dive__group {
+  display: grid;
+  gap: 12px;
+}
+
+.report-recruiter-deep-dive__group-title {
+  margin: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #5f6f69;
+  font-weight: 600;
+}
+
+.report-recruiter-deep-dive__score-grid {
+  display: grid;
+  gap: 10px;
+}
+
+.report-recruiter-deep-dive__score-card,
+.report-recruiter-deep-dive__section {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(29, 42, 38, 0.1);
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.report-recruiter-deep-dive__score-head,
+.report-recruiter-deep-dive__section-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: baseline;
+}
+
+.report-recruiter-deep-dive__score-head span,
+.report-recruiter-deep-dive__section-title {
+  margin: 0;
+  font-size: 0.74rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #5f6f69;
+  font-weight: 600;
+}
+
+.report-recruiter-deep-dive__score-head strong {
+  font-size: 1.15rem;
+  line-height: 1;
+  color: #1a2522;
+}
+
+.report-recruiter-deep-dive__missing {
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #8a6d49;
+  white-space: nowrap;
+}
+
+.report-recruiter-deep-dive__copy {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.58;
+  color: #2f3f39;
+}
+
+.report-recruiter-deep-dive__focus {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: #4f5d58;
+}
+
+.report-recruiter-deep-dive__sections {
+  display: grid;
+  gap: 10px;
 }
 
 .report-ats-resume {

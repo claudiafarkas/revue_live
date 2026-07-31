@@ -313,7 +313,7 @@ function buildRewriteTab(input: ReportPdfInput): string {
         'Recruiter Glance Review',
         `
           <div class="score-inline">
-            <span class="score-number score-number--inline">${atsResult.glance.overall}</span>
+            <span class="score-number score-number--inline">${atsResult.glance.overall}%</span>
             <span class="score-inline-label">${escapeHtml(atsResult.glance.label)}</span>
           </div>
           <p class="body">${escapeHtml(atsResult.glance.headline)}</p>
@@ -323,21 +323,34 @@ function buildRewriteTab(input: ReportPdfInput): string {
                 (signal) => `
                   <div class="inset-panel">
                     <p class="mini-label">${escapeHtml(signal.label)}</p>
-                    <p class="track-value">${signal.score}</p>
+                    <p class="track-value">${signal.score}%</p>
                     <p class="body">${escapeHtml(signal.note)}</p>
                   </div>
                 `,
               )
               .join('')}
           </div>
-          <p class="body"><strong>Deeper read:</strong> ${escapeHtml(atsResult.deepDive.summary)}</p>
-          ${atsResult.deepDive.sections
+          <p class="body">${escapeHtml(atsResult.deepDive.intro)}</p>
+          <p class="mini-label">Score breakdown</p>
+          ${atsResult.deepDive.scoreSections
             .map(
-              (section, index) => `
+              (section) => `
                 <div class="numbered-item">
-                  <p class="numbered-item__title">${index + 1}. ${escapeHtml(section.title)}</p>
-                  <p class="body"><strong>Assessment:</strong> ${escapeHtml(section.assessment)}</p>
-                  <p class="body"><strong>Fix:</strong> ${escapeHtml(section.fix)}</p>
+                  <p class="numbered-item__title">${escapeHtml(section.label)} · ${section.score}%</p>
+                  <p class="body">${escapeHtml(section.whatDrivesIt)}</p>
+                  <p class="body"><strong>Focus next:</strong> ${escapeHtml(section.focusNext)}</p>
+                </div>
+              `,
+            )
+            .join('')}
+          <p class="mini-label">Resume section read</p>
+          ${atsResult.deepDive.resumeSections
+            .map(
+              (section) => `
+                <div class="numbered-item">
+                  <p class="numbered-item__title">${escapeHtml(section.title)}${section.present ? '' : ' · Not detected'}</p>
+                  <p class="body">${escapeHtml(section.read)}</p>
+                  <p class="body"><strong>Suggestion:</strong> ${escapeHtml(section.suggestion)}</p>
                 </div>
               `,
             )

@@ -541,8 +541,46 @@ def _parse_deep_dive(raw: dict[str, Any] | None) -> PdfRecruiterDeepDive | None:
     if not isinstance(raw, dict):
         return None
     sections: list[PdfDeepDiveSection] = []
+
+    score_sections = raw.get("scoreSections") or raw.get("score_sections")
+    if isinstance(score_sections, list):
+        for section in score_sections:
+            if not isinstance(section, dict):
+                continue
+            label = str(section.get("label", "")).strip()
+            score = section.get("score")
+            score_label = f"{score}%" if isinstance(score, (int, float)) else str(score or "").strip()
+            what_drives_it = str(section.get("whatDrivesIt") or section.get("what_drives_it") or "").strip()
+            focus_next = str(section.get("focusNext") or section.get("focus_next") or "").strip()
+            sections.append(
+                PdfDeepDiveSection(
+                    title=f"{label} · {score_label}".strip(" ·"),
+                    assessment=what_drives_it,
+                    fix=focus_next,
+                )
+            )
+
+    resume_sections = raw.get("resumeSections") or raw.get("resume_sections")
+    if isinstance(resume_sections, list):
+        for section in resume_sections:
+            if not isinstance(section, dict):
+                continue
+            title = str(section.get("title", "")).strip()
+            present = section.get("present")
+            if present is False:
+                title = f"{title} · Not detected"
+            read = str(section.get("read") or section.get("assessment") or "").strip()
+            suggestion = str(section.get("suggestion") or section.get("fix") or "").strip()
+            sections.append(
+                PdfDeepDiveSection(
+                    title=title,
+                    assessment=read,
+                    fix=suggestion,
+                )
+            )
+
     raw_sections = raw.get("sections")
-    if isinstance(raw_sections, list):
+    if isinstance(raw_sections, list) and not sections:
         for section in raw_sections:
             if not isinstance(section, dict):
                 continue
@@ -553,7 +591,8 @@ def _parse_deep_dive(raw: dict[str, Any] | None) -> PdfRecruiterDeepDive | None:
                     fix=str(section.get("fix", "")),
                 )
             )
-    summary = str(raw.get("summary", "")).strip()
+
+    summary = str(raw.get("intro") or raw.get("summary", "")).strip()
     if not summary and not sections:
         return None
     return PdfRecruiterDeepDive(summary=summary, sections=sections)

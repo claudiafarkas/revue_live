@@ -4,6 +4,7 @@ import type { PaidReportTier, ReportTier } from '../../types/credits';
 import type { TabAccessLevel } from '../../types/report';
 import type { RewriteWorkspaceContent } from '../../types/premiumSections';
 import { buildAtsResumeResult } from '../../utils/atsResume';
+import type { RecruiterDeepDive } from '../../utils/atsResume';
 import { nextTierForFeature, upgradeCreditDelta } from '../../utils/reportUpgrade';
 
 export type RewriteEntry = {
@@ -56,7 +57,7 @@ function formatScanScore(score: number | string | undefined): { value: string; s
   if (typeof score === 'number' && Number.isFinite(score)) {
     const rounded = Math.round(score);
     if (rounded >= 0 && rounded <= 100) {
-      return { value: String(rounded), suffix: '/100' };
+      return { value: String(rounded), suffix: '%' };
     }
   }
 
@@ -64,7 +65,7 @@ function formatScanScore(score: number | string | undefined): { value: string; s
   if (/^\d+$/.test(normalized)) {
     const numeric = Number(normalized);
     if (numeric >= 0 && numeric <= 100) {
-      return { value: normalized, suffix: '/100' };
+      return { value: normalized, suffix: '%' };
     }
   }
 
@@ -89,27 +90,50 @@ function ScoreValue({ score }: { score: number | string | undefined }) {
   );
 }
 
-function RecruiterDeepDivePanel({
-  summary,
-  sections,
-}: {
-  summary: string;
-  sections: Array<{ title: string; assessment: string; fix: string }>;
-}) {
+function RecruiterDeepDivePanel({ deepDive }: { deepDive: RecruiterDeepDive }) {
   return (
     <div className="report-recruiter-deep-dive">
-      <p className="report-recruiter-deep-dive__summary">{summary}</p>
-      {sections.map((section) => (
-        <article key={section.title} className="report-recruiter-deep-dive__section">
-          <p className="report-tab-tile__title">{section.title}</p>
-          <p className="report-tab-tile__body">
-            <strong>Assessment:</strong> {section.assessment}
-          </p>
-          <p className="report-tab-tile__body">
-            <strong>Fix:</strong> {section.fix}
-          </p>
-        </article>
-      ))}
+      <p className="report-recruiter-deep-dive__intro">{deepDive.intro}</p>
+
+      <section className="report-recruiter-deep-dive__group">
+        <p className="report-recruiter-deep-dive__group-title">Score breakdown</p>
+        <div className="report-recruiter-deep-dive__score-grid">
+          {deepDive.scoreSections.map((section) => (
+            <article key={section.label} className="report-recruiter-deep-dive__score-card">
+              <div className="report-recruiter-deep-dive__score-head">
+                <span>{section.label}</span>
+                <strong>
+                  <ScoreValue score={section.score} />
+                </strong>
+              </div>
+              <p className="report-recruiter-deep-dive__copy">{section.whatDrivesIt}</p>
+              <p className="report-recruiter-deep-dive__focus">
+                <strong>Focus next:</strong> {section.focusNext}
+              </p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="report-recruiter-deep-dive__group">
+        <p className="report-recruiter-deep-dive__group-title">Resume section read</p>
+        <div className="report-recruiter-deep-dive__sections">
+          {deepDive.resumeSections.map((section) => (
+            <article key={section.title} className="report-recruiter-deep-dive__section">
+              <div className="report-recruiter-deep-dive__section-head">
+                <p className="report-recruiter-deep-dive__section-title">{section.title}</p>
+                {!section.present ? (
+                  <span className="report-recruiter-deep-dive__missing">Not detected</span>
+                ) : null}
+              </div>
+              <p className="report-recruiter-deep-dive__copy">{section.read}</p>
+              <p className="report-recruiter-deep-dive__focus">
+                <strong>Suggestion:</strong> {section.suggestion}
+              </p>
+            </article>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }
@@ -165,22 +189,23 @@ function RecruiterGlanceSection({
     <section className="report-tab-tile report-recruiter-tile">
       <p className="report-tab-tile__title">Resume scan review</p>
       <div className="report-recruiter-glance report-recruiter-glance--flat">
-        <article className="report-metric-card report-metric-card--emphasis report-recruiter-glance__overall">
-          <p>Overall scan score</p>
+        <div className="report-recruiter-glance__score">
           <strong>
             <ScoreValue score={glance.overall} />
           </strong>
           <span>{glance.label}</span>
-        </article>
+        </div>
         <p className="report-recruiter-glance__headline">{glance.headline}</p>
         <div className="report-recruiter-glance__signals">
           {glance.signals.map((signal) => (
-            <article key={signal.label} className="report-metric-card report-metric-card--score report-recruiter-glance__signal">
-              <p>{signal.label}</p>
-              <strong>
-                <ScoreValue score={signal.score} />
-              </strong>
-              <span>{signal.note}</span>
+            <article key={signal.label} className="report-recruiter-glance__signal">
+              <div className="report-recruiter-glance__signal-top">
+                <span>{signal.label}</span>
+                <strong>
+                  <ScoreValue score={signal.score} />
+                </strong>
+              </div>
+              <p>{signal.note}</p>
             </article>
           ))}
         </div>
@@ -196,7 +221,7 @@ function RecruiterGlanceSection({
             {showDeepDive ? 'Hide deeper read' : 'Show deeper read'}
           </button>
           {showDeepDive ? (
-            <RecruiterDeepDivePanel summary={deepDive.summary} sections={deepDive.sections} />
+            <RecruiterDeepDivePanel deepDive={deepDive} />
           ) : null}
         </>
       ) : null}
