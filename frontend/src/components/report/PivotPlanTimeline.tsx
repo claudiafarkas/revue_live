@@ -14,19 +14,20 @@ export function PivotPlanTimeline({ milestones }: PivotPlanTimelineProps) {
 
   return (
     <div className="report-pivot-timeline" aria-label="4-week pivot plan timeline">
-      <div className="report-pivot-timeline__rail" aria-hidden="true">
-        <span className="report-pivot-timeline__rail-line" />
-      </div>
-      {enrichedMilestones.map((milestone) => (
-        <article key={`${milestone.phase}-${milestone.timeframe}`} className="report-pivot-timeline__item">
+      {enrichedMilestones.map((milestone, milestoneIndex) => (
+        <article
+          key={`${milestone.phase}-${milestone.timeframe}`}
+          className={`report-pivot-timeline__item${milestoneIndex === enrichedMilestones.length - 1 ? ' report-pivot-timeline__item--last' : ''}`}
+        >
           <div className="report-pivot-timeline__marker" aria-hidden="true">
             <span className="report-pivot-timeline__dot" />
-            <span className="report-pivot-timeline__week">{milestone.timeframe}</span>
           </div>
           <div className="report-pivot-timeline__content">
             <div className="report-pivot-timeline__header">
-              <h4>{milestone.phase}</h4>
-              <span>{milestone.timeframe}</span>
+              <div className="report-pivot-timeline__heading">
+                <h4>{milestone.phase}</h4>
+                <span className="report-pivot-timeline__timeframe">{milestone.timeframe}</span>
+              </div>
             </div>
             <p className="report-pivot-timeline__focus">{milestone.focus}</p>
             <ol className="report-pivot-timeline__actions">

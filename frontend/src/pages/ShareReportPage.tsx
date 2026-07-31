@@ -187,21 +187,21 @@ export function ShareReportPage() {
           <>
             <section className="report-fit-overview">
               <p className="eyebrow report-fit-overview__label">Fit Overview</p>
-              <div className="report-recruiter-glance report-recruiter-glance--flat">
-                <div className="report-recruiter-glance__score">
+              <div className="report-fit-scoring report-fit-scoring--list">
+                <div className="report-fit-scoring__overall">
                   <strong>{combinedFitScore}</strong>
                   <span>{summary.fit_label ? summary.fit_label.toUpperCase() : 'N/A'}</span>
                 </div>
-                <div className="report-recruiter-glance__signals report-recruiter-glance__signals--list">
-                  <article className="report-recruiter-glance__signal">
-                    <div className="report-recruiter-glance__signal-top">
+                <div className="report-fit-scoring__signals">
+                  <article className="report-fit-scoring__signal">
+                    <div className="report-fit-scoring__signal-top">
                       <span>Match Score</span>
                       <strong>{toPercent(summary.match_score)}</strong>
                     </div>
                     <p>{FIT_METRIC_SUBTITLES.matchScore}</p>
                   </article>
-                  <article className="report-recruiter-glance__signal">
-                    <div className="report-recruiter-glance__signal-top">
+                  <article className="report-fit-scoring__signal">
+                    <div className="report-fit-scoring__signal-top">
                       <span>Alignment Similarity</span>
                       <strong>{toPercent(summary.embedding_similarity)}</strong>
                     </div>
