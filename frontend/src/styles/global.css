@@ -3011,29 +3011,73 @@ main {
   margin: 0;
 }
 
-.report-fit-overview__cards {
+.report-fit-scoring {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-  min-width: 0;
+  gap: 16px;
 }
 
-.report-fit-formula {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1.2fr);
-  gap: 10px;
-  align-items: stretch;
-  min-width: 0;
+.report-fit-scoring__overall {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 12px;
 }
 
-.report-fit-formula__operator {
-  align-self: center;
-  font-size: clamp(1.4rem, 2.4vw, 1.85rem);
-  font-weight: 700;
+.report-fit-scoring__overall strong {
+  font-size: 2.35rem;
   line-height: 1;
-  color: #5e6a66;
-  text-align: center;
-  padding: 0 2px;
+  font-weight: 700;
+  color: #1a2522;
+}
+
+.report-fit-scoring__overall span {
+  font-size: 0.92rem;
+  color: #5f6f69;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.report-fit-scoring__signals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.report-fit-scoring__signal {
+  padding: 16px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(29, 42, 38, 0.12);
+}
+
+.report-fit-scoring__signal-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: baseline;
+  margin-bottom: 10px;
+}
+
+.report-fit-scoring__signal-top span {
+  font-size: 0.74rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #5f6f69;
+  font-weight: 600;
+}
+
+.report-fit-scoring__signal-top strong {
+  font-size: 1.5rem;
+  line-height: 1;
+  color: #1a2522;
+  white-space: nowrap;
+}
+
+.report-fit-scoring__signal p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: #3d4b46;
 }
 
 .report-fit-overview__guide {
@@ -4340,13 +4384,8 @@ main {
     gap: 12px;
   }
 
-  .report-fit-overview__cards,
-  .report-fit-formula {
+  .report-fit-scoring__signals {
     grid-template-columns: 1fr;
-  }
-
-  .report-fit-formula__operator {
-    display: none;
   }
 
   .report-fit-legend__scale {

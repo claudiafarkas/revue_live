@@ -1874,29 +1874,27 @@ export function ReportPage() {
           <>
         <section className="report-fit-overview">
           <p className="eyebrow report-fit-overview__label">Fit Overview</p>
-          <div className="report-fit-formula">
-            <article className="report-metric-card report-metric-card--score">
-              <p>1. Match Score</p>
-              <strong>{reportSummary.matchScore}</strong>
-              <span>{FIT_METRIC_SUBTITLES.matchScore}</span>
-            </article>
-            <span className="report-fit-formula__operator" aria-hidden="true">
-              +
-            </span>
-            <article className="report-metric-card report-metric-card--feature">
-              <p>2. Alignment Similarity</p>
-              <strong>{reportSummary.embeddingSimilarity}</strong>
-              <span>{FIT_METRIC_SUBTITLES.alignmentSimilarity}</span>
-            </article>
-            <span className="report-fit-formula__operator" aria-hidden="true">
-              =
-            </span>
-            <article className="report-metric-card report-metric-card--fit report-metric-card--emphasis">
-              <p>3. Fit Level</p>
-              <strong>{reportSummary.fitLabel}</strong>
-              <span className="report-metric-card__combined">{reportSummary.combinedFitScore}</span>
-              <span>{FIT_METRIC_SUBTITLES.fitLevelCombined}</span>
-            </article>
+          <div className="report-fit-scoring">
+            <div className="report-fit-scoring__overall">
+              <strong>{reportSummary.combinedFitScore}</strong>
+              <span>{reportSummary.fitLabel}</span>
+            </div>
+            <div className="report-fit-scoring__signals">
+              <article className="report-fit-scoring__signal">
+                <div className="report-fit-scoring__signal-top">
+                  <span>Match Score</span>
+                  <strong>{reportSummary.matchScore}</strong>
+                </div>
+                <p>{FIT_METRIC_SUBTITLES.matchScore}</p>
+              </article>
+              <article className="report-fit-scoring__signal">
+                <div className="report-fit-scoring__signal-top">
+                  <span>Alignment Similarity</span>
+                  <strong>{reportSummary.embeddingSimilarity}</strong>
+                </div>
+                <p>{FIT_METRIC_SUBTITLES.alignmentSimilarity}</p>
+              </article>
+            </div>
           </div>
           <div className="report-fit-overview__guide">
             <p className="report-fit-overview__guide-title">{FIT_SCORE_GUIDE_TITLE}</p>
