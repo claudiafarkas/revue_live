@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useState } from 'react';
 import { FeedbackCarousel } from '../components/FeedbackCarousel';
+import { SocialProofMetrics } from '../components/SocialProofMetrics';
 import { HomeStartModal } from '../components/HomeStartModal';
 import { PricingPlansPanel } from '../components/PricingPlansPanel';
 import { useAuth } from '../context/AuthContext';
@@ -265,18 +266,17 @@ export function HomePage() {
       </section>
 
       <section className="magazine-grid">
+        <div className="section-intro section-intro--social-proof">
+          <p className="eyebrow">Social proof</p>
+          <h2>People actually use this thing</h2>
+          <p className="lede lede--full-span">
+            Early users said the report felt organized and actionable — like someone finally read the posting before
+            reading the resume.
+          </p>
+        </div>
         <div className="social-proof-grid">
           <FeedbackCarousel testimonials={testimonials} />
-          <article className="social-proof-metrics" aria-label="social proof metrics">
-            <div>
-              <strong>100+</strong>
-              <span>reports generated</span>
-            </div>
-            <div>
-              <strong>4/5</strong>
-              <span>average user rating</span>
-            </div>
-          </article>
+          <SocialProofMetrics />
         </div>
       </section>
 
