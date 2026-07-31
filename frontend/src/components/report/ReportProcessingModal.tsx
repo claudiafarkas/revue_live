@@ -1,3 +1,6 @@
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+
 type ReportProcessingModalProps = {
   isOpen: boolean;
   title: string;
@@ -5,11 +8,30 @@ type ReportProcessingModalProps = {
 };
 
 export function ReportProcessingModal({ isOpen, title, message }: ReportProcessingModalProps) {
-  if (!isOpen) {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen || typeof document === 'undefined') {
+      return;
+    }
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isOpen]);
+
+  if (!isOpen || !mounted || typeof document === 'undefined') {
     return null;
   }
 
-  return (
+  return createPortal(
     <div
       className="report-processing-modal"
       role="dialog"
@@ -26,6 +48,7 @@ export function ReportProcessingModal({ isOpen, title, message }: ReportProcessi
           <div className="progress-meter__fill report-processing-modal__meter-fill" />
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

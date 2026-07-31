@@ -264,9 +264,25 @@ def _build_target_role_deep_dive_heuristic(context: dict[str, Any]) -> dict[str,
                 "timeframe": "Week 1",
                 "focus": "Make the target role legible in a quick recruiter scan.",
                 "actions": [
-                    f"Rewrite the summary to name {target_role} and the business outcomes you own.",
-                    "Move the strongest posting-aligned bullets to page one.",
-                    f"Mirror requirement language around {gap_label}.",
+                    {
+                        "text": f"Rewrite the summary to name {target_role} and the business outcomes you own.",
+                        "sub_points": [
+                            "Keywords to lead with: business impact, stakeholder outcomes, scope owned.",
+                            "Example opener: 'Data analyst delivering forecast accuracy and executive-ready insights.'",
+                        ],
+                    },
+                    {
+                        "text": "Move the strongest posting-aligned bullets to page one.",
+                        "sub_points": [
+                            "Pick 3 bullets that mirror the target posting language most directly.",
+                        ],
+                    },
+                    {
+                        "text": f"Mirror requirement language around {gap_label}.",
+                        "sub_points": [
+                            f"Use posting terms explicitly where true: {gap_label}.",
+                        ],
+                    },
                 ],
             },
             {
@@ -274,12 +290,30 @@ def _build_target_role_deep_dive_heuristic(context: dict[str, Any]) -> dict[str,
                 "timeframe": "Weeks 2–3",
                 "focus": "Close the highest-impact evidence gaps from this report.",
                 "actions": [
-                    f"Add one quantified bullet showing {gap} with stakeholder context."
-                    for gap in gaps[:3]
-                ]
-                or [
-                    "Add one quantified bullet per major role block.",
-                    "Tie each bullet to a business metric, not just task completion.",
+                    {
+                        "text": f"Add one quantified bullet showing {gaps[0] if gaps else 'a core requirement'} with stakeholder context."
+                        if gaps
+                        else "Add one quantified bullet per major role block.",
+                        "sub_points": [
+                            "Include tool, scope, stakeholder, and one measurable result.",
+                            "Example project: rebuild a reporting workflow and cut manual prep time by 30%.",
+                        ],
+                    },
+                    *[
+                        {
+                            "text": f"Complete a hands-on project implementing {gap}.",
+                            "sub_points": [
+                                f"Example project: apply {gap} to a small portfolio or work sample tied to the target role.",
+                            ],
+                        }
+                        for gap in gaps[1:3]
+                    ],
+                    {
+                        "text": "Rewrite resume bullets to emphasize opportunity sizing and business value over task completion.",
+                        "sub_points": [
+                            "Keywords to use: revenue impact, cost savings, forecast accuracy, stakeholder adoption, cycle time.",
+                        ],
+                    },
                 ],
             },
             {
@@ -287,9 +321,24 @@ def _build_target_role_deep_dive_heuristic(context: dict[str, Any]) -> dict[str,
                 "timeframe": "Week 4+",
                 "focus": "Tailor versions for adjacent role families and re-run Revue after edits.",
                 "actions": [
-                    f"Tailor a version for each adjacent role: {', '.join(snapshot.get('better_fit_roles') or [])}.",
-                    "Rehearse gap stories using Interview Prep.",
-                    "Run a second Revue after edits to measure score movement.",
+                    {
+                        "text": f"Tailor a version for each adjacent role: {', '.join(snapshot.get('better_fit_roles') or [])}.",
+                        "sub_points": [
+                            "Save one resume variant per role family with the top 3 bullets reordered.",
+                        ],
+                    },
+                    {
+                        "text": "Rehearse gap stories using Interview Prep.",
+                        "sub_points": [
+                            "Prepare one STAR story per top gap before applying.",
+                        ],
+                    },
+                    {
+                        "text": "Run a second Revue after edits to measure score movement.",
+                        "sub_points": [
+                            "Compare match score and missing keywords against this report baseline.",
+                        ],
+                    },
                 ],
             },
         ],
@@ -329,7 +378,7 @@ Create a Premium target-role deep-dive.
 
 Return JSON with keys:
 - positioning_statement (string)
-- pivot_plan (array of objects: phase, timeframe, focus, actions[])
+- pivot_plan (array of objects: phase, timeframe, focus, actions[] where each action is an object with text and sub_points[]; sub_points should include 1-2 concrete examples such as sample projects, keywords to use, or proof cues)
 - tailored_tips (array of objects: area, tip, evidence_prompt)
 - side_by_side (object: resume_signals[], posting_requirements[], alignment_notes)
 - action_plan (array of 3-5 concise action strings)

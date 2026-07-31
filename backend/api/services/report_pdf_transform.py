@@ -476,12 +476,26 @@ def _build_target_role(doc: ReportPdfDocument, overview: PdfOverviewView) -> Pdf
             if not isinstance(milestone, dict):
                 continue
             actions = milestone.get("actions") if isinstance(milestone.get("actions"), list) else []
+            normalized_actions: list[str] = []
+            for action in actions:
+                if isinstance(action, str) and action.strip():
+                    normalized_actions.append(action.strip())
+                elif isinstance(action, dict):
+                    text = action.get("text")
+                    if isinstance(text, str) and text.strip():
+                        line = text.strip()
+                        sub_points = action.get("sub_points")
+                        if isinstance(sub_points, list):
+                            for sub_point in sub_points:
+                                if isinstance(sub_point, str) and sub_point.strip():
+                                    line = f"{line} — {sub_point.strip()}"
+                        normalized_actions.append(line)
             milestones.append(
                 PdfPivotMilestone(
                     phase=str(milestone.get("phase", "")),
                     timeframe=str(milestone.get("timeframe", "")),
                     focus=str(milestone.get("focus", "")).strip(),
-                    actions=[str(action) for action in actions if isinstance(action, str) and action.strip()],
+                    actions=normalized_actions,
                 )
             )
         view.pivot_plan = milestones

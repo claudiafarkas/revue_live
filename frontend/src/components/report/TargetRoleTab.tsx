@@ -1,4 +1,5 @@
 import { LockedSection } from '../LockedSection';
+import { PivotPlanTimeline } from './PivotPlanTimeline';
 import type { PaidReportTier, ReportTier } from '../../types/credits';
 import type { TabAccessLevel } from '../../types/report';
 import type { TargetRoleDeepDiveContent, TargetRoleSnapshotContent } from '../../types/premiumSections';
@@ -72,9 +73,9 @@ function RoleSnapshot({
         </div>
       ) : null}
       {topStrengths.length || topGaps.length ? (
-        <div className="report-role-guidance__signals report-role-guidance__subsection">
+        <div className="report-role-guidance__signals">
           {topStrengths.length ? (
-            <div>
+            <div className="report-role-guidance__subsection">
               <p className="report-role-guidance__label">Top strengths</p>
               <div className="report-role-guidance__roles">
                 {topStrengths.map((item) => (
@@ -86,7 +87,7 @@ function RoleSnapshot({
             </div>
           ) : null}
           {topGaps.length ? (
-            <div>
+            <div className="report-role-guidance__subsection">
               <p className="report-role-guidance__label">Top gaps</p>
               <div className="report-role-guidance__roles">
                 {topGaps.map((item) => (
@@ -136,32 +137,10 @@ function PremiumTargetRoleDeepDive({
         <RoleSnapshot roleGuidance={roleGuidance} snapshotContent={snapshotContent} />
       </section>
 
-      <section className="report-tab-tile">
+      <section className="report-tab-tile report-tab-tile--positioning">
         <p className="report-tab-tile__title">Positioning narrative</p>
-        <p className="report-tab-tile__body">{positioningStatement}</p>
+        <p className="report-tab-tile__body report-tab-tile__body--emphasis">{positioningStatement}</p>
       </section>
-
-      {pivotPlan.length ? (
-        <section className="report-tab-tile">
-          <p className="report-tab-tile__title">4-week pivot plan</p>
-          <div className="report-pivot-plan">
-            {pivotPlan.map((milestone) => (
-              <article key={milestone.phase} className="report-pivot-plan__card">
-                <div className="report-pivot-plan__header">
-                  <strong>{milestone.phase}</strong>
-                  <span>{milestone.timeframe}</span>
-                </div>
-                <p className="report-pivot-plan__focus">{milestone.focus}</p>
-                <ul>
-                  {milestone.actions.map((action) => (
-                    <li key={action}>{action}</li>
-                  ))}
-                </ul>
-              </article>
-            ))}
-          </div>
-        </section>
-      ) : null}
 
       {tailoredTips.length ? (
         <section className="report-tab-tile">
@@ -177,6 +156,17 @@ function PremiumTargetRoleDeepDive({
               </article>
             ))}
           </div>
+        </section>
+      ) : null}
+
+      {pivotPlan.length ? (
+        <section className="report-tab-tile report-tab-tile--pivot-plan">
+          <p className="report-tab-tile__title report-tab-tile__title--pivot">4-week pivot plan</p>
+          <p className="report-tab-tile__body">
+            A sequenced action plan with concrete next steps. Each action includes an example or keyword cue to make it
+            easier to execute.
+          </p>
+          <PivotPlanTimeline milestones={pivotPlan} />
         </section>
       ) : null}
     </div>

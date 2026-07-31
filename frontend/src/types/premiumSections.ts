@@ -21,11 +21,16 @@ export type TargetRoleSnapshotContent = {
   snapshot_summary?: string;
 };
 
+export type PivotActionContent = {
+  text: string;
+  sub_points?: string[];
+};
+
 export type PivotMilestoneContent = {
   phase: string;
   timeframe: string;
   focus: string;
-  actions: string[];
+  actions: Array<string | PivotActionContent>;
 };
 
 export type TailoredTipContent = {
