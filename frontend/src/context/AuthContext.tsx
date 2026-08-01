@@ -20,6 +20,7 @@ import {
   normalizeAuthErrorMessage,
   getPasswordResetRedirectUrl,
 } from '../utils/supabaseAuth';
+import { authenticatedApiFetch, readJsonResponse } from '../utils/api';
 import { workflowLog } from '../utils/workflowLogger';
 
 type AuthContextValue = {
@@ -31,6 +32,7 @@ type AuthContextValue = {
   sendPasswordResetEmail: (email: string) => Promise<void>;
   updatePassword: (password: string) => Promise<void>;
   signOutUser: () => Promise<void>;
+  deleteAccount: () => Promise<void>;
   getIdToken: () => Promise<string | null>;
 };
 
@@ -264,6 +266,24 @@ export function AuthProvider({ children }: PropsWithChildren) {
     workflowLog.info('auth', 'Signed out');
   }, []);
 
+  const deleteAccount = useCallback(async () => {
+    const response = await authenticatedApiFetch('/user/account', {
+      method: 'DELETE',
+    });
+    const body = (await readJsonResponse(response)) as { detail?: string } | null;
+
+    if (!response.ok) {
+      const detail = body && typeof body.detail === 'string' ? body.detail : 'Unable to delete account.';
+      throw new Error(detail);
+    }
+
+    const supabase = getSupabaseClient();
+    await supabase.auth.signOut();
+    clearPersistedSession();
+    setUser(null);
+    workflowLog.info('auth', 'Account deleted');
+  }, []);
+
   const getIdToken = useCallback(async () => {
     return getStoredToken();
   }, []);
@@ -278,9 +298,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
       sendPasswordResetEmail,
       updatePassword,
       signOutUser,
+      deleteAccount,
       getIdToken,
     }),
-    [user, loading, signUpWithEmail, signInWithEmail, resendVerificationEmail, sendPasswordResetEmail, updatePassword, signOutUser, getIdToken],
+    [user, loading, signUpWithEmail, signInWithEmail, resendVerificationEmail, sendPasswordResetEmail, updatePassword, signOutUser, deleteAccount, getIdToken],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

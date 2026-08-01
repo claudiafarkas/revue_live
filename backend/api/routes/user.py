@@ -4,6 +4,7 @@ import logging
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
+from api.schemas.account import AccountDeleteResponse
 from api.schemas.credits import (
     CreditBundleResponse,
     CreditTransactionResponse,
@@ -15,6 +16,7 @@ from api.schemas.credits import (
 from api.services.database import list_credit_transactions
 from api.services.auth import AuthenticatedUser, get_current_user, require_verified_user
 from api.services.admin import is_admin_user
+from api.services.account_deletion import AccountDeletionError, delete_user_account
 from api.services.credits import (
     WorkflowEligibilityError,
     build_workflow_start_payload,
@@ -110,3 +112,24 @@ def start_workflow_route(
         start_payload["credit_cost"],
     )
     return WorkflowStartResponse(**start_payload)
+
+
+@router.delete("/account", response_model=AccountDeleteResponse)
+def delete_account_route(
+    current_user: AuthenticatedUser = Depends(require_verified_user),
+) -> AccountDeleteResponse:
+    """Permanently delete the authenticated user's account and stored data."""
+    logger.info("Account deletion requested: uid=%s", current_user.uid)
+    try:
+        result = delete_user_account(current_user.uid, email=current_user.email)
+    except AccountDeletionError as exc:
+        logger.info("Account deletion rejected: uid=%s reason=%s", current_user.uid, exc)
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Failed to delete account: uid=%s", current_user.uid)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to delete account.",
+        ) from exc
+
+    return AccountDeleteResponse(user_uid=result["user_uid"])

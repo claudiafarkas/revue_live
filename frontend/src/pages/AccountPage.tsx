@@ -145,7 +145,7 @@ function compareSelectionLabel(item: HistoryItem): string {
 
 export function AccountPage() {
   const router = useRouter();
-  const { user, loading } = useAuth();
+  const { user, loading, deleteAccount } = useAuth();
   const { credits, loading: creditsLoading, refreshCredits } = useCredits();
   const { previewTier: adminPreviewTier } = useAdminReportTierPreview();
   const [activeTab, setActiveTab] = useState<'profile' | 'history' | 'plans'>('profile');
@@ -188,6 +188,9 @@ export function AccountPage() {
   const [previewLoadingJobId, setPreviewLoadingJobId] = useState<string | null>(null);
   const [previewError, setPreviewError] = useState('');
   const [selectedCompareIds, setSelectedCompareIds] = useState<string[]>([]);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+  const [deleteAccountError, setDeleteAccountError] = useState('');
 
   const hasPremiumReports = useMemo(
     () => historyItems.some((item) => item.report_tier === 'premium'),
@@ -393,6 +396,21 @@ export function AccountPage() {
     void router.push(`/compare?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`);
   }
 
+  async function handleDeleteAccount() {
+    setDeleteAccountError('');
+    setIsDeletingAccount(true);
+
+    try {
+      await deleteAccount();
+      await router.replace('/');
+    } catch (deleteError) {
+      const message = deleteError instanceof Error ? deleteError.message : 'Unable to delete account.';
+      setDeleteAccountError(message);
+    } finally {
+      setIsDeletingAccount(false);
+    }
+  }
+
   const onTrial = credits?.is_admin || (credits?.free_reports_remaining ?? 0) > 0;
   const accountDisplayName = user.email?.split('@')[0] || 'Your';
 
@@ -508,6 +526,64 @@ export function AccountPage() {
             </section>
 
             <AdminTierSwitcher />
+
+            {!credits?.is_admin ? (
+              <section className="account-danger-zone" aria-label="Delete account">
+                <div className="account-danger-zone__rule" aria-hidden="true" />
+                <div className="account-danger-zone__panel">
+                  <h2 className="account-danger-zone__title">Delete account</h2>
+                  <p className="account-danger-zone__copy">
+                    Permanently delete your Revue account, reports, uploaded resumes, and credit history. This cannot
+                    be undone.
+                  </p>
+
+                  {deleteAccountError ? (
+                    <p className="field-group__message field-group__message--error">{deleteAccountError}</p>
+                  ) : null}
+
+                  {deleteConfirmOpen ? (
+                    <div className="account-danger-zone__confirm">
+                      <p className="account-danger-zone__confirm-text">
+                        Are you sure? All stored reports and account data will be removed permanently.
+                      </p>
+                      <div className="account-danger-zone__actions">
+                        <button
+                          type="button"
+                          className="button button--danger"
+                          disabled={isDeletingAccount}
+                          onClick={() => void handleDeleteAccount()}
+                        >
+                          {isDeletingAccount ? 'Deleting account...' : 'Yes, delete my account'}
+                        </button>
+                        <button
+                          type="button"
+                          className="button button--ghost"
+                          disabled={isDeletingAccount}
+                          onClick={() => {
+                            setDeleteConfirmOpen(false);
+                            setDeleteAccountError('');
+                          }}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className="button button--danger"
+                      onClick={() => {
+                        setDeleteConfirmOpen(true);
+                        setDeleteAccountError('');
+                      }}
+                    >
+                      Delete account
+                    </button>
+                  )}
+                </div>
+                <div className="account-danger-zone__rule" aria-hidden="true" />
+              </section>
+            ) : null}
           </section>
         ) : activeTab === 'history' ? (
           <section className="account-view account-history" aria-label="Workflow history">

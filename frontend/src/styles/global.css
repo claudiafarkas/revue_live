@@ -1781,6 +1781,70 @@ main {
   text-underline-offset: 3px;
 }
 
+.account-danger-zone {
+  display: grid;
+  gap: 18px;
+  margin-top: 8px;
+}
+
+.account-danger-zone__rule {
+  height: 0;
+  border-top: 1px solid rgba(29, 42, 38, 0.14);
+}
+
+.account-danger-zone__panel {
+  display: grid;
+  gap: 14px;
+  padding: 22px 24px;
+  border: 1px solid rgba(176, 56, 56, 0.28);
+  border-radius: 4px;
+  background: rgba(255, 247, 247, 0.92);
+}
+
+.account-danger-zone__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #8f1f1f;
+}
+
+.account-danger-zone__copy,
+.account-danger-zone__confirm-text {
+  margin: 0;
+  max-width: 52ch;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: #5a3535;
+}
+
+.account-danger-zone__confirm {
+  display: grid;
+  gap: 14px;
+}
+
+.account-danger-zone__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.button--danger {
+  border-color: #b03838;
+  background: #b03838;
+  color: #fff;
+}
+
+.button--danger:hover:not(:disabled) {
+  border-color: #962f2f;
+  background: #962f2f;
+  color: #fff;
+}
+
+.button--danger:disabled {
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+
 .home-start-modal {
   position: fixed;
   inset: 0;
