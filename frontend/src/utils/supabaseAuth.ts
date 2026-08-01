@@ -35,7 +35,24 @@ export function normalizeAuthErrorMessage(message: string): string {
   if (lowered.includes('email not confirmed')) {
     return 'Please verify your email before signing in. Check your inbox for the confirmation link.';
   }
+  if (isUnknownLoginCredentialsError(message)) {
+    return LOGIN_ACCOUNT_NOT_FOUND_MESSAGE;
+  }
   return message;
+}
+
+export const LOGIN_ACCOUNT_NOT_FOUND_MESSAGE =
+  'No account found with this email and password. Check your details or create an account if you are new to Revue.';
+
+export function isUnknownLoginCredentialsError(message: string): boolean {
+  const lowered = message.toLowerCase();
+  return (
+    lowered.includes('invalid login credentials') ||
+    lowered.includes('invalid email or password') ||
+    lowered.includes('invalid credentials') ||
+    lowered.includes('user not found') ||
+    lowered.includes('no user found')
+  );
 }
 
 export function isNetworkFetchError(message: string): boolean {
