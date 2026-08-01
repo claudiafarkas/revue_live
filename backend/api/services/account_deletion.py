@@ -11,6 +11,7 @@ import psycopg
 
 from api.services.admin import is_admin_user
 from api.services.database import connection_string
+from api.services.supabase_keys import supabase_service_headers
 
 logger = logging.getLogger(__name__)
 
@@ -36,11 +37,7 @@ def _delete_supabase_auth_user(user_uid: str) -> None:
     endpoint = f"{supabase_url}/auth/v1/admin/users/{user_uid}"
     req = request.Request(
         endpoint,
-        headers={
-            "Authorization": f"Bearer {service_role_key}",
-            "apikey": service_role_key,
-            "Accept": "application/json",
-        },
+        headers=supabase_service_headers(service_role_key),
         method="DELETE",
     )
 
