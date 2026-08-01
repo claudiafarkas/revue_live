@@ -1,5 +1,8 @@
+import type { EmailOtpType } from '@supabase/supabase-js';
 import type { User } from '@supabase/supabase-js';
 import type { AuthUser } from '../lib/auth';
+
+const PENDING_VERIFICATION_EMAIL_KEY = 'revue_pending_verification_email';
 
 export function getAuthCallbackUrl(): string {
   if (typeof window === 'undefined') {
@@ -62,4 +65,81 @@ export function getPasswordResetRedirectUrl(): string {
     return '/auth/reset-password';
   }
   return `${window.location.origin}/auth/reset-password`;
+}
+
+export function rememberPendingVerificationEmail(email: string): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  sessionStorage.setItem(PENDING_VERIFICATION_EMAIL_KEY, email.trim());
+}
+
+export function readPendingVerificationEmail(): string {
+  if (typeof window === 'undefined') {
+    return '';
+  }
+  return sessionStorage.getItem(PENDING_VERIFICATION_EMAIL_KEY)?.trim() || '';
+}
+
+export function clearPendingVerificationEmail(): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  sessionStorage.removeItem(PENDING_VERIFICATION_EMAIL_KEY);
+}
+
+export type AuthCallbackParams = {
+  code?: string;
+  tokenHash?: string;
+  otpType?: string;
+  error?: string;
+  errorDescription?: string;
+};
+
+export function readAuthCallbackParams(search: string, hash: string): AuthCallbackParams {
+  const query = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+  const hashValue = hash.startsWith('#') ? hash.slice(1) : hash;
+  const hashParams = new URLSearchParams(hashValue);
+
+  return {
+    code: query.get('code')?.trim() || undefined,
+    tokenHash: query.get('token_hash')?.trim() || hashParams.get('token_hash')?.trim() || undefined,
+    otpType: query.get('type')?.trim() || hashParams.get('type')?.trim() || undefined,
+    error: query.get('error')?.trim() || undefined,
+    errorDescription: query.get('error_description')?.trim() || undefined,
+  };
+}
+
+export function hasPendingAuthCallback(params: AuthCallbackParams): boolean {
+  if (params.code || params.tokenHash) {
+    return true;
+  }
+
+  if (typeof window === 'undefined') {
+    return false;
+  }
+
+  return window.location.hash.includes('access_token=');
+}
+
+export function normalizeVerificationCallbackError(message: string): string {
+  const lowered = message.toLowerCase();
+  if (
+    lowered.includes('invalid') ||
+    lowered.includes('expired') ||
+    lowered.includes('already been used') ||
+    lowered.includes('code verifier')
+  ) {
+    return 'This confirmation link is invalid or has expired.';
+  }
+  return message;
+}
+
+export function toEmailOtpType(value: string | undefined): EmailOtpType | null {
+  if (!value) {
+    return null;
+  }
+
+  const allowed: EmailOtpType[] = ['signup', 'invite', 'magiclink', 'recovery', 'email_change', 'email'];
+  return allowed.includes(value as EmailOtpType) ? (value as EmailOtpType) : null;
 }

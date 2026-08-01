@@ -1,5 +1,6 @@
 import { getStoredToken, getStoredUser, setAuth } from '../lib/auth';
 import { getSupabaseClient } from '../lib/supabase';
+import { isSupabaseEmailVerified } from './supabaseAuth';
 import { workflowLog } from './workflowLogger';
 
 export function getApiBaseUrl() {
@@ -13,14 +14,15 @@ async function resolveAuthToken(): Promise<string | null> {
     const supabase = getSupabaseClient();
     const { data } = await supabase.auth.getSession();
     const sessionToken = data.session?.access_token?.trim() || null;
+    const sessionUser = data.session?.user;
 
-    if (sessionToken) {
+    if (sessionToken && sessionUser && isSupabaseEmailVerified(sessionUser)) {
       const storedUser = getStoredUser();
       if (storedUser) {
         setAuth(sessionToken, storedUser);
       }
       workflowLog.debug('auth', 'Using Supabase session token', {
-        userId: storedUser?.user_id ?? data.session?.user?.id ?? null,
+        userId: storedUser?.user_id ?? sessionUser.id ?? null,
       });
       return sessionToken;
     }

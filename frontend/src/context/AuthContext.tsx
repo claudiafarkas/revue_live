@@ -14,6 +14,7 @@ import {
   authUserFromSupabaseUser,
   getAuthCallbackUrl,
   isDuplicateSignupUser,
+  rememberPendingVerificationEmail,
   isPasswordRecoveryFlow,
   isSupabaseEmailVerified,
   normalizeAuthErrorMessage,
@@ -165,7 +166,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
 
     if (!session?.access_token || !isSupabaseEmailVerified(signupUser)) {
-      await supabase.auth.signOut();
+      rememberPendingVerificationEmail(email);
       clearPersistedSession();
       setUser(null);
       workflowLog.info('auth', 'Signup pending email verification', {

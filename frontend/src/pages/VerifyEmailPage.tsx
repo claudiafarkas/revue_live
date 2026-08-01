@@ -3,6 +3,7 @@ import { useRouter } from 'next/router';
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { resolveAuthRedirectPath } from '../utils/authRedirect';
+import { readPendingVerificationEmail } from '../utils/supabaseAuth';
 
 export function VerifyEmailPage() {
   const router = useRouter();
@@ -20,6 +21,12 @@ export function VerifyEmailPage() {
     const queryEmail = router.query.email;
     if (typeof queryEmail === 'string' && queryEmail.trim()) {
       setEmail(queryEmail.trim());
+      return;
+    }
+
+    const pendingEmail = readPendingVerificationEmail();
+    if (pendingEmail) {
+      setEmail(pendingEmail);
     }
   }, [router.query.email]);
 
