@@ -3,6 +3,7 @@ import { useRouter } from 'next/router';
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { resolveAuthRedirectPath } from '../utils/authRedirect';
+import { formatAuthError } from '../utils/supabaseAuth';
 import { workflowLog } from '../utils/workflowLogger';
 
 type AuthMode = 'signin' | 'forgot';
@@ -48,7 +49,7 @@ export function LoginPage() {
       await signInWithEmail(email.trim(), password);
       await router.replace(nextPath);
     } catch (signInError) {
-      const message = signInError instanceof Error ? signInError.message : 'Unable to sign in right now.';
+      const message = formatAuthError(signInError, 'signin');
       workflowLog.error('auth', 'Login failed', { email: email.trim(), error: message });
       if (message.toLowerCase().includes('verify your email')) {
         setError(message);
@@ -77,7 +78,7 @@ export function LoginPage() {
       await sendPasswordResetEmail(trimmedEmail);
       setSuccessMessage('If an account exists for that email, a reset link is on its way.');
     } catch (resetError) {
-      const message = resetError instanceof Error ? resetError.message : 'Unable to send reset email right now.';
+      const message = formatAuthError(resetError, 'reset');
       setError(message);
     } finally {
       setIsSubmitting(false);

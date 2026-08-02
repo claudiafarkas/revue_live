@@ -2,9 +2,13 @@
 
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 
-from api.schemas.account import AccountDeleteResponse
+from api.schemas.account import (
+    AbandonSignupRequest,
+    AbandonSignupResponse,
+    AccountDeleteResponse,
+)
 from api.schemas.credits import (
     CreditBundleResponse,
     CreditTransactionResponse,
@@ -16,13 +20,18 @@ from api.schemas.credits import (
 from api.services.database import list_credit_transactions
 from api.services.auth import AuthenticatedUser, get_current_user, require_verified_user
 from api.services.admin import is_admin_user
-from api.services.account_deletion import AccountDeletionError, delete_user_account
+from api.services.account_deletion import (
+    AccountDeletionError,
+    abandon_unverified_signup,
+    delete_user_account,
+)
 from api.services.credits import (
     WorkflowEligibilityError,
     build_workflow_start_payload,
     get_user_credits_snapshot,
 )
 from api.services.tiers import CREDIT_BUNDLES, normalize_report_tier
+from api.services.rate_limit import limiter
 
 router = APIRouter(prefix="/user", tags=["user"])
 logger = logging.getLogger(__name__)
@@ -112,6 +121,36 @@ def start_workflow_route(
         start_payload["credit_cost"],
     )
     return WorkflowStartResponse(**start_payload)
+
+
+@router.post("/abandon-signup", response_model=AbandonSignupResponse)
+@limiter.limit("10/hour")
+def abandon_signup_route(
+    request: Request,
+    payload: AbandonSignupRequest,
+) -> AbandonSignupResponse:
+    """Remove an unverified signup so the same email can register again."""
+    logger.info("Abandon signup requested: email=%s", payload.email)
+    try:
+        result = abandon_unverified_signup(str(payload.email))
+    except AccountDeletionError as exc:
+        logger.info("Abandon signup rejected: email=%s reason=%s", payload.email, exc)
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Failed to abandon signup: email=%s", payload.email)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to clear this signup.",
+        ) from exc
+
+    return AbandonSignupResponse(
+        email=result["email"],
+        cleared=bool(result["cleared"]),
+        detail=result.get(
+            "detail",
+            "We removed the unfinished signup for this email. You can create a fresh account now.",
+        ),
+    )
 
 
 @router.delete("/account", response_model=AccountDeleteResponse)

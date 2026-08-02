@@ -3,6 +3,7 @@ import { useRouter } from 'next/router';
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { resolveAuthRedirectPath } from '../utils/authRedirect';
+import { formatAuthError } from '../utils/supabaseAuth';
 import { workflowLog } from '../utils/workflowLogger';
 
 export function SignupPage() {
@@ -18,6 +19,13 @@ export function SignupPage() {
   const nextPath = useMemo(() => {
     return resolveAuthRedirectPath(router.query.next, '/');
   }, [router.query.next]);
+
+  useEffect(() => {
+    const queryEmail = router.query.email;
+    if (typeof queryEmail === 'string' && queryEmail.trim()) {
+      setEmail(queryEmail.trim());
+    }
+  }, [router.query.email]);
 
   useEffect(() => {
     if (loading || !user) {
@@ -59,7 +67,7 @@ export function SignupPage() {
 
       await router.replace(nextPath);
     } catch (signUpError) {
-      const message = signUpError instanceof Error ? signUpError.message : 'Unable to create your account right now.';
+      const message = formatAuthError(signUpError, 'signup');
       workflowLog.error('auth', 'Signup failed', { email: email.trim(), error: message });
       setError(message);
     } finally {

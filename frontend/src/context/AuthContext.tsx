@@ -12,15 +12,18 @@ import { getStoredToken, getStoredUser, setAuth, clearAuth, type AuthUser } from
 import { getSupabaseClient } from '../lib/supabase';
 import {
   authUserFromSupabaseUser,
+  clearVerificationSignupState,
   getAuthCallbackUrl,
   isDuplicateSignupUser,
   rememberPendingVerificationEmail,
+  markVerificationEmailSent,
   isPasswordRecoveryFlow,
   isSupabaseEmailVerified,
   normalizeAuthErrorMessage,
   getPasswordResetRedirectUrl,
 } from '../utils/supabaseAuth';
 import { authenticatedApiFetch, readJsonResponse } from '../utils/api';
+import { publicApiFetch } from '../utils/publicApi';
 import { workflowLog } from '../utils/workflowLogger';
 
 type AuthContextValue = {
@@ -33,6 +36,7 @@ type AuthContextValue = {
   updatePassword: (password: string) => Promise<void>;
   signOutUser: () => Promise<void>;
   deleteAccount: () => Promise<void>;
+  abandonUnverifiedSignup: (email: string) => Promise<{ cleared: boolean; detail: string }>;
   getIdToken: () => Promise<string | null>;
 };
 
@@ -144,16 +148,28 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   const signUpWithEmail = useCallback(async (email: string, password: string) => {
     const supabase = getSupabaseClient();
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        emailRedirectTo: getAuthCallbackUrl(),
-      },
-    });
+
+    let data;
+    let error;
+    try {
+      ({ data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          emailRedirectTo: getAuthCallbackUrl(),
+        },
+      }));
+    } catch (signUpRequestError) {
+      throw new Error(
+        normalizeAuthErrorMessage(
+          signUpRequestError instanceof Error ? signUpRequestError.message : 'Signup failed',
+          'signup',
+        ),
+      );
+    }
 
     if (error) {
-      throw new Error(normalizeAuthErrorMessage(error.message || 'Signup failed'));
+      throw new Error(normalizeAuthErrorMessage(error.message || 'Signup failed', 'signup'));
     }
 
     const session = data.session;
@@ -164,11 +180,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
     if (isDuplicateSignupUser(signupUser)) {
       await supabase.auth.signOut();
-      throw new Error('An account with this email already exists. Sign in instead.');
+      throw new Error(
+        'An account with this email is waiting for verification. Check your inbox and spam folder, or open Verify email to resend the link.',
+      );
     }
 
     if (!session?.access_token || !isSupabaseEmailVerified(signupUser)) {
       rememberPendingVerificationEmail(email);
+      markVerificationEmailSent();
       clearPersistedSession();
       setUser(null);
       workflowLog.info('auth', 'Signup pending email verification', {
@@ -187,13 +206,25 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   const signInWithEmail = useCallback(async (email: string, password: string) => {
     const supabase = getSupabaseClient();
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
+
+    let data;
+    let error;
+    try {
+      ({ data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      }));
+    } catch (signInRequestError) {
+      throw new Error(
+        normalizeAuthErrorMessage(
+          signInRequestError instanceof Error ? signInRequestError.message : 'Login failed',
+          'signin',
+        ),
+      );
+    }
 
     if (error) {
-      throw new Error(normalizeAuthErrorMessage(error.message || 'Login failed'));
+      throw new Error(normalizeAuthErrorMessage(error.message || 'Login failed', 'signin'));
     }
 
     const session = data.session;
@@ -217,18 +248,30 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   const resendVerificationEmail = useCallback(async (email: string) => {
     const supabase = getSupabaseClient();
-    const { error } = await supabase.auth.resend({
-      type: 'signup',
-      email,
-      options: {
-        emailRedirectTo: getAuthCallbackUrl(),
-      },
-    });
 
-    if (error) {
-      throw new Error(normalizeAuthErrorMessage(error.message || 'Unable to resend verification email.'));
+    let error;
+    try {
+      ({ error } = await supabase.auth.resend({
+        type: 'signup',
+        email,
+        options: {
+          emailRedirectTo: getAuthCallbackUrl(),
+        },
+      }));
+    } catch (resendRequestError) {
+      throw new Error(
+        normalizeAuthErrorMessage(
+          resendRequestError instanceof Error ? resendRequestError.message : 'Unable to resend verification email.',
+          'resend',
+        ),
+      );
     }
 
+    if (error) {
+      throw new Error(normalizeAuthErrorMessage(error.message || 'Unable to resend verification email.', 'resend'));
+    }
+
+    markVerificationEmailSent();
     workflowLog.info('auth', 'Verification email resent', { email });
   }, []);
 
@@ -236,12 +279,22 @@ export function AuthProvider({ children }: PropsWithChildren) {
     const supabase = getSupabaseClient();
     const redirectTo = getPasswordResetRedirectUrl();
 
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo,
-    });
+    let error;
+    try {
+      ({ error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo,
+      }));
+    } catch (resetRequestError) {
+      throw new Error(
+        normalizeAuthErrorMessage(
+          resetRequestError instanceof Error ? resetRequestError.message : 'Unable to send password reset email.',
+          'reset',
+        ),
+      );
+    }
 
     if (error) {
-      throw new Error(error.message || 'Unable to send password reset email.');
+      throw new Error(normalizeAuthErrorMessage(error.message || 'Unable to send password reset email.', 'reset'));
     }
 
     workflowLog.info('auth', 'Password reset email requested', { email });
@@ -284,6 +337,36 @@ export function AuthProvider({ children }: PropsWithChildren) {
     workflowLog.info('auth', 'Account deleted');
   }, []);
 
+  const abandonUnverifiedSignup = useCallback(async (email: string) => {
+    const response = await publicApiFetch('/user/abandon-signup', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ email: email.trim() }),
+    });
+    const body = (await readJsonResponse(response)) as { cleared?: boolean; detail?: string } | null;
+
+    if (!response.ok) {
+      const detail = body && typeof body.detail === 'string' ? body.detail : 'Unable to clear this signup.';
+      throw new Error(detail);
+    }
+
+    const supabase = getSupabaseClient();
+    await supabase.auth.signOut();
+    clearVerificationSignupState(email);
+    clearPersistedSession();
+    setUser(null);
+    workflowLog.info('auth', 'Abandoned unverified signup', { email: email.trim() });
+
+    return {
+      cleared: Boolean(body?.cleared),
+      detail:
+        body?.detail ||
+        'We removed the unfinished signup for this email. You can create a fresh account now.',
+    };
+  }, []);
+
   const getIdToken = useCallback(async () => {
     return getStoredToken();
   }, []);
@@ -299,9 +382,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
       updatePassword,
       signOutUser,
       deleteAccount,
+      abandonUnverifiedSignup,
       getIdToken,
     }),
-    [user, loading, signUpWithEmail, signInWithEmail, resendVerificationEmail, sendPasswordResetEmail, updatePassword, signOutUser, deleteAccount, getIdToken],
+    [user, loading, signUpWithEmail, signInWithEmail, resendVerificationEmail, sendPasswordResetEmail, updatePassword, signOutUser, deleteAccount, abandonUnverifiedSignup, getIdToken],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

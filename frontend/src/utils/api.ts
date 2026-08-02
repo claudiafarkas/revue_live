@@ -1,6 +1,6 @@
 import { getStoredToken, getStoredUser, setAuth } from '../lib/auth';
 import { getSupabaseClient } from '../lib/supabase';
-import { isSupabaseEmailVerified } from './supabaseAuth';
+import { isSupabaseEmailVerified, isNetworkFetchError } from './supabaseAuth';
 import { workflowLog } from './workflowLogger';
 
 export function getApiBaseUrl() {
@@ -117,6 +117,9 @@ export async function authenticatedApiFetch(path: string, init: RequestInit = {}
       method,
       error: error instanceof Error ? error.message : String(error),
     });
+    if (error instanceof Error && isNetworkFetchError(error.message)) {
+      throw new Error('We could not reach Revue. Check your internet connection and try again.');
+    }
     throw error;
   } finally {
     if (timeoutId) {

@@ -27,18 +27,144 @@ export function isDuplicateSignupUser(user: User): boolean {
   return Array.isArray(user.identities) && user.identities.length === 0;
 }
 
-export function normalizeAuthErrorMessage(message: string): string {
+export function normalizeAuthErrorMessage(message: string, context: AuthErrorContext = 'general'): string {
+  const networkMessage = formatNetworkAuthErrorMessage(message, context);
+  if (networkMessage) {
+    return networkMessage;
+  }
+
   const lowered = message.toLowerCase();
   if (lowered.includes('user already registered')) {
+    if (context === 'signup') {
+      return 'An account with this email already exists. If you have not verified yet, check your inbox and spam folder, or open Verify email to resend the link. Otherwise, sign in.';
+    }
     return 'An account with this email already exists. Sign in instead.';
   }
   if (lowered.includes('email not confirmed')) {
     return 'Please verify your email before signing in. Check your inbox for the confirmation link.';
   }
+  if (
+    lowered.includes('security purposes') ||
+    lowered.includes('rate limit') ||
+    lowered.includes('too many requests') ||
+    lowered.includes('email rate limit')
+  ) {
+    return 'Please wait about a minute before requesting another confirmation email.';
+  }
+  if (lowered.includes('invalid email')) {
+    return 'Enter a valid email address.';
+  }
+  if (lowered.includes('password') && (lowered.includes('short') || lowered.includes('least'))) {
+    return 'Password must be at least 8 characters.';
+  }
   if (isUnknownLoginCredentialsError(message)) {
     return LOGIN_ACCOUNT_NOT_FOUND_MESSAGE;
   }
+  if (context === 'signup' && lowered.includes('signup') && lowered.includes('disabled')) {
+    return 'New account signup is temporarily unavailable. Please try again later.';
+  }
   return message;
+}
+
+export type AuthErrorContext = 'signup' | 'signin' | 'resend' | 'reset' | 'general';
+
+const VERIFICATION_EMAIL_SENT_AT_KEY = 'revue_verification_sent_at';
+const VERIFICATION_RESEND_ATTEMPTS_KEY_PREFIX = 'revue_verification_resend_attempts:';
+export const VERIFICATION_RESEND_COOLDOWN_MS = 60_000;
+export const MAX_VERIFICATION_RESEND_ATTEMPTS = 3;
+
+export function markVerificationEmailSent(): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  sessionStorage.setItem(VERIFICATION_EMAIL_SENT_AT_KEY, String(Date.now()));
+}
+
+function verificationResendAttemptsKey(email: string): string {
+  return `${VERIFICATION_RESEND_ATTEMPTS_KEY_PREFIX}${email.trim().toLowerCase()}`;
+}
+
+export function getVerificationResendAttempts(email: string): number {
+  if (typeof window === 'undefined' || !email.trim()) {
+    return 0;
+  }
+
+  const raw = sessionStorage.getItem(verificationResendAttemptsKey(email));
+  const count = Number(raw);
+  return Number.isFinite(count) && count > 0 ? count : 0;
+}
+
+export function incrementVerificationResendAttempts(email: string): number {
+  if (typeof window === 'undefined' || !email.trim()) {
+    return 0;
+  }
+
+  const next = getVerificationResendAttempts(email) + 1;
+  sessionStorage.setItem(verificationResendAttemptsKey(email), String(next));
+  return next;
+}
+
+export function clearVerificationSignupState(email?: string): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+
+  sessionStorage.removeItem(VERIFICATION_EMAIL_SENT_AT_KEY);
+  clearPendingVerificationEmail();
+  if (email?.trim()) {
+    sessionStorage.removeItem(verificationResendAttemptsKey(email));
+  }
+}
+
+export function getVerificationResendRemainingMs(now = Date.now()): number {
+  if (typeof window === 'undefined') {
+    return 0;
+  }
+
+  const raw = sessionStorage.getItem(VERIFICATION_EMAIL_SENT_AT_KEY);
+  if (!raw) {
+    return 0;
+  }
+
+  const sentAt = Number(raw);
+  if (!Number.isFinite(sentAt)) {
+    return 0;
+  }
+
+  return Math.max(0, VERIFICATION_RESEND_COOLDOWN_MS - (now - sentAt));
+}
+
+export function formatAuthError(error: unknown, context: AuthErrorContext = 'general'): string {
+  const message = error instanceof Error ? error.message : 'Something went wrong. Please try again.';
+  return normalizeAuthErrorMessage(message, context);
+}
+
+function formatNetworkAuthErrorMessage(message: string, context: AuthErrorContext): string | null {
+  if (!isNetworkFetchError(message)) {
+    return null;
+  }
+
+  if (context === 'signup') {
+    return 'We could not verify your email address right now. If you already submitted this form, check your inbox and spam folder for a confirmation link before trying again.';
+  }
+  if (context === 'resend') {
+    return 'We could not send another confirmation email. Make sure Wi‑Fi or mobile data is turned on, wait about one minute, then tap Resend again.';
+  }
+  if (context === 'signin') {
+    return 'We could not sign you in. Make sure Wi‑Fi or mobile data is turned on, confirm you clicked the email confirmation link, then try again.';
+  }
+  if (context === 'reset') {
+    return 'We could not email you a password reset link. Make sure Wi‑Fi or mobile data is turned on, wait about one minute, then try again.';
+  }
+
+  return 'Your browser could not reach Revue. Make sure Wi‑Fi or mobile data is turned on, then try again.';
+}
+
+export function formatVerificationResendCountdown(remainingMs: number): string {
+  const totalSeconds = Math.ceil(remainingMs / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${seconds.toString().padStart(2, '0')}`;
 }
 
 export const LOGIN_ACCOUNT_NOT_FOUND_MESSAGE =
