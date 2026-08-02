@@ -3,7 +3,7 @@ import { useRouter } from 'next/router';
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { resolveAuthRedirectPath } from '../utils/authRedirect';
-import { formatAuthError } from '../utils/supabaseAuth';
+import { formatAuthError, getPasswordResetSentMessage, isResetRateLimitError } from '../utils/supabaseAuth';
 import { workflowLog } from '../utils/workflowLogger';
 
 type AuthMode = 'signin' | 'forgot';
@@ -16,6 +16,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [showResetHint, setShowResetHint] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const nextPath = useMemo(() => {
@@ -76,6 +77,7 @@ export function LoginPage() {
   async function handlePasswordResetRequest() {
     setError('');
     setSuccessMessage('');
+    setShowResetHint(false);
 
     const trimmedEmail = email.trim();
     if (!trimmedEmail) {
@@ -87,9 +89,11 @@ export function LoginPage() {
 
     try {
       await sendPasswordResetEmail(trimmedEmail);
-      setSuccessMessage('If an account exists for that email, a reset link is on its way.');
+      setSuccessMessage(getPasswordResetSentMessage());
+      setShowResetHint(true);
     } catch (resetError) {
       const message = formatAuthError(resetError, 'reset');
+      setShowResetHint(isResetRateLimitError(resetError));
       setError(message);
     } finally {
       setIsSubmitting(false);
@@ -147,6 +151,12 @@ export function LoginPage() {
 
             {error ? <p className="auth-card__error">{error}</p> : null}
             {successMessage ? <p className="auth-card__success">{successMessage}</p> : null}
+            {showResetHint ? (
+              <p className="auth-card__hint">
+                Request the reset link from the browser where you want to finish the reset, then click the link in
+                that same browser. In Gmail, open the newest message in the thread — older links stop working.
+              </p>
+            ) : null}
             {error.toLowerCase().includes('verify your email') ? (
               <p className="auth-card__switch">
                 Need a new link?{' '}

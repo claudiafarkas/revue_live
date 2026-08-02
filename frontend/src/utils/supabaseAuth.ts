@@ -48,7 +48,7 @@ export function normalizeAuthErrorMessage(message: string, context: AuthErrorCon
       return getSignupRateLimitMessage();
     }
     if (context === 'reset') {
-      return 'We already sent a password reset email recently. Check your inbox and spam folder, then wait about a minute before trying again.';
+      return getPasswordResetRateLimitMessage();
     }
     return 'Please wait about a minute before requesting another confirmation email.';
   }
@@ -145,9 +145,9 @@ export function formatAuthError(error: unknown, context: AuthErrorContext = 'gen
 }
 
 export class AuthFlowError extends Error {
-  readonly code: 'signup_rate_limit';
+  readonly code: 'signup_rate_limit' | 'reset_rate_limit';
 
-  constructor(message: string, code: 'signup_rate_limit') {
+  constructor(message: string, code: 'signup_rate_limit' | 'reset_rate_limit') {
     super(message);
     this.name = 'AuthFlowError';
     this.code = code;
@@ -156,6 +156,21 @@ export class AuthFlowError extends Error {
 
 export function getSignupRateLimitMessage(): string {
   return 'Too many signup or confirmation email attempts for this address. Wait about 60 minutes before tapping Create account again. If you already started signing up, check your inbox and spam folder first.';
+}
+
+export function getPasswordResetRateLimitMessage(): string {
+  return 'A password reset email was sent recently. Wait about 60 seconds before requesting another. Open the newest email from Revue.ai — Gmail often groups them in one thread, and only the latest link works.';
+}
+
+export function getPasswordResetSentMessage(): string {
+  return 'If an account exists for that email, we sent a reset link. Open the newest message from Revue.ai. Each link works once, and older links in the same thread will not work.';
+}
+
+export function isResetRateLimitError(error: unknown): boolean {
+  return (
+    (error instanceof AuthFlowError && error.code === 'reset_rate_limit') ||
+    (isAuthRateLimitError(error) && !(error instanceof AuthFlowError && error.code === 'signup_rate_limit'))
+  );
 }
 
 export function isAuthRateLimitError(error: unknown): boolean {
@@ -334,13 +349,30 @@ export function hasPendingAuthCallback(params: AuthCallbackParams): boolean {
   return window.location.hash.includes('access_token=');
 }
 
-export function normalizeVerificationCallbackError(message: string): string {
+export function normalizePasswordResetCallbackError(message: string): string {
   const lowered = message.toLowerCase();
+  if (lowered.includes('code verifier') || lowered.includes('pkce')) {
+    return 'Open the reset link in the same browser where you requested it. For example, use Gmail on your computer instead of the phone mail app. Then request a fresh link and click it right away in this browser.';
+  }
   if (
     lowered.includes('invalid') ||
     lowered.includes('expired') ||
-    lowered.includes('already been used') ||
-    lowered.includes('code verifier')
+    lowered.includes('already been used')
+  ) {
+    return 'This reset link is invalid, expired, or already used. Request a new link below, wait about 60 seconds, then open the newest email from Revue.ai — not an older one in the same thread.';
+  }
+  return message;
+}
+
+export function normalizeVerificationCallbackError(message: string): string {
+  const lowered = message.toLowerCase();
+  if (lowered.includes('code verifier') || lowered.includes('pkce')) {
+    return 'Open this confirmation link in the same browser where you signed up.';
+  }
+  if (
+    lowered.includes('invalid') ||
+    lowered.includes('expired') ||
+    lowered.includes('already been used')
   ) {
     return 'This confirmation link is invalid or has expired.';
   }

@@ -23,6 +23,7 @@ import {
   isAuthRateLimitError,
   AuthFlowError,
   getSignupRateLimitMessage,
+  getPasswordResetRateLimitMessage,
   normalizeAuthErrorMessage,
   getPasswordResetRedirectUrl,
 } from '../utils/supabaseAuth';
@@ -319,6 +320,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
 
     if (error) {
+      if (isAuthRateLimitError(error)) {
+        throw new AuthFlowError(getPasswordResetRateLimitMessage(), 'reset_rate_limit');
+      }
       throw new Error(normalizeAuthErrorMessage(error.message || 'Unable to send password reset email.', 'reset'));
     }
 

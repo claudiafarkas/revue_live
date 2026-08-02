@@ -6,7 +6,7 @@ import { getSupabaseClient } from '../lib/supabase';
 import {
   authUserFromSupabaseUser,
   hasPendingAuthCallback,
-  normalizeVerificationCallbackError,
+  normalizePasswordResetCallbackError,
   readAuthCallbackParams,
   toEmailOtpType,
 } from '../utils/supabaseAuth';
@@ -52,7 +52,7 @@ export function AuthResetPasswordPage() {
       window.clearTimeout(timeoutId);
       setReady(false);
       setIsWaiting(false);
-      setError(normalizeVerificationCallbackError(detail));
+      setError(normalizePasswordResetCallbackError(detail));
     }
 
     async function resolveRecoverySession() {

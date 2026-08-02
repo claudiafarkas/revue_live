@@ -15,7 +15,7 @@ import type { ReportTier } from '../types/credits';
 import { formatAverageFitScore } from '../utils/fitMetrics';
 import { readBlobAsDataUrl } from '../utils/pdfFile';
 import { authenticatedApiFetch, readJsonResponse } from '../utils/api';
-import { isNetworkFetchError, formatAuthError } from '../utils/supabaseAuth';
+import { formatAuthError, getPasswordResetSentMessage, isNetworkFetchError, isResetRateLimitError } from '../utils/supabaseAuth';
 
 type HistoryItem = {
   job_id: string;
@@ -153,6 +153,7 @@ export function AccountPage() {
   const [purchaseNotice, setPurchaseNotice] = useState('');
   const [passwordResetMessage, setPasswordResetMessage] = useState('');
   const [passwordResetError, setPasswordResetError] = useState('');
+  const [showPasswordResetHint, setShowPasswordResetHint] = useState(false);
   const [isSendingPasswordReset, setIsSendingPasswordReset] = useState(false);
 
   useEffect(() => {
@@ -421,12 +422,15 @@ export function AccountPage() {
 
     setPasswordResetError('');
     setPasswordResetMessage('');
+    setShowPasswordResetHint(false);
     setIsSendingPasswordReset(true);
 
     try {
       await sendPasswordResetEmail(user.email);
-      setPasswordResetMessage(`A reset link was sent to ${user.email}. Check your inbox and spam folder.`);
+      setPasswordResetMessage(getPasswordResetSentMessage());
+      setShowPasswordResetHint(true);
     } catch (resetError) {
+      setShowPasswordResetHint(isResetRateLimitError(resetError));
       setPasswordResetError(formatAuthError(resetError, 'reset'));
     } finally {
       setIsSendingPasswordReset(false);
@@ -552,6 +556,12 @@ export function AccountPage() {
               </button>
               {passwordResetMessage ? (
                 <p className="field-group__message">{passwordResetMessage}</p>
+              ) : null}
+              {showPasswordResetHint ? (
+                <p className="field-group__message">
+                  Click the link in the newest Revue.ai email from this browser. Gmail may stack messages in one
+                  thread — older links will not work.
+                </p>
               ) : null}
               {passwordResetError ? (
                 <p className="field-group__message field-group__message--error">{passwordResetError}</p>
