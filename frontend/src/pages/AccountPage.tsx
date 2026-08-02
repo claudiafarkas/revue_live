@@ -15,7 +15,7 @@ import type { ReportTier } from '../types/credits';
 import { formatAverageFitScore } from '../utils/fitMetrics';
 import { readBlobAsDataUrl } from '../utils/pdfFile';
 import { authenticatedApiFetch, readJsonResponse } from '../utils/api';
-import { isNetworkFetchError } from '../utils/supabaseAuth';
+import { isNetworkFetchError, formatAuthError } from '../utils/supabaseAuth';
 
 type HistoryItem = {
   job_id: string;
@@ -145,12 +145,15 @@ function compareSelectionLabel(item: HistoryItem): string {
 
 export function AccountPage() {
   const router = useRouter();
-  const { user, loading, deleteAccount } = useAuth();
+  const { user, loading, deleteAccount, sendPasswordResetEmail } = useAuth();
   const { credits, loading: creditsLoading, refreshCredits } = useCredits();
   const { previewTier: adminPreviewTier } = useAdminReportTierPreview();
   const [activeTab, setActiveTab] = useState<'profile' | 'history' | 'plans'>('profile');
   const [buyCreditsOpen, setBuyCreditsOpen] = useState(false);
   const [purchaseNotice, setPurchaseNotice] = useState('');
+  const [passwordResetMessage, setPasswordResetMessage] = useState('');
+  const [passwordResetError, setPasswordResetError] = useState('');
+  const [isSendingPasswordReset, setIsSendingPasswordReset] = useState(false);
 
   useEffect(() => {
     const tab = router.query.tab;
@@ -411,6 +414,25 @@ export function AccountPage() {
     }
   }
 
+  async function handleSendPasswordResetEmail() {
+    if (!user?.email) {
+      return;
+    }
+
+    setPasswordResetError('');
+    setPasswordResetMessage('');
+    setIsSendingPasswordReset(true);
+
+    try {
+      await sendPasswordResetEmail(user.email);
+      setPasswordResetMessage(`A reset link was sent to ${user.email}. Check your inbox and spam folder.`);
+    } catch (resetError) {
+      setPasswordResetError(formatAuthError(resetError, 'reset'));
+    } finally {
+      setIsSendingPasswordReset(false);
+    }
+  }
+
   const onTrial = credits?.is_admin || (credits?.free_reports_remaining ?? 0) > 0;
   const accountDisplayName = user.email?.split('@')[0] || 'Your';
 
@@ -520,9 +542,20 @@ export function AccountPage() {
                   <span>••••••••</span>
                 </div>
               </div>
-              <Link href="/login?mode=forgot" className="account-settings-section__text-link">
-                Reset password via email
-              </Link>
+              <button
+                type="button"
+                className="account-settings-section__text-link"
+                onClick={() => void handleSendPasswordResetEmail()}
+                disabled={isSendingPasswordReset}
+              >
+                {isSendingPasswordReset ? 'Sending reset link...' : 'Send password reset email'}
+              </button>
+              {passwordResetMessage ? (
+                <p className="field-group__message">{passwordResetMessage}</p>
+              ) : null}
+              {passwordResetError ? (
+                <p className="field-group__message field-group__message--error">{passwordResetError}</p>
+              ) : null}
             </section>
 
             <AdminTierSwitcher />

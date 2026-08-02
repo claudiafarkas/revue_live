@@ -3,13 +3,22 @@ import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { getSupabaseClient } from '../lib/supabase';
-import { authUserFromSupabaseUser, isSupabaseEmailVerified } from '../utils/supabaseAuth';
+import {
+  authUserFromSupabaseUser,
+  hasPendingAuthCallback,
+  normalizeVerificationCallbackError,
+  readAuthCallbackParams,
+  toEmailOtpType,
+} from '../utils/supabaseAuth';
 import { setAuth } from '../lib/auth';
+
+const RECOVERY_WAIT_MS = 8000;
 
 export function AuthResetPasswordPage() {
   const router = useRouter();
   const { updatePassword } = useAuth();
   const [ready, setReady] = useState(false);
+  const [isWaiting, setIsWaiting] = useState(true);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
@@ -18,9 +27,82 @@ export function AuthResetPasswordPage() {
 
   useEffect(() => {
     let cancelled = false;
+    let resolved = false;
+    let timeoutId: number | undefined;
     const supabase = getSupabaseClient();
 
-    async function prepareRecoverySession() {
+    function markReady() {
+      if (cancelled || resolved) {
+        return;
+      }
+
+      resolved = true;
+      window.clearTimeout(timeoutId);
+      setReady(true);
+      setIsWaiting(false);
+      setError('');
+    }
+
+    function failReset(detail: string) {
+      if (cancelled || resolved) {
+        return;
+      }
+
+      resolved = true;
+      window.clearTimeout(timeoutId);
+      setReady(false);
+      setIsWaiting(false);
+      setError(normalizeVerificationCallbackError(detail));
+    }
+
+    async function resolveRecoverySession() {
+      const params = readAuthCallbackParams(window.location.search, window.location.hash);
+
+      if (params.error || params.errorDescription) {
+        failReset(params.errorDescription || params.error || 'This reset link is invalid or has expired.');
+        return;
+      }
+
+      if (params.tokenHash) {
+        const otpType = toEmailOtpType(params.otpType) || 'recovery';
+        const { data, error: verifyError } = await supabase.auth.verifyOtp({
+          token_hash: params.tokenHash,
+          type: otpType,
+        });
+
+        if (cancelled) {
+          return;
+        }
+
+        if (verifyError) {
+          failReset(verifyError.message);
+          return;
+        }
+
+        if (data.session?.user) {
+          markReady();
+          return;
+        }
+      }
+
+      if (params.code) {
+        const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(params.code);
+
+        if (cancelled) {
+          return;
+        }
+
+        if (exchangeError) {
+          failReset(exchangeError.message);
+          return;
+        }
+
+        if (data.session?.user) {
+          markReady();
+          return;
+        }
+      }
+
       const { data, error: sessionError } = await supabase.auth.getSession();
 
       if (cancelled) {
@@ -28,36 +110,43 @@ export function AuthResetPasswordPage() {
       }
 
       if (sessionError) {
-        setError(sessionError.message);
+        failReset(sessionError.message);
         return;
       }
 
-      const session = data.session;
-      if (session?.user && isSupabaseEmailVerified(session.user)) {
-        setReady(true);
+      if (data.session?.user) {
+        markReady();
         return;
       }
 
-      setError('This reset link is invalid or has expired. Request a new one from the sign-in page.');
+      if (!hasPendingAuthCallback(params)) {
+        failReset('This reset link is invalid or has expired.');
+        return;
+      }
+
+      setIsWaiting(true);
+      timeoutId = window.setTimeout(() => {
+        failReset('This reset link is invalid or has expired.');
+      }, RECOVERY_WAIT_MS);
     }
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
-      if (cancelled) {
+      if (cancelled || resolved) {
         return;
       }
 
       if ((event === 'PASSWORD_RECOVERY' || event === 'SIGNED_IN') && session?.user) {
-        setReady(true);
-        setError('');
+        markReady();
       }
     });
 
-    void prepareRecoverySession();
+    void resolveRecoverySession();
 
     return () => {
       cancelled = true;
+      window.clearTimeout(timeoutId);
       subscription.unsubscribe();
     };
   }, []);
@@ -161,11 +250,15 @@ export function AuthResetPasswordPage() {
               {error ? (
                 <p className="auth-card__error">{error}</p>
               ) : (
-                <p className="auth-card__success">Preparing your reset link...</p>
+                <p className="auth-card__success">
+                  {isWaiting ? 'Preparing your reset link...' : 'Preparing your reset link...'}
+                </p>
               )}
-              <p className="auth-card__switch">
-                <Link href="/login">Back to sign in</Link>
-              </p>
+              {error ? (
+                <p className="auth-card__switch">
+                  <Link href="/login?mode=forgot">Request a new reset link</Link>
+                </p>
+              ) : null}
             </div>
           )}
         </div>

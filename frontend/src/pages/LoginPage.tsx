@@ -32,12 +32,23 @@ export function LoginPage() {
   }, [router.query.reset, router.query.mode]);
 
   useEffect(() => {
-    if (loading || !user) {
+    if (loading) {
+      return;
+    }
+
+    if (router.query.mode === 'forgot') {
+      if (user?.email && !email.trim()) {
+        setEmail(user.email);
+      }
+      return;
+    }
+
+    if (!user) {
       return;
     }
 
     void router.replace(nextPath);
-  }, [loading, user, router, nextPath]);
+  }, [loading, user, router, nextPath, router.query.mode, user?.email, email]);
 
   async function handleEmailLogin() {
     setError('');
