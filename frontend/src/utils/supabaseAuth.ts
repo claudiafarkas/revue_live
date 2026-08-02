@@ -43,12 +43,13 @@ export function normalizeAuthErrorMessage(message: string, context: AuthErrorCon
   if (lowered.includes('email not confirmed')) {
     return 'Please verify your email before signing in. Check your inbox for the confirmation link.';
   }
-  if (
-    lowered.includes('security purposes') ||
-    lowered.includes('rate limit') ||
-    lowered.includes('too many requests') ||
-    lowered.includes('email rate limit')
-  ) {
+  if (isVerificationResendCooldownMessage(message)) {
+    if (context === 'signup') {
+      return 'We already sent a confirmation email to this address. Check your inbox and spam folder, or open Verify email to resend the link.';
+    }
+    if (context === 'reset') {
+      return 'We already sent a password reset email recently. Check your inbox and spam folder, then wait about a minute before trying again.';
+    }
     return 'Please wait about a minute before requesting another confirmation email.';
   }
   if (lowered.includes('invalid email')) {

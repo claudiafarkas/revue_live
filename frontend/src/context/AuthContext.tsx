@@ -19,6 +19,7 @@ import {
   markVerificationEmailSent,
   isPasswordRecoveryFlow,
   isSupabaseEmailVerified,
+  isVerificationResendCooldownMessage,
   normalizeAuthErrorMessage,
   getPasswordResetRedirectUrl,
 } from '../utils/supabaseAuth';
@@ -148,12 +149,24 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   const signUpWithEmail = useCallback(async (email: string, password: string) => {
     const supabase = getSupabaseClient();
+    const normalizedEmail = email.trim();
+
+    function returnPendingVerification(markCooldown = false) {
+      rememberPendingVerificationEmail(normalizedEmail);
+      if (markCooldown) {
+        markVerificationEmailSent();
+      }
+      clearPersistedSession();
+      setUser(null);
+      workflowLog.info('auth', 'Signup routed to email verification', { email: normalizedEmail });
+      return { requiresEmailVerification: true as const };
+    }
 
     let data;
     let error;
     try {
       ({ data, error } = await supabase.auth.signUp({
-        email,
+        email: normalizedEmail,
         password,
         options: {
           emailRedirectTo: getAuthCallbackUrl(),
@@ -169,7 +182,18 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
 
     if (error) {
-      throw new Error(normalizeAuthErrorMessage(error.message || 'Signup failed', 'signup'));
+      const message = error.message || 'Signup failed';
+      if (isVerificationResendCooldownMessage(message)) {
+        return returnPendingVerification(true);
+      }
+
+      const lowered = message.toLowerCase();
+      if (lowered.includes('user already registered')) {
+        await supabase.auth.signOut();
+        return returnPendingVerification();
+      }
+
+      throw new Error(normalizeAuthErrorMessage(message, 'signup'));
     }
 
     const session = data.session;
@@ -180,13 +204,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
     if (isDuplicateSignupUser(signupUser)) {
       await supabase.auth.signOut();
-      throw new Error(
-        'An account with this email is waiting for verification. Check your inbox and spam folder, or open Verify email to resend the link.',
-      );
+      return returnPendingVerification();
     }
 
     if (!session?.access_token || !isSupabaseEmailVerified(signupUser)) {
-      rememberPendingVerificationEmail(email);
+      rememberPendingVerificationEmail(normalizedEmail);
       markVerificationEmailSent();
       clearPersistedSession();
       setUser(null);
