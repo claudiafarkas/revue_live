@@ -121,3 +121,35 @@ def test_abandon_signup_route_rejects_verified_user(
 
     assert response.status_code == 400
     assert response.json()["detail"] == "This email is already verified. Sign in instead of creating a new account."
+
+
+def test_signup_status_route_reports_pending_user(
+    abandon_signup_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "api.routes.user.get_signup_status",
+        lambda email: {"email": email, "status": "pending_verification"},
+    )
+
+    response = abandon_signup_client.get("/api/user/signup-status", params={"email": "pending@example.com"})
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["email"] == "pending@example.com"
+    assert payload["status"] == "pending_verification"
+
+
+def test_signup_status_route_reports_missing_user(
+    abandon_signup_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "api.routes.user.get_signup_status",
+        lambda email: {"email": email, "status": "not_found"},
+    )
+
+    response = abandon_signup_client.get("/api/user/signup-status", params={"email": "missing@example.com"})
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "not_found"

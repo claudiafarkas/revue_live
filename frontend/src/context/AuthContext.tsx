@@ -20,6 +20,9 @@ import {
   isPasswordRecoveryFlow,
   isSupabaseEmailVerified,
   isVerificationResendCooldownMessage,
+  isAuthRateLimitError,
+  AuthFlowError,
+  getSignupRateLimitMessage,
   normalizeAuthErrorMessage,
   getPasswordResetRedirectUrl,
 } from '../utils/supabaseAuth';
@@ -183,8 +186,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
     if (error) {
       const message = error.message || 'Signup failed';
-      if (isVerificationResendCooldownMessage(message)) {
-        return returnPendingVerification(true);
+      if (isAuthRateLimitError(error)) {
+        throw new AuthFlowError(getSignupRateLimitMessage(), 'signup_rate_limit');
       }
 
       const lowered = message.toLowerCase();

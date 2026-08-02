@@ -3,7 +3,7 @@ import { useRouter } from 'next/router';
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { resolveAuthRedirectPath } from '../utils/authRedirect';
-import { formatAuthError } from '../utils/supabaseAuth';
+import { formatAuthError, isSignupRateLimitError } from '../utils/supabaseAuth';
 import { workflowLog } from '../utils/workflowLogger';
 
 export function SignupPage() {
@@ -14,11 +14,14 @@ export function SignupPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [error, setError] = useState('');
+  const [showVerifyEmailHint, setShowVerifyEmailHint] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const nextPath = useMemo(() => {
     return resolveAuthRedirectPath(router.query.next, '/');
   }, [router.query.next]);
+
+  const trimmedEmail = email.trim();
 
   useEffect(() => {
     const queryEmail = router.query.email;
@@ -37,6 +40,7 @@ export function SignupPage() {
 
   async function handleEmailSignup() {
     setError('');
+    setShowVerifyEmailHint(false);
 
     if (password.length < 8) {
       setError('Password must be at least 8 characters.');
@@ -68,7 +72,8 @@ export function SignupPage() {
       await router.replace(nextPath);
     } catch (signUpError) {
       const message = formatAuthError(signUpError, 'signup');
-      workflowLog.error('auth', 'Signup failed', { email: email.trim(), error: message });
+      setShowVerifyEmailHint(isSignupRateLimitError(signUpError));
+      workflowLog.error('auth', 'Signup failed', { email: trimmedEmail, error: message });
       setError(message);
     } finally {
       setIsSubmitting(false);
@@ -145,6 +150,17 @@ export function SignupPage() {
             </label>
 
             {error ? <p className="auth-card__error">{error}</p> : null}
+            {showVerifyEmailHint && trimmedEmail ? (
+              <p className="auth-card__hint">
+                Already started signing up?{' '}
+                <Link
+                  href={`/verify-email?email=${encodeURIComponent(trimmedEmail)}&next=${encodeURIComponent(nextPath)}`}
+                >
+                  Open Verify email
+                </Link>{' '}
+                instead of creating another account.
+              </p>
+            ) : null}
           </div>
 
           <div className="auth-card__actions">

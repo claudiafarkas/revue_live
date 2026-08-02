@@ -3,6 +3,7 @@ import { useRouter } from 'next/router';
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { resolveAuthRedirectPath } from '../utils/authRedirect';
+import { fetchSignupStatus, type SignupStatus } from '../utils/signupStatus';
 import {
   formatAuthError,
   formatVerificationResendButtonLabel,
@@ -25,14 +26,19 @@ export function VerifyEmailPage() {
   const [isStartingOver, setIsStartingOver] = useState(false);
   const [resendRemainingMs, setResendRemainingMs] = useState(0);
   const [resendAttempts, setResendAttempts] = useState(0);
+  const [signupStatus, setSignupStatus] = useState<SignupStatus | null>(null);
+  const [isCheckingSignupStatus, setIsCheckingSignupStatus] = useState(false);
 
   const nextPath = useMemo(() => {
     return resolveAuthRedirectPath(router.query.next, '/');
   }, [router.query.next]);
 
   const trimmedEmail = email.trim();
-  const canResend = resendRemainingMs <= 0 && !isSubmitting && !isStartingOver;
-  const showStartOver = trimmedEmail.length > 0 && resendAttempts >= MAX_VERIFICATION_RESEND_ATTEMPTS;
+  const hasPendingSignup = signupStatus === 'pending_verification';
+  const canResend =
+    hasPendingSignup && resendRemainingMs <= 0 && !isSubmitting && !isStartingOver && !isCheckingSignupStatus;
+  const showStartOver =
+    hasPendingSignup && trimmedEmail.length > 0 && resendAttempts >= MAX_VERIFICATION_RESEND_ATTEMPTS;
   const resendButtonLabel = formatVerificationResendButtonLabel({
     isSubmitting,
     remainingMs: resendRemainingMs,
@@ -56,10 +62,26 @@ export function VerifyEmailPage() {
   useEffect(() => {
     if (!trimmedEmail) {
       setResendAttempts(0);
+      setSignupStatus(null);
       return;
     }
 
     setResendAttempts(getVerificationResendAttempts(trimmedEmail));
+
+    let cancelled = false;
+    setIsCheckingSignupStatus(true);
+
+    void fetchSignupStatus(trimmedEmail).then((status) => {
+      if (cancelled) {
+        return;
+      }
+      setSignupStatus(status);
+      setIsCheckingSignupStatus(false);
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [trimmedEmail]);
 
   useEffect(() => {
@@ -90,6 +112,18 @@ export function VerifyEmailPage() {
     setError((current) => (isVerificationResendCooldownMessage(current) ? '' : current));
   }, [resendRemainingMs]);
 
+  async function refreshSignupStatus() {
+    if (!trimmedEmail) {
+      return null;
+    }
+
+    setIsCheckingSignupStatus(true);
+    const status = await fetchSignupStatus(trimmedEmail);
+    setSignupStatus(status);
+    setIsCheckingSignupStatus(false);
+    return status;
+  }
+
   async function handleResend() {
     if (!canResend) {
       return;
@@ -100,6 +134,14 @@ export function VerifyEmailPage() {
 
     if (!trimmedEmail) {
       setError('Enter the email address you used to sign up.');
+      return;
+    }
+
+    const latestStatus = (await refreshSignupStatus()) ?? signupStatus;
+    if (latestStatus !== 'pending_verification') {
+      setError(
+        'We could not find an unfinished signup for this email. Go back to Create account and try again.',
+      );
       return;
     }
 
@@ -162,7 +204,16 @@ export function VerifyEmailPage() {
           <div className="auth-card__header">
             <p className="eyebrow">Account</p>
             <h2>Check your email</h2>
-            {trimmedEmail ? (
+            {trimmedEmail && signupStatus === 'not_found' ? (
+              <p>
+                We could not find an account for <strong>{trimmedEmail}</strong> yet. Your signup may not have
+                finished. Go back and tap Create account again.
+              </p>
+            ) : trimmedEmail && signupStatus === 'verified' ? (
+              <p>
+                This email is already verified. You can sign in with <strong>{trimmedEmail}</strong>.
+              </p>
+            ) : trimmedEmail ? (
               <p>
                 We sent a confirmation link to <strong>{trimmedEmail}</strong>. Open it to activate your account.
               </p>
@@ -183,11 +234,22 @@ export function VerifyEmailPage() {
               />
             </label>
 
-            <p className="auth-card__hint">
-              {resendRemainingMs > 0
-                ? `Didn't get the email? Check spam, then you can resend when the button timer finishes.`
-                : "Didn't get the email? Check spam, then click below to send another confirmation link."}
-            </p>
+            {signupStatus === 'not_found' ? (
+              <p className="auth-card__hint">
+                If you recently used Start over or hit a wait limit, wait about one minute, then create your account
+                again from the signup page.
+              </p>
+            ) : signupStatus === 'verified' ? (
+              <p className="auth-card__hint">
+                Already confirmed? Use the sign-in link below.
+              </p>
+            ) : (
+              <p className="auth-card__hint">
+                {resendRemainingMs > 0
+                  ? `Didn't get the email? Check spam, then you can resend when the button timer finishes.`
+                  : "Didn't get the email? Check spam, then click below to send another confirmation link."}
+              </p>
+            )}
 
             {error ? <p className="auth-card__error">{error}</p> : null}
             {statusMessage ? <p className="auth-card__success">{statusMessage}</p> : null}
@@ -203,14 +265,30 @@ export function VerifyEmailPage() {
           </div>
 
           <div className="auth-card__actions">
-            <button
-              type="button"
-              className="button button--primary auth-card__button"
-              onClick={() => void handleResend()}
-              disabled={!canResend || !trimmedEmail}
-            >
-              {resendButtonLabel}
-            </button>
+            {signupStatus === 'not_found' ? (
+              <Link
+                href={`/signup?email=${encodeURIComponent(trimmedEmail)}&next=${encodeURIComponent(nextPath)}`}
+                className="button button--primary auth-card__button"
+              >
+                Back to Create account
+              </Link>
+            ) : signupStatus === 'verified' ? (
+              <Link
+                href={`/login?next=${encodeURIComponent(nextPath)}`}
+                className="button button--primary auth-card__button"
+              >
+                Sign in
+              </Link>
+            ) : (
+              <button
+                type="button"
+                className="button button--primary auth-card__button"
+                onClick={() => void handleResend()}
+                disabled={!canResend || !trimmedEmail}
+              >
+                {isCheckingSignupStatus ? 'Checking account...' : resendButtonLabel}
+              </button>
+            )}
 
             {showStartOver ? (
               <button

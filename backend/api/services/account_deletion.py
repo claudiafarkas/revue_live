@@ -212,3 +212,19 @@ def abandon_unverified_signup(email: str) -> dict[str, Any]:
         "cleared": True,
         "detail": "We removed the unfinished signup for this email. You can create a fresh account now.",
     }
+
+
+def get_signup_status(email: str) -> dict[str, str]:
+    """Return whether an email has a pending, verified, or missing signup."""
+    normalized = email.strip().lower()
+    if not normalized or "@" not in normalized:
+        raise AccountDeletionError("Enter a valid email address.", status_code=400)
+
+    user = _find_supabase_user_by_email(normalized)
+    if user is None:
+        return {"email": normalized, "status": "not_found"}
+
+    if _is_supabase_email_verified(user):
+        return {"email": normalized, "status": "verified"}
+
+    return {"email": normalized, "status": "pending_verification"}

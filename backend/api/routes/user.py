@@ -2,12 +2,13 @@
 
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from api.schemas.account import (
     AbandonSignupRequest,
     AbandonSignupResponse,
     AccountDeleteResponse,
+    SignupStatusResponse,
 )
 from api.schemas.credits import (
     CreditBundleResponse,
@@ -24,6 +25,7 @@ from api.services.account_deletion import (
     AccountDeletionError,
     abandon_unverified_signup,
     delete_user_account,
+    get_signup_status,
 )
 from api.services.credits import (
     WorkflowEligibilityError,
@@ -121,6 +123,27 @@ def start_workflow_route(
         start_payload["credit_cost"],
     )
     return WorkflowStartResponse(**start_payload)
+
+
+@router.get("/signup-status", response_model=SignupStatusResponse)
+@limiter.limit("30/hour")
+def signup_status_route(
+    request: Request,
+    email: str = Query(..., min_length=3, max_length=320),
+) -> SignupStatusResponse:
+    """Check whether an email is waiting on confirmation, already verified, or not found."""
+    try:
+        result = get_signup_status(email)
+    except AccountDeletionError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Failed to check signup status: email=%s", email)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to check signup status.",
+        ) from exc
+
+    return SignupStatusResponse(email=result["email"], status=result["status"])
 
 
 @router.post("/abandon-signup", response_model=AbandonSignupResponse)

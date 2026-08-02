@@ -22,3 +22,10 @@ class AbandonSignupResponse(BaseModel):
     email: str
     cleared: bool
     detail: str = "We removed the unfinished signup for this email. You can create a fresh account now."
+
+
+class SignupStatusResponse(BaseModel):
+    """Whether an email has a pending signup waiting for confirmation."""
+
+    email: str
+    status: str

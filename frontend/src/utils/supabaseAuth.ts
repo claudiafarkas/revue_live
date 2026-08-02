@@ -43,9 +43,9 @@ export function normalizeAuthErrorMessage(message: string, context: AuthErrorCon
   if (lowered.includes('email not confirmed')) {
     return 'Please verify your email before signing in. Check your inbox for the confirmation link.';
   }
-  if (isVerificationResendCooldownMessage(message)) {
+  if (isVerificationResendCooldownMessage(message) || message.includes('429')) {
     if (context === 'signup') {
-      return 'We already sent a confirmation email to this address. Check your inbox and spam folder, or open Verify email to resend the link.';
+      return getSignupRateLimitMessage();
     }
     if (context === 'reset') {
       return 'We already sent a password reset email recently. Check your inbox and spam folder, then wait about a minute before trying again.';
@@ -136,8 +136,45 @@ export function getVerificationResendRemainingMs(now = Date.now()): number {
 }
 
 export function formatAuthError(error: unknown, context: AuthErrorContext = 'general'): string {
+  if (error instanceof AuthFlowError) {
+    return error.message;
+  }
+
   const message = error instanceof Error ? error.message : 'Something went wrong. Please try again.';
   return normalizeAuthErrorMessage(message, context);
+}
+
+export class AuthFlowError extends Error {
+  readonly code: 'signup_rate_limit';
+
+  constructor(message: string, code: 'signup_rate_limit') {
+    super(message);
+    this.name = 'AuthFlowError';
+    this.code = code;
+  }
+}
+
+export function getSignupRateLimitMessage(): string {
+  return 'Too many signup or confirmation email attempts for this address. Wait about 60 minutes before tapping Create account again. If you already started signing up, check your inbox and spam folder first.';
+}
+
+export function isAuthRateLimitError(error: unknown): boolean {
+  const status =
+    typeof error === 'object' && error !== null && 'status' in error
+      ? Number((error as { status?: number }).status)
+      : undefined;
+  if (status === 429) {
+    return true;
+  }
+
+  const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
+  return isVerificationResendCooldownMessage(message);
+}
+
+export function isSignupRateLimitError(error: unknown): boolean {
+  return (
+    (error instanceof AuthFlowError && error.code === 'signup_rate_limit') || isAuthRateLimitError(error)
+  );
 }
 
 function formatNetworkAuthErrorMessage(message: string, context: AuthErrorContext): string | null {
