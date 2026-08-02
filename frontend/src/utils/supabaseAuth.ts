@@ -167,6 +167,37 @@ export function formatVerificationResendCountdown(remainingMs: number): string {
   return `${minutes}:${seconds.toString().padStart(2, '0')}`;
 }
 
+export function isVerificationResendCooldownMessage(message: string): boolean {
+  const lowered = message.toLowerCase();
+  return (
+    lowered.includes('please wait about a minute') ||
+    lowered.includes('security purposes') ||
+    lowered.includes('rate limit') ||
+    lowered.includes('too many requests') ||
+    lowered.includes('email rate limit')
+  );
+}
+
+export function formatVerificationResendButtonLabel(options: {
+  isSubmitting: boolean;
+  remainingMs: number;
+  attempts: number;
+  maxAttempts: number;
+}): string {
+  const { isSubmitting, remainingMs, attempts, maxAttempts } = options;
+  const attemptSuffix = attempts > 0 ? ` · ${attempts}/${maxAttempts}` : '';
+
+  if (isSubmitting) {
+    return 'Sending...';
+  }
+
+  if (remainingMs > 0) {
+    return `Resend available in ${formatVerificationResendCountdown(remainingMs)}${attemptSuffix}`;
+  }
+
+  return `Resend verification email${attemptSuffix}`;
+}
+
 export const LOGIN_ACCOUNT_NOT_FOUND_MESSAGE =
   'No account found with this email and password. Check your details or create an account if you are new to Revue.';
 

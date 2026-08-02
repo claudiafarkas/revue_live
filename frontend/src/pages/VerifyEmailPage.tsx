@@ -5,10 +5,12 @@ import { useAuth } from '../context/AuthContext';
 import { resolveAuthRedirectPath } from '../utils/authRedirect';
 import {
   formatAuthError,
-  formatVerificationResendCountdown,
+  formatVerificationResendButtonLabel,
   getVerificationResendAttempts,
   getVerificationResendRemainingMs,
   incrementVerificationResendAttempts,
+  isVerificationResendCooldownMessage,
+  markVerificationEmailSent,
   MAX_VERIFICATION_RESEND_ATTEMPTS,
   readPendingVerificationEmail,
 } from '../utils/supabaseAuth';
@@ -30,8 +32,13 @@ export function VerifyEmailPage() {
 
   const trimmedEmail = email.trim();
   const canResend = resendRemainingMs <= 0 && !isSubmitting && !isStartingOver;
-  const resendCountdownLabel = formatVerificationResendCountdown(resendRemainingMs);
   const showStartOver = trimmedEmail.length > 0 && resendAttempts >= MAX_VERIFICATION_RESEND_ATTEMPTS;
+  const resendButtonLabel = formatVerificationResendButtonLabel({
+    isSubmitting,
+    remainingMs: resendRemainingMs,
+    attempts: resendAttempts,
+    maxAttempts: MAX_VERIFICATION_RESEND_ATTEMPTS,
+  });
 
   useEffect(() => {
     const queryEmail = router.query.email;
@@ -75,6 +82,14 @@ export function VerifyEmailPage() {
     };
   }, []);
 
+  useEffect(() => {
+    if (resendRemainingMs > 0) {
+      return;
+    }
+
+    setError((current) => (isVerificationResendCooldownMessage(current) ? '' : current));
+  }, [resendRemainingMs]);
+
   async function handleResend() {
     if (!canResend) {
       return;
@@ -97,7 +112,14 @@ export function VerifyEmailPage() {
       setStatusMessage('Verification email sent. Check your inbox and spam folder, then click the confirmation link.');
       setResendRemainingMs(getVerificationResendRemainingMs());
     } catch (resendError) {
-      setError(formatAuthError(resendError, 'resend'));
+      const rawMessage = resendError instanceof Error ? resendError.message : formatAuthError(resendError, 'resend');
+      if (isVerificationResendCooldownMessage(rawMessage)) {
+        markVerificationEmailSent();
+        setResendRemainingMs(getVerificationResendRemainingMs());
+        setError('');
+      } else {
+        setError(formatAuthError(resendError, 'resend'));
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -163,7 +185,7 @@ export function VerifyEmailPage() {
 
             <p className="auth-card__hint">
               {resendRemainingMs > 0
-                ? `Didn't get the email? Check spam, then you can resend in ${resendCountdownLabel}.`
+                ? `Didn't get the email? Check spam, then you can resend when the button timer finishes.`
                 : "Didn't get the email? Check spam, then click below to send another confirmation link."}
             </p>
 
@@ -173,8 +195,8 @@ export function VerifyEmailPage() {
             {showStartOver ? (
               <div className="auth-card__hint">
                 <p>
-                  Still no confirmation email after {MAX_VERIFICATION_RESEND_ATTEMPTS} tries? We can remove this
-                  unfinished signup so you can create a fresh account with the same email.
+                  Still no confirmation email? We can remove this unfinished signup so you can create a fresh account
+                  with the same email.
                 </p>
               </div>
             ) : null}
@@ -187,11 +209,7 @@ export function VerifyEmailPage() {
               onClick={() => void handleResend()}
               disabled={!canResend || !trimmedEmail}
             >
-              {isSubmitting
-                ? 'Sending...'
-                : resendRemainingMs > 0
-                  ? `Resend available in ${resendCountdownLabel}`
-                  : 'Resend verification email'}
+              {resendButtonLabel}
             </button>
 
             {showStartOver ? (
