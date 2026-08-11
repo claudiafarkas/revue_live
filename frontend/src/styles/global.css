@@ -625,6 +625,17 @@ main {
   color: #8a9892;
 }
 
+.site-footer__launchpadly {
+  display: inline-block;
+  line-height: 0;
+}
+
+.site-footer__launchpadly img {
+  display: block;
+  height: 32px;
+  width: auto;
+}
+
 .legal-page {
   max-width: 720px;
   margin: 0 auto;
