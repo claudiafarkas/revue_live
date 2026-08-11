@@ -7,6 +7,7 @@ import { CreditsProvider } from '../src/context/CreditsContext';
 import { SiteFrame } from '../src/components/SiteFrame';
 import { workflowLog } from '../src/utils/workflowLogger';
 import '../src/styles/global.css';
+import '../src/styles/responsive.css';
 
 export default function RevueApp({ Component, pageProps }: AppProps) {
   useEffect(() => {

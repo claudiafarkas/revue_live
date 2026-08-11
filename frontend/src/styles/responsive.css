@@ -1,0 +1,523 @@
+/* Responsive layout — mobile, tablet, desktop */
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  overflow-x: clip;
+}
+
+img,
+video,
+iframe {
+  max-width: 100%;
+}
+
+.site-shell,
+main,
+.step-layout,
+.step-layout__main,
+.report-container,
+.report-content,
+.magazine-grid,
+.home-stack,
+.account-main,
+.legal-page,
+.hero-panel,
+.topbar,
+.social-proof-grid,
+.card-grid,
+.upload-grid,
+.account-plan-grid,
+.bundle-grid,
+.report-upsell__grid {
+  min-width: 0;
+}
+
+.topbar__actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+/* Tablet landscape and below */
+@media (max-width: 1100px) {
+  .step-layout {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+
+  .step-layout__aside {
+    border-left: none;
+    border-top: 1px solid rgba(29, 42, 38, 0.08);
+    padding-left: 0;
+    padding-top: 24px;
+  }
+
+  .hero-panel,
+  .auth-layout,
+  .upload-grid,
+  .card-grid--three,
+  .value-list,
+  .report-grid,
+  .usecases-grid,
+  .usecases-grid--expanded,
+  .sample-report-grid,
+  .social-proof-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-panel {
+    gap: 32px;
+    padding: clamp(32px, 5vw, 56px);
+  }
+
+  .hero-panel__feature-card {
+    margin-top: 0;
+    padding: 28px 32px;
+  }
+
+  .editorial-card--workflow {
+    min-height: 0;
+  }
+
+  .report-meta {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .report-fit-legend__scale {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .report-fit-legend__summary-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .report-fit-legend__axis {
+    grid-template-columns: 1fr;
+  }
+
+  .report-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .report-card--bold h2,
+  .report-card__title {
+    white-space: normal;
+  }
+
+  .account-tabbar {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .account-tab {
+    flex: 1 1 auto;
+    text-align: center;
+  }
+
+  .account-history__table {
+    min-width: 640px;
+  }
+
+  .form-actions--report {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .form-actions--report .button {
+    width: 100%;
+  }
+
+  .tier-picker-modal__options {
+    grid-template-columns: 1fr;
+  }
+
+  .tier-picker-modal__panel {
+    margin: 5vh 12px 0;
+    max-width: none;
+  }
+
+  .tier-picker-modal__actions {
+    flex-direction: column;
+  }
+
+  .usage-counter--compact {
+    max-width: none;
+  }
+
+  .processing-panel__header,
+  .report-toolbar,
+  .form-actions--split {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .report-toolbar__download {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+/* Tablet portrait and large phones */
+@media (max-width: 900px) {
+  .topbar {
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: flex-start;
+  }
+
+  .topbar__actions {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 8px;
+  }
+
+  .topbar__button,
+  .usage-counter--compact {
+    flex: 1 1 auto;
+    min-width: fit-content;
+  }
+
+  .magazine-grid {
+    padding: 40px 0;
+    gap: 20px;
+  }
+
+  .pricing-trial-banner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .bundle-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .report-fit-scoring__signals {
+    grid-template-columns: 1fr;
+  }
+
+  .report-fit-scoring__signal-top strong {
+    white-space: normal;
+  }
+
+  .report-tab-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    border-radius: 18px;
+    padding-bottom: 8px;
+  }
+
+  .report-tab-bar__tab {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .report-container {
+    padding: clamp(20px, 4vw, 32px);
+    border-radius: 22px;
+  }
+
+  .report-fit-overview {
+    padding: 16px;
+  }
+
+  .report-fit-legend__scale {
+    grid-template-columns: 1fr;
+  }
+
+  .compare-page__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .compare-page__diff-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .account-credit-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .account-history__compare-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .buy-credits-modal__panel {
+    margin: 4vh 10px 0;
+    max-width: none;
+    width: calc(100vw - 20px);
+  }
+
+  .admin-report-tier-dropdown {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .admin-report-tier-dropdown__select {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+
+/* Mobile */
+@media (max-width: 720px) {
+  .site-shell {
+    width: min(100vw - 12px, 1280px);
+    margin: 6px auto;
+    padding: 6px;
+  }
+
+  main {
+    padding-top: 16px;
+  }
+
+  .topbar {
+    position: sticky;
+    top: 6px;
+    padding: 12px 14px;
+    border-radius: 18px;
+  }
+
+  .brandmark small {
+    display: none;
+  }
+
+  .brandmark {
+    gap: 10px;
+    font-size: 0.98rem;
+  }
+
+  .brandmark__monogram {
+    width: 38px;
+    border-radius: 12px;
+    font-size: 1.35rem;
+  }
+
+  .topbar__actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .topbar__actions > * {
+    min-width: 0;
+  }
+
+  .topbar__button,
+  .usage-counter--compact,
+  .admin-report-tier-dropdown {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .admin-report-tier-dropdown {
+    grid-column: 1 / -1;
+  }
+
+  .hero-panel::after {
+    display: none;
+  }
+
+  .hero-panel {
+    padding: 28px 22px;
+    border-radius: 24px;
+  }
+
+  .hero-panel h1 {
+    font-size: clamp(2.35rem, 14vw, 3.6rem);
+  }
+
+  .hero-panel__copy {
+    gap: 18px;
+  }
+
+  .hero-panel__feature-card,
+  .hero-panel__feature-card--mission {
+    padding: 22px;
+  }
+
+  .hero-panel__actions,
+  .closing-cta__actions,
+  .contact-page__actions,
+  .form-actions,
+  .form-actions__inline {
+    display: grid;
+    grid-template-columns: 1fr;
+    width: 100%;
+  }
+
+  .hero-panel__actions .button,
+  .closing-cta__actions .button,
+  .contact-page__actions .button,
+  .form-actions .button,
+  .form-actions__inline .button,
+  .button {
+    width: 100%;
+  }
+
+  .step-layout__main,
+  .document-preview,
+  .processing-panel,
+  .not-found-panel,
+  .auth-layout__brand,
+  .auth-layout__form-shell {
+    padding: 24px 18px;
+    border-radius: 22px;
+  }
+
+  .step-layout__main {
+    gap: 24px;
+  }
+
+  .page-heading {
+    padding-bottom: 18px;
+  }
+
+  .page-heading h1 {
+    font-size: clamp(1.85rem, 8vw, 2.6rem);
+  }
+
+  .editorial-card,
+  .report-card,
+  .usecase-card,
+  .social-proof-card,
+  .social-proof-metrics,
+  .faq-item,
+  .closing-cta,
+  .file-preview-card,
+  .form-panel {
+    padding: 20px 18px;
+    border-radius: 20px;
+  }
+
+  .magazine-grid {
+    padding: 28px 0;
+  }
+
+  .account-plan-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .account-plan-card {
+    min-height: 0;
+  }
+
+  .account-plan-card__badge--full {
+    white-space: normal;
+    letter-spacing: 0.08em;
+  }
+
+  .account-plan-card h3 {
+    font-size: 1.55rem;
+  }
+
+  .account-plan-card__price {
+    font-size: 1.85rem;
+  }
+
+  .account-tab {
+    font-size: 0.78rem;
+    padding: 8px 10px;
+  }
+
+  .account-history__table-wrap,
+  .account-transactions__table-wrap,
+  .pricing-table-wrap,
+  .credit-breakdown__table-wrap {
+    margin-left: -2px;
+    margin-right: -2px;
+    border-radius: 14px;
+  }
+
+  .pricing-table {
+    min-width: 680px;
+  }
+
+  .report-toolbar,
+  .report-toolbar__locked {
+    width: 100%;
+  }
+
+  .report-toolbar .button,
+  .report-toolbar__locked .button,
+  .report-inline-upgrades .button {
+    width: 100%;
+  }
+
+  .report-upsell__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .report-conclusion__tab-links-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .legal-page {
+    padding: 0 2px;
+  }
+
+  .legal-page__header h1 {
+    font-size: clamp(1.75rem, 8vw, 2.25rem);
+  }
+
+  .site-footer {
+    padding: 16px 18px;
+    border-radius: 16px;
+  }
+
+  .site-footer__nav {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .social-proof-card blockquote {
+    font-size: 1.45rem;
+  }
+}
+
+/* Small phones */
+@media (max-width: 480px) {
+  .topbar__actions {
+    grid-template-columns: 1fr;
+  }
+
+  .topbar__button {
+    min-height: 38px;
+    padding: 0 12px;
+    font-size: 0.88rem;
+  }
+
+  .usage-counter {
+    font-size: 0.8rem;
+    padding: 8px 10px;
+  }
+
+  .eyebrow {
+    letter-spacing: 0.14em;
+    font-size: 0.7rem;
+  }
+
+  .faq-item summary {
+    font-size: 1.15rem;
+    gap: 10px;
+  }
+
+  .pricing-trial-banner {
+    padding: 20px 18px;
+  }
+
+  .pdf-download-callout {
+    padding: 18px;
+  }
+
+  .document-preview__frame {
+    min-height: 360px;
+  }
+}
