@@ -39,6 +39,7 @@ type AuthContextValue = {
   resendVerificationEmail: (email: string) => Promise<void>;
   sendPasswordResetEmail: (email: string) => Promise<void>;
   updatePassword: (password: string) => Promise<void>;
+  establishVerifiedSession: () => Promise<boolean>;
   signOutUser: () => Promise<void>;
   deleteAccount: () => Promise<void>;
   abandonUnverifiedSignup: (email: string) => Promise<{ cleared: boolean; detail: string }>;
@@ -340,6 +341,38 @@ export function AuthProvider({ children }: PropsWithChildren) {
     workflowLog.info('auth', 'Password updated after recovery');
   }, []);
 
+  const establishVerifiedSession = useCallback(async () => {
+    const supabase = getSupabaseClient();
+    const { data, error } = await supabase.auth.getSession();
+
+    if (error) {
+      workflowLog.warn('auth', 'Unable to read session after auth action', { error: error.message });
+      return false;
+    }
+
+    const session = data.session;
+    const sessionUser = session?.user;
+    const sessionToken = session?.access_token;
+
+    if (!sessionToken || !sessionUser?.id || !sessionUser.email) {
+      return false;
+    }
+
+    if (!isSupabaseEmailVerified(sessionUser)) {
+      workflowLog.info('auth', 'Session present but email not verified yet', {
+        userId: sessionUser.id,
+        email: sessionUser.email,
+      });
+      return false;
+    }
+
+    const authUser = authUserFromSupabaseUser(sessionUser);
+    persistVerifiedSession(sessionToken, authUser);
+    setUser(authUser);
+    workflowLog.info('auth', 'Verified session established', { userId: authUser.user_id, email: authUser.email });
+    return true;
+  }, []);
+
   const signOutUser = useCallback(async () => {
     const supabase = getSupabaseClient();
     await supabase.auth.signOut();
@@ -409,12 +442,13 @@ export function AuthProvider({ children }: PropsWithChildren) {
       resendVerificationEmail,
       sendPasswordResetEmail,
       updatePassword,
+      establishVerifiedSession,
       signOutUser,
       deleteAccount,
       abandonUnverifiedSignup,
       getIdToken,
     }),
-    [user, loading, signUpWithEmail, signInWithEmail, resendVerificationEmail, sendPasswordResetEmail, updatePassword, signOutUser, deleteAccount, abandonUnverifiedSignup, getIdToken],
+    [user, loading, signUpWithEmail, signInWithEmail, resendVerificationEmail, sendPasswordResetEmail, updatePassword, establishVerifiedSession, signOutUser, deleteAccount, abandonUnverifiedSignup, getIdToken],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -59,7 +59,7 @@ export function normalizeAuthErrorMessage(message: string, context: AuthErrorCon
     return 'Password must be at least 8 characters.';
   }
   if (isUnknownLoginCredentialsError(message)) {
-    return LOGIN_ACCOUNT_NOT_FOUND_MESSAGE;
+    return LOGIN_INVALID_CREDENTIALS_MESSAGE;
   }
   if (context === 'signup' && lowered.includes('signup') && lowered.includes('disabled')) {
     return 'New account signup is temporarily unavailable. Please try again later.';
@@ -251,8 +251,11 @@ export function formatVerificationResendButtonLabel(options: {
   return `Resend verification email${attemptSuffix}`;
 }
 
-export const LOGIN_ACCOUNT_NOT_FOUND_MESSAGE =
-  'No account found with this email and password. Check your details or create an account if you are new to Revue.';
+export const LOGIN_INVALID_CREDENTIALS_MESSAGE =
+  'Incorrect email or password. Double-check both fields. If you just reset your password, use the new password and confirm you saw “Password updated” on the reset page.';
+
+/** @deprecated Use LOGIN_INVALID_CREDENTIALS_MESSAGE */
+export const LOGIN_ACCOUNT_NOT_FOUND_MESSAGE = LOGIN_INVALID_CREDENTIALS_MESSAGE;
 
 export function isUnknownLoginCredentialsError(message: string): boolean {
   const lowered = message.toLowerCase();

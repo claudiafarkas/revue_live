@@ -4,19 +4,17 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { getSupabaseClient } from '../lib/supabase';
 import {
-  authUserFromSupabaseUser,
   hasPendingAuthCallback,
   normalizePasswordResetCallbackError,
   readAuthCallbackParams,
   toEmailOtpType,
 } from '../utils/supabaseAuth';
-import { setAuth } from '../lib/auth';
 
 const RECOVERY_WAIT_MS = 8000;
 
 export function AuthResetPasswordPage() {
   const router = useRouter();
-  const { updatePassword } = useAuth();
+  const { updatePassword, establishVerifiedSession } = useAuth();
   const [ready, setReady] = useState(false);
   const [isWaiting, setIsWaiting] = useState(true);
   const [newPassword, setNewPassword] = useState('');
@@ -169,17 +167,15 @@ export function AuthResetPasswordPage() {
 
     try {
       await updatePassword(newPassword);
-      const supabase = getSupabaseClient();
-      const { data } = await supabase.auth.getSession();
-      const session = data.session;
-      const sessionUser = session?.user;
+      const sessionReady = await establishVerifiedSession();
 
-      if (session?.access_token && sessionUser?.email) {
-        const authUser = authUserFromSupabaseUser(sessionUser);
-        setAuth(session.access_token, authUser);
+      if (sessionReady) {
+        setSuccessMessage('Password updated. Taking you to Revue...');
+        await router.replace('/?reset=success');
+        return;
       }
 
-      setSuccessMessage('Password updated. Redirecting you to sign in...');
+      setSuccessMessage('Password updated. Sign in with your new password.');
       await router.replace('/login?reset=success');
     } catch (updateError) {
       const message = updateError instanceof Error ? updateError.message : 'Unable to update password right now.';

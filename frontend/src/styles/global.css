@@ -625,15 +625,30 @@ main {
   color: #8a9892;
 }
 
-.site-footer__launchpadly {
+.site-footer__badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: 100%;
+}
+
+.site-footer__badge {
   display: inline-block;
   line-height: 0;
 }
 
-.site-footer__launchpadly img {
+.site-footer__badge img {
   display: block;
   height: 32px;
   width: auto;
+}
+
+.site-footer__badge--dark img {
+  height: 36px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #1c2925;
 }
 
 .legal-page {
