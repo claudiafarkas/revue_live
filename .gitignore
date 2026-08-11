@@ -1,5 +1,6 @@
 node_modules
 dist
+.conda
 .npm-cache
 *.tsbuildinfo
 __pycache__

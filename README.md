@@ -129,10 +129,15 @@ When `GEMINI_API_KEY` is set, the pipeline attempts Gemini enhancement and repor
 ## Project Structure
 
 ```text
-revue/
-├── frontend/
-├── backend/
-├── infra/
-├── Makefile
-└── README.md
+revue_production/
+├── frontend/          # Next.js app (Vercel)
+├── backend/           # FastAPI API + in-process report pipeline
+│   ├── api/routes/    # HTTP endpoints
+│   ├── api/services/  # business logic, local_pipeline.py, pipeline_tasks/
+│   ├── migrations/    # Postgres schema
+│   └── tests/
+├── docs/              # Roadmap and project docs
+├── infra/             # Local Postgres (docker-compose)
+├── image/             # README screenshots
+└── Makefile
 ```

@@ -295,7 +295,7 @@
 
 ### Checklist
 
-- [ ] Production uses **Supabase only** — disable or `APP_ENV=local`-gate legacy `/api/auth/signup` and `/api/auth/login`
+- [x] Production uses **Supabase only** — legacy `/api/auth/signup` and `/api/auth/login` removed (`test_security.py`)
 - [ ] Supabase: require **email confirmation** before trial/workflow
 - [ ] Supabase: enable **auth rate limits**; add **CAPTCHA** (Turnstile/hCaptcha) on signup
 - [ ] Supabase: password policy + leaked-password protection if available
@@ -547,7 +547,7 @@
 - [ ] Authenticated tier bypass (`/content`, PDF, upgrade)
 - [ ] IDOR on `job_id`, resume files, workflow history
 - [ ] Share token enumeration / oversharing
-- [ ] Legacy auth routes if still reachable
+- [x] Legacy auth routes removed (`test_legacy_auth_routes_removed`)
 - [ ] XSS on frontend → token theft
 - [ ] SSRF/injection via PDF HTML path
 - [ ] Admin bypass via env misconfiguration

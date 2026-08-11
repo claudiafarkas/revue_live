@@ -1,8 +1,4 @@
-"""Compare cleaned resume content against job posting requirements.
-
-This module keeps comparison logic independent from Airflow so it is testable
-and reusable outside DAG runtime.
-"""
+"""Compare cleaned resume content against job posting requirements."""
 
 from __future__ import annotations
 

@@ -1,8 +1,4 @@
-"""Utilities for normalizing and cleaning extracted text inputs.
-
-This module is intentionally plain Python so it can be reused by Airflow tasks,
-unit tests, and local scripts without requiring an Airflow runtime.
-"""
+"""Utilities for normalizing and cleaning extracted text inputs."""
 
 from __future__ import annotations
 

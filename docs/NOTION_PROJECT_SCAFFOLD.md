@@ -267,7 +267,7 @@ User (browser)
 |----------|-----------------|-----------------|
 | Learning DS | `notebooks/`, `eval/` | Rewriting Stripe/admin |
 | Shipping ML to prod | `backend/ml/` → thin wrappers in `pipeline_tasks/` | Duplicating logic in notebooks forever |
-| Product / UI | `frontend/src/` | `airflow/` |
+| Product / UI | `frontend/src/` | — |
 | Infra / deploy | `.env`, Render, Vercel, `migrations/` | Big notebook-only experiments |
 
 ---
@@ -409,8 +409,7 @@ deploy (Render env vars only if needed)
 
 | Path | Reason |
 |------|--------|
-| `airflow/` | Legacy sandbox duplicate — not production |
-| `.conda/` | Local Python env — not in git |
+| `.conda/` | Local Python env — gitignored |
 | `frontend/node_modules/`, `.next/` | Build artifacts |
 
 ---

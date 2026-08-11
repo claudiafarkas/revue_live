@@ -1,1 +1,0 @@
-"""Service placeholder for PDF resume extraction."""
