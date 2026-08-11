@@ -1,4 +1,5 @@
 import type { AppProps } from 'next/app';
+import Head from 'next/head';
 import { useEffect } from 'react';
 import { Analytics } from '@vercel/analytics/next';
 import { RevueProvider } from '../src/context/RevueContext';
@@ -16,6 +17,9 @@ export default function RevueApp({ Component, pageProps }: AppProps) {
 
   return (
     <>
+      <Head>
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+      </Head>
       <AuthProvider>
         <CreditsProvider>
           <RevueProvider>

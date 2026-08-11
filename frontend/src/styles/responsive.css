@@ -1,11 +1,7 @@
-/* Responsive layout — mobile, tablet, desktop */
+/* Responsive layout — mobile-first base styles live in global.css */
 
 html {
   -webkit-text-size-adjust: 100%;
-}
-
-body {
-  overflow-x: clip;
 }
 
 img,
@@ -31,135 +27,15 @@ main,
 .upload-grid,
 .account-plan-grid,
 .bundle-grid,
-.report-upsell__grid {
+.report-upsell__grid,
+.pricing-plans-panel,
+.pricing-table-wrap {
   min-width: 0;
 }
 
 .topbar__actions {
   flex-wrap: wrap;
   justify-content: flex-end;
-}
-
-/* Tablet landscape and below */
-@media (max-width: 1100px) {
-  .step-layout {
-    grid-template-columns: 1fr;
-    gap: 28px;
-  }
-
-  .step-layout__aside {
-    border-left: none;
-    border-top: 1px solid rgba(29, 42, 38, 0.08);
-    padding-left: 0;
-    padding-top: 24px;
-  }
-
-  .hero-panel,
-  .auth-layout,
-  .upload-grid,
-  .card-grid--three,
-  .value-list,
-  .report-grid,
-  .usecases-grid,
-  .usecases-grid--expanded,
-  .sample-report-grid,
-  .social-proof-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .hero-panel {
-    gap: 32px;
-    padding: clamp(32px, 5vw, 56px);
-  }
-
-  .hero-panel__feature-card {
-    margin-top: 0;
-    padding: 28px 32px;
-  }
-
-  .editorial-card--workflow {
-    min-height: 0;
-  }
-
-  .report-meta {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .report-fit-legend__scale {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .report-fit-legend__summary-row {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .report-fit-legend__axis {
-    grid-template-columns: 1fr;
-  }
-
-  .report-metrics {
-    grid-template-columns: 1fr;
-  }
-
-  .report-card--bold h2,
-  .report-card__title {
-    white-space: normal;
-  }
-
-  .account-tabbar {
-    width: 100%;
-    display: flex;
-    flex-wrap: wrap;
-  }
-
-  .account-tab {
-    flex: 1 1 auto;
-    text-align: center;
-  }
-
-  .account-history__table {
-    min-width: 640px;
-  }
-
-  .form-actions--report {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .form-actions--report .button {
-    width: 100%;
-  }
-
-  .tier-picker-modal__options {
-    grid-template-columns: 1fr;
-  }
-
-  .tier-picker-modal__panel {
-    margin: 5vh 12px 0;
-    max-width: none;
-  }
-
-  .tier-picker-modal__actions {
-    flex-direction: column;
-  }
-
-  .usage-counter--compact {
-    max-width: none;
-  }
-
-  .processing-panel__header,
-  .report-toolbar,
-  .form-actions--split {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .report-toolbar__download {
-    width: 100%;
-    min-width: 0;
-  }
 }
 
 /* Tablet portrait and large phones */
@@ -176,24 +52,9 @@ main,
     gap: 8px;
   }
 
-  .topbar__button,
-  .usage-counter--compact {
-    flex: 1 1 auto;
-    min-width: fit-content;
-  }
-
-  .magazine-grid {
-    padding: 40px 0;
-    gap: 20px;
-  }
-
   .pricing-trial-banner {
     flex-direction: column;
     align-items: flex-start;
-  }
-
-  .bundle-grid {
-    grid-template-columns: 1fr;
   }
 
   .report-fit-scoring__signals {
@@ -231,10 +92,7 @@ main,
     grid-template-columns: 1fr;
   }
 
-  .compare-page__grid {
-    grid-template-columns: 1fr;
-  }
-
+  .compare-page__grid,
   .compare-page__diff-grid {
     grid-template-columns: 1fr;
   }
@@ -252,7 +110,7 @@ main,
   .buy-credits-modal__panel {
     margin: 4vh 10px 0;
     max-width: none;
-    width: calc(100vw - 20px);
+    width: calc(100% - 20px);
   }
 
   .admin-report-tier-dropdown {
@@ -264,25 +122,24 @@ main,
     flex: 1 1 auto;
     min-width: 0;
   }
+
+  .processing-panel__header,
+  .report-toolbar,
+  .form-actions--split {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .report-toolbar__download {
+    width: 100%;
+    min-width: 0;
+  }
 }
 
 /* Mobile */
 @media (max-width: 720px) {
-  .site-shell {
-    width: min(100vw - 12px, 1280px);
-    margin: 6px auto;
-    padding: 6px;
-  }
-
   main {
     padding-top: 16px;
-  }
-
-  .topbar {
-    position: sticky;
-    top: 6px;
-    padding: 12px 14px;
-    border-radius: 18px;
   }
 
   .brandmark small {
@@ -323,24 +180,6 @@ main,
 
   .hero-panel::after {
     display: none;
-  }
-
-  .hero-panel {
-    padding: 28px 22px;
-    border-radius: 24px;
-  }
-
-  .hero-panel h1 {
-    font-size: clamp(2.35rem, 14vw, 3.6rem);
-  }
-
-  .hero-panel__copy {
-    gap: 18px;
-  }
-
-  .hero-panel__feature-card,
-  .hero-panel__feature-card--mission {
-    padding: 22px;
   }
 
   .hero-panel__actions,
@@ -397,18 +236,6 @@ main,
     border-radius: 20px;
   }
 
-  .magazine-grid {
-    padding: 28px 0;
-  }
-
-  .account-plan-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .account-plan-card {
-    min-height: 0;
-  }
-
   .account-plan-card__badge--full {
     white-space: normal;
     letter-spacing: 0.08em;
@@ -431,13 +258,18 @@ main,
   .account-transactions__table-wrap,
   .pricing-table-wrap,
   .credit-breakdown__table-wrap {
-    margin-left: -2px;
-    margin-right: -2px;
+    width: 100%;
+    max-width: 100%;
     border-radius: 14px;
+    -webkit-overflow-scrolling: touch;
   }
 
   .pricing-table {
-    min-width: 680px;
+    min-width: 620px;
+  }
+
+  .account-history__table {
+    min-width: 620px;
   }
 
   .report-toolbar,
@@ -480,6 +312,19 @@ main,
   .social-proof-card blockquote {
     font-size: 1.45rem;
   }
+
+  .tier-picker-modal__panel {
+    margin: 5vh 12px 0;
+    max-width: none;
+  }
+
+  .tier-picker-modal__options {
+    grid-template-columns: 1fr;
+  }
+
+  .tier-picker-modal__actions {
+    flex-direction: column;
+  }
 }
 
 /* Small phones */
@@ -519,5 +364,85 @@ main,
 
   .document-preview__frame {
     min-height: 360px;
+  }
+}
+
+/* Tablet and up */
+@media (min-width: 641px) {
+  .bundle-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 721px) {
+  .usecases-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .account-tabbar {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+  }
+}
+
+@media (min-width: 901px) {
+  .account-plan-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .usecases-grid--expanded {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Desktop */
+@media (min-width: 1041px) {
+  .hero-panel {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+
+  .step-layout:not(.step-layout--report) {
+    grid-template-columns: minmax(0, 1fr) 260px;
+  }
+
+  .step-layout:not(.step-layout--report) .step-layout__aside {
+    border-top: none;
+    border-left: 1px solid rgba(29, 42, 38, 0.07);
+    padding-left: 28px;
+    padding-top: 0;
+  }
+
+  .auth-layout {
+    grid-template-columns: minmax(0, 7fr) minmax(320px, 3fr);
+  }
+
+  .social-proof-grid {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+
+  .card-grid--three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .upload-grid,
+  .value-list,
+  .report-grid,
+  .sample-report-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .account-plan-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .usecases-grid--expanded {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1081px) {
+  .account-plan-card {
+    min-height: 252px;
   }
 }
